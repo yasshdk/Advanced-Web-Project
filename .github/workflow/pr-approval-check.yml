@@ -1,0 +1,68 @@
+name: Teammate Approval Check
+
+on:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  check-approval:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for Approval from Teammates
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const author = pr.user.login;
+
+            // Fetch all reviews for this Pull Request
+            const { data: reviews } = await github.rest.pulls.listReviews({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+            });
+
+            // Filter for approvals from someone other than the author
+            const validApprovals = reviews.filter(
+              (review) => review.state === 'APPROVED' && review.user.login !== author
+            );
+
+            if (validApprovals.length === 0) {
+              core.setFailed(`❌ Action Required: PR requires approval from at least one teammate (author: @${author}).`);
+            } else {
+              const approvers = validApprovals.map(r => `@${r.user.login}`).join(', ');
+              console.log(`✅ Approved by: ${approvers}`);
+
+              // Post or update an approval summary comment on the PR
+              const commentBody = `### 📋 Approval Audit Log\n- **PR Author:** @${author}\n- **Approved By:** ${approvers}\n- **Status:** Approved for merge ✅`;
+              
+              const { data: comments } = await github.rest.issues.listComments({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+              });
+
+              const botComment = comments.find(c => c.body.includes('📋 Approval Audit Log'));
+
+              if (botComment) {
+                await github.rest.issues.updateComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  comment_id: botComment.id,
+                  body: commentBody,
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: pr.number,
+                  body: commentBody,
+                });
+              }
+            }
