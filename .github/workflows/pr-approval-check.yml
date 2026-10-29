@@ -3,8 +3,6 @@ name: Teammate Approval Check
 on:
   pull_request_review:
     types: [submitted, edited, dismissed]
-  pull_request:
-    types: [opened, synchronize, reopened]
 
 permissions:
   pull-requests: write
@@ -28,19 +26,32 @@ jobs:
               pull_number: pr.number,
             });
 
-            // Filter for approvals from someone other than the author
-            const validApprovals = reviews.filter(
-              (review) => review.state === 'APPROVED' && review.user.login !== author
-            );
+            // Reduce reviews to keep only the LATEST review per user
+            const latestReviewsMap = new Map();
+            for (const review of reviews) {
+              // Ignore reviews without a user (e.g., deleted accounts)
+              if (!review.user) continue;
+              latestReviewsMap.set(review.user.login, review.state);
+            }
 
-            if (validApprovals.length === 0) {
+            // Filter for users whose latest review state is 'APPROVED' and who aren't the author
+            const validApprovers = [];
+            for (const [username, state] of latestReviewsMap.entries()) {
+              if (state === 'APPROVED' && username !== author) {
+                validApprovers.push(username);
+              }
+            }
+
+            const commentBodyHeader = '### 📋 Approval Audit Log';
+
+            if (validApprovers.length === 0) {
               core.setFailed(`❌ Action Required: PR requires approval from at least one teammate (author: @${author}).`);
             } else {
-              const approvers = validApprovals.map(r => `@${r.user.login}`).join(', ');
-              console.log(`✅ Approved by: ${approvers}`);
+              const approversList = validApprovers.map(u => `@${u}`).join(', ');
+              console.log(`✅ Approved by: ${approversList}`);
 
               // Post or update an approval summary comment on the PR
-              const commentBody = `### 📋 Approval Audit Log\n- **PR Author:** @${author}\n- **Approved By:** ${approvers}\n- **Status:** Approved for merge ✅`;
+              const commentBody = `${commentBodyHeader}\n- **PR Author:** @${author}\n- **Approved By:** ${approversList}\n- **Status:** Approved for merge ✅`;
               
               const { data: comments } = await github.rest.issues.listComments({
                 owner: context.repo.owner,
@@ -48,7 +59,7 @@ jobs:
                 issue_number: pr.number,
               });
 
-              const botComment = comments.find(c => c.body.includes('📋 Approval Audit Log'));
+              const botComment = comments.find(c => c.body.includes(commentBodyHeader));
 
               if (botComment) {
                 await github.rest.issues.updateComment({
