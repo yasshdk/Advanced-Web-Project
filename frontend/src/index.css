@@ -64,6 +64,52 @@ header a,
   color: #ffc700;
 }
 
+.movies-menu {
+  position: relative;
+}
+
+.movies-menu summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.movies-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.movies-dropdown {
+  position: absolute;
+  top: calc(100% + 18px);
+  left: -14px;
+  z-index: 20;
+  display: none;
+  min-width: 160px;
+  padding: 6px;
+  border: 1px solid #ffc700;
+  border-radius: 5px;
+  background: #111111;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.movies-menu[open] .movies-dropdown {
+  display: flex;
+  flex-direction: column;
+}
+
+.movies-dropdown-link {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 3px;
+  color: #ffffff;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.movies-dropdown-link:hover {
+  background: #292929;
+  color: #ffc700;
+}
+
 /* --- Dark Red Wavy Theater Curtain Footer --- */
 footer,
 .cinema-footer {
