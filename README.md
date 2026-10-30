@@ -73,6 +73,7 @@ Once the terminal logs indicate that the services have booted up successfully:
 
 - 🖥️ **Frontend (React/Vite):** Open your browser and go to [http://localhost:3000](http://localhost:3000)
 - ⚙️ **Backend API (Node/Express):** You can test the backend at [http://localhost:5000](http://localhost:5000)
+- ** DB graphical interface ** You can test the db interface at [http://localhost:8080] (http://localhost:8080)
 
 ---
 
