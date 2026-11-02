@@ -70,56 +70,50 @@ header a,
   color: #ffc700;
 }
 
-/* --- Movies Details Dropdown Menu --- */
 .movies-menu {
   position: relative;
-  display: inline-block;
 }
 
-.movies-menu summary.nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.movies-menu summary {
+  list-style: none;
   cursor: pointer;
-  list-style: none; /* Hide default arrow in standard browsers */
-  user-select: none;
 }
 
-/* Hide default arrow marker in Safari / Chrome */
 .movies-menu summary::-webkit-details-marker {
   display: none;
 }
 
 .movies-dropdown {
   position: absolute;
-  top: 100%;
-  left: 0;
-  margin-top: 6px;
-  background-color: #1a1a1a;
-  border: 1px solid #ffc700; /* Gold accent border */
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7);
+  top: calc(100% + 18px);
+  left: -14px;
+  z-index: 20;
+  display: none;
+  min-width: 160px;
+  padding: 6px;
+  border: 1px solid #ffc700;
+  border-radius: 5px;
+  background: #111111;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.movies-menu[open] .movies-dropdown {
   display: flex;
   flex-direction: column;
-  min-width: 150px;
-  z-index: 1000;
-  padding: 6px 0;
 }
 
 .movies-dropdown-link {
-  color: #ffffff !important;
-  padding: 8px 16px;
+  display: block;
+  padding: 10px 12px;
+  border-radius: 3px;
+  color: #ffffff;
   text-decoration: none;
-  font-size: 0.95rem;
   white-space: nowrap;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
 }
 
 .movies-dropdown-link:hover {
-  background-color: #8b0000; /* Dark curtain red */
-  color: #ffc700 !important;
+  background: #292929;
+  color: #ffc700;
 }
 
 /* --- Dark Red Wavy Theater Curtain Footer --- */

@@ -40,16 +40,10 @@ export default function Header() {
       {/* Navbar Links */}
       <nav style={{ display: "flex", gap: "20px" }}>
         <details className="movies-menu">
-          <summary className="nav-link">
-            Movies <span aria-hidden="true">▾</span>
-          </summary>
+          <summary className="nav-link">Movies <span aria-hidden="true">▾</span></summary>
           <div className="movies-dropdown">
-            <Link to="/movies/on-screen" className="movies-dropdown-link">
-              On Screen
-            </Link>
-            <Link to="/movies/upcoming" className="movies-dropdown-link">
-              Upcoming
-            </Link>
+            <Link to="/movies/on-screen" className="movies-dropdown-link">On Screen</Link>
+            <Link to="/movies/upcoming" className="movies-dropdown-link">Upcoming</Link>
           </div>
         </details>
         <Link to="/booking" className="nav-link">

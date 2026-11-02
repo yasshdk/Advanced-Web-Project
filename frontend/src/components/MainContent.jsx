@@ -28,59 +28,17 @@ export default function MainContent({ category }) {
   const titleText =
     category === "upcoming" ? "Upcoming Movies" : "Now Playing in Rio Cinema";
 
+export default function MainContent({ category }) {
+  const page = category === "on-screen"
+    ? { title: "On Screen", description: "Movies currently showing at the selected theater will appear here." }
+    : category === "upcoming"
+      ? { title: "Upcoming Movies", description: "Movies coming soon to the selected theater will appear here." }
+      : { title: "🎬 Welcome to Rio Cinema", description: "Select your theater and explore our movies above." };
+
   return (
-    <main>
-      <div className="cinema-curtain-banner">
-        <h2>{titleText}</h2>
-        <p>
-          {category === "upcoming"
-            ? "Discover what is coming soon to our screens."
-            : "Explore the latest movies on screen today."}
-        </p>
-      </div>
-
-      <div className="container py-4">
-        {loading ? (
-          <div className="text-center py-5">
-            <p>Loading movies...</p>
-          </div>
-        ) : (
-          <div className="row row-cols-1 row-cols-md-3 g-4">
-            {movies.map((movie) => {
-              const posterUrl = movie.poster_path
-                ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
-                : "https://via.placeholder.com/500x750?text=No+Image";
-
-              return (
-                <div className="col" key={movie.id}>
-                  <div className="card h-100 shadow-sm">
-                    <img
-                      src={posterUrl}
-                      className="card-img-top"
-                      alt={movie.title}
-                      style={{ height: "400px", objectFit: "cover" }}
-                    />
-                    <div className="card-body d-flex flex-column">
-                      <h5 className="card-title">{movie.title}</h5>
-                      <p className="card-text text-muted small mb-2">
-                        Release Date: {movie.release_date}
-                      </p>
-                      <p className="card-text flex-grow-1">
-                        {movie.overview
-                          ? movie.overview.substring(0, 100) + "..."
-                          : "No description available."}
-                      </p>
-                      <button className="btn btn-outline-primary mt-auto">
-                        {category === "upcoming" ? "Remind Me" : "View Details"}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+    <main style={{ padding: "40px 20px", textAlign: "center" }}>
+      <h2>{page.title}</h2>
+      <p>{page.description}</p>
     </main>
   );
 }
