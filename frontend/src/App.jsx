@@ -10,6 +10,14 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Layout />}>
           <Route index element={<MainContent />} />
+          <Route
+            path="movies/on-screen"
+            element={<MainContent category="on-screen" />}
+          />
+          <Route
+            path="movies/upcoming"
+            element={<MainContent category="upcoming" />}
+          />
           <Route path="status" element={<StatusPage />} />
         </Route>
       </Routes>

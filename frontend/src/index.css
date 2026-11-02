@@ -7,8 +7,8 @@
 
 body {
   font-family: Arial, sans-serif;
-  background-color: #121212;
-  color: #ffffff;
+  background-color: #121212 !important;
+  color: #ffffff !important;
 }
 
 /* --- Layout Structure --- */
@@ -16,11 +16,17 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  background-color: #121212 !important;
 }
 
 .main-content {
   flex: 1;
   padding: 0 0 40px 0;
+}
+
+main {
+  background-color: #121212 !important;
+  color: #ffffff !important;
 }
 
 /* --- Header & Gold Separator Line --- */
@@ -64,6 +70,58 @@ header a,
   color: #ffc700;
 }
 
+/* --- Movies Details Dropdown Menu --- */
+.movies-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.movies-menu summary.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  list-style: none; /* Hide default arrow in standard browsers */
+  user-select: none;
+}
+
+/* Hide default arrow marker in Safari / Chrome */
+.movies-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.movies-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 6px;
+  background-color: #1a1a1a;
+  border: 1px solid #ffc700; /* Gold accent border */
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  z-index: 1000;
+  padding: 6px 0;
+}
+
+.movies-dropdown-link {
+  color: #ffffff !important;
+  padding: 8px 16px;
+  text-decoration: none;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.movies-dropdown-link:hover {
+  background-color: #8b0000; /* Dark curtain red */
+  color: #ffc700 !important;
+}
+
 /* --- Dark Red Wavy Theater Curtain Footer --- */
 footer,
 .cinema-footer {
@@ -84,6 +142,36 @@ footer,
   font-weight: bold;
   font-size: 0.95rem;
   box-shadow: inset 0 10px 15px rgba(0, 0, 0, 0.6);
+}
+
+/* --- Dark Red Wavy Theater Curtain Hero Banner (Main Content Top) --- */
+.cinema-curtain-banner {
+  text-align: center;
+  padding: 50px 20px;
+  margin-bottom: 40px;
+  background-color: #610000;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.25) 0px,
+      rgba(0, 0, 0, 0.25) 30px,
+      transparent 30px,
+      transparent 60px
+    ),
+    linear-gradient(to bottom, #8b0000, #400000);
+  border-bottom: 4px solid #ffc700;
+  color: #ffffff;
+  box-shadow: inset 0 10px 15px rgba(0, 0, 0, 0.6);
+}
+
+.cinema-curtain-banner h2 {
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.cinema-curtain-banner p {
+  color: #ffffff;
+  opacity: 0.9;
 }
 
 /* --- Gold Filter Bar --- */
@@ -177,4 +265,30 @@ footer,
 
 .status-card strong {
   color: #ffc700;
+}
+
+/* --- Bootstrap Dark Theme Component Overrides --- */
+.card {
+  background-color: #1a1a1a !important;
+  color: #ffffff !important;
+  border: 1px solid #333333 !important;
+}
+
+.card .card-title,
+.card .card-text {
+  color: #ffffff !important;
+}
+
+.card .text-muted {
+  color: #a0a0a0 !important;
+}
+
+.btn-outline-primary {
+  color: #ffc700 !important;
+  border-color: #ffc700 !important;
+}
+
+.btn-outline-primary:hover {
+  background-color: #ffc700 !important;
+  color: #000000 !important;
 }

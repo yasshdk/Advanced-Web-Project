@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+data/
+Dockerfile.local
+.vscode
+package-lock.json

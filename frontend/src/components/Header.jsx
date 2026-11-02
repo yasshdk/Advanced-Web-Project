@@ -1,14 +1,24 @@
 import React from "react";
 import { Link } from "react-router-dom";
+// 1. Import the logo from the assets folder
+import logo from "../assets/logo.png"; // Adjust the relative path if your Header component is in a subfolder
 
 export default function Header() {
   return (
     <header className="cinema-header">
-      {/* Rio Cinema Logo */}
-      <Link to="/" className="cinema-logo">
-        🎬 Rio Cinema
+      {/* Rio Cinema Logo Image + Text */}
+      <Link
+        to="/"
+        className="d-flex align-items-center gap-2 text-decoration-none"
+      >
+        <img
+          // 2. Pass the imported variable into the src attribute
+          src={logo}
+          alt="Rio Cinema Logo"
+          style={{ height: "75px", width: "auto", objectFit: "contain" }}
+        />
+        <span className="cinema-logo">RIO CINEMA</span>
       </Link>
-
       {/* Theater & Auditorium Dropdown Selector */}
       <div>
         <select className="theater-select" defaultValue="oulu-pohjola">
@@ -29,9 +39,19 @@ export default function Header() {
 
       {/* Navbar Links */}
       <nav style={{ display: "flex", gap: "20px" }}>
-        <Link to="/" className="nav-link">
-          Movies
-        </Link>
+        <details className="movies-menu">
+          <summary className="nav-link">
+            Movies <span aria-hidden="true">▾</span>
+          </summary>
+          <div className="movies-dropdown">
+            <Link to="/movies/on-screen" className="movies-dropdown-link">
+              On Screen
+            </Link>
+            <Link to="/movies/upcoming" className="movies-dropdown-link">
+              Upcoming
+            </Link>
+          </div>
+        </details>
         <Link to="/booking" className="nav-link">
           Booking
         </Link>
