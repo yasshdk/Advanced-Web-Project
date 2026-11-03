@@ -1,9 +1,23 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-// 1. Import the logo from the assets folder
-import logo from "../assets/logo.png"; // Adjust the relative path if your Header component is in a subfolder
+import logo from "../assets/logo.png";
 
 export default function Header() {
+  const [auditoriums, setAuditoriums] = useState([]);
+  const [selectedTheater, setSelectedTheater] = useState("oulu-pohjola");
+
+  // Fetch auditoriums from backend on component mount
+  useEffect(() => {
+    fetch("http://localhost:5000/api/auditoriums")
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setAuditoriums(data);
+        }
+      })
+      .catch((err) => console.error("Failed to load auditoriums:", err));
+  }, []);
+
   return (
     <header className="cinema-header">
       {/* Rio Cinema Logo Image + Text */}
@@ -12,28 +26,29 @@ export default function Header() {
         className="d-flex align-items-center gap-2 text-decoration-none"
       >
         <img
-          // 2. Pass the imported variable into the src attribute
           src={logo}
           alt="Rio Cinema Logo"
           style={{ height: "75px", width: "auto", objectFit: "contain" }}
         />
         <span className="cinema-logo">RIO CINEMA</span>
       </Link>
-      {/* Theater & Auditorium Dropdown Selector */}
+
+      {/* Dynamic Theater & Auditorium Dropdown Selector */}
       <div>
-        <select className="theater-select" defaultValue="oulu-pohjola">
-          <option value="oulu-pohjola">
-            Oulu: Pohjola Sali (Large - 200 seats)
-          </option>
-          <option value="oulu-revontuli">
-            Oulu: Revontuli Studio (Small - 100 seats)
-          </option>
-          <option value="tampere-hervanta">
-            Tampere: Hervanta Arena (Large - 200 seats)
-          </option>
-          <option value="tampere-koski">
-            Tampere: Koski Studio (Small - 100 seats)
-          </option>
+        <select
+          className="theater-select"
+          value={selectedTheater}
+          onChange={(e) => setSelectedTheater(e.target.value)}
+        >
+          {auditoriums.length === 0 ? (
+            <option value="">Loading theaters...</option>
+          ) : (
+            auditoriums.map((aud) => (
+              <option key={aud.id} value={aud.id}>
+                {aud.name} ({aud.capacity} seats)
+              </option>
+            ))
+          )}
         </select>
       </div>
 
