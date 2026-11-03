@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import { Outlet } from "react-router-dom";
 import Header from "./Header";
 import Footer from "./Footer";
 
 export default function Layout() {
+  const [selectedScreen, setSelectedScreen] = useState("all");
   return (
     <div
       style={{
@@ -13,9 +14,9 @@ export default function Layout() {
         minHeight: "100vh",
       }}
     >
-      <Header />
+      <Header selectedScreen={selectedScreen} onScreenChange={setSelectedScreen} />
       <div style={{ flex: 1 }}>
-        <Outlet />
+        <Outlet context={{ selectedScreen, setSelectedScreen }} />
       </div>
       <Footer />
     </div>

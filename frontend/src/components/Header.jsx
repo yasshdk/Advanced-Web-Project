@@ -1,9 +1,27 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 // 1. Import the logo from the assets folder
 import logo from "../assets/logo.png"; // Adjust the relative path if your Header component is in a subfolder
 
-export default function Header() {
+export default function Header({ selectedScreen, onScreenChange }) {
+  const moviesMenuRef = useRef(null);
+
+  useEffect(() => {
+    const closeMenu = (event) => {
+      const menu = moviesMenuRef.current;
+      if (menu?.open && !menu.contains(event.target)) menu.open = false;
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape" && moviesMenuRef.current) moviesMenuRef.current.open = false;
+    };
+    document.addEventListener("click", closeMenu);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("click", closeMenu);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
+
   return (
     <header className="cinema-header">
       {/* Rio Cinema Logo Image + Text */}
@@ -21,7 +39,8 @@ export default function Header() {
       </Link>
       {/* Theater & Auditorium Dropdown Selector */}
       <div>
-        <select className="theater-select" defaultValue="oulu-pohjola">
+        <select className="theater-select" value={selectedScreen} onChange={(event) => onScreenChange(event.target.value)} aria-label="Filter movies by screen">
+          <option value="all">All Screens</option>
           <option value="oulu-pohjola">
             Oulu: Pohjola Sali (Large - 200 seats)
           </option>
@@ -39,15 +58,15 @@ export default function Header() {
 
       {/* Navbar Links */}
       <nav style={{ display: "flex", gap: "20px" }}>
-        <details className="movies-menu">
+        <details className="movies-menu" ref={moviesMenuRef}>
           <summary className="nav-link">
             Movies <span aria-hidden="true">▾</span>
           </summary>
           <div className="movies-dropdown">
-            <Link to="/movies/on-screen" className="movies-dropdown-link">
+            <Link to="/movies/on-screen" className="movies-dropdown-link" onClick={() => { onScreenChange("all"); if (moviesMenuRef.current) moviesMenuRef.current.open = false; }}>
               On Screen
             </Link>
-            <Link to="/movies/upcoming" className="movies-dropdown-link">
+            <Link to="/movies/upcoming" className="movies-dropdown-link" onClick={() => { if (moviesMenuRef.current) moviesMenuRef.current.open = false; }}>
               Upcoming
             </Link>
           </div>
