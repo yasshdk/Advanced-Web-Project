@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 // Adjust this import to match how your API functions are named/imported
 import { fetchNowPlayingMovies, fetchUpcomingMovies } from "../../services/api";
+import MovieCarousel from "./MovieCarousel";
 
 export default function MainContent({ category }) {
   const [movies, setMovies] = useState([]);
@@ -30,6 +31,7 @@ export default function MainContent({ category }) {
 
   return (
     <main>
+      {!category && <MovieCarousel />}
       <div className="cinema-curtain-banner">
         <h2>{titleText}</h2>
         <p>
