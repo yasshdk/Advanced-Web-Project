@@ -1,10 +1,15 @@
+// server.js
 const express = require("express");
 const cors = require("cors");
 const { Pool } = require("pg");
 
+// Import route factories
+const tmdbRouter = require("./routes/tmdb");
+const stripeRouter = require("./routes/stripe");
+const auditoriumsRouter = require("./routes/auditoriums");
+
 const app = express();
 const port = process.env.PORT || 5000;
-const TMDB_API_KEY = process.env.TMDB_KEY;
 
 app.use(cors());
 app.use(express.json());
@@ -14,6 +19,7 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
 
+// Health check endpoint
 app.get("/", async (req, res) => {
   let dbStatus = "Database not connected yet";
   try {
@@ -29,55 +35,10 @@ app.get("/", async (req, res) => {
   });
 });
 
-// Dedicated endpoint to fetch now playing movies from TMDB
-app.get("/api/movies/now-playing", async (req, res) => {
-  try {
-    const response = await fetch(
-      "https://api.themoviedb.org/3/movie/now_playing?language=en-US&page=1",
-      {
-        headers: {
-          accept: "application/json",
-          Authorization: `Bearer ${TMDB_API_KEY}`,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error(`TMDB API error: ${response.statusText}`);
-    }
-
-    const data = await response.json();
-    res.json(data.results);
-  } catch (err) {
-    console.error("Error fetching movies:", err);
-    res.status(500).json({ error: "Failed to fetch movies" });
-  }
-});
-
-// Dedicated endpoint to fetch upcoming movies from TMDB
-app.get("/api/movies/upcoming", async (req, res) => {
-  try {
-    const response = await fetch(
-      "https://api.themoviedb.org/3/movie/upcoming?language=en-US&page=1",
-      {
-        headers: {
-          accept: "application/json",
-          Authorization: `Bearer ${TMDB_API_KEY}`,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error(`TMDB API error: ${response.statusText}`);
-    }
-
-    const data = await response.json();
-    res.json(data.results);
-  } catch (err) {
-    console.error("Error fetching upcoming movies:", err);
-    res.status(500).json({ error: "Failed to fetch upcoming movies" });
-  }
-});
+// Mount Routes and inject database pool
+app.use("/api/movies", tmdbRouter(pool));
+app.use("/api/stripe", stripeRouter(pool));
+app.use("/api/auditoriums", auditoriumsRouter(pool));
 
 app.listen(port, () => {
   console.log(`Backend server running on port ${port}`);
