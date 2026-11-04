@@ -172,7 +172,6 @@ export default function SeatSelection({ showtime, onBack }) {
           {/* REGULAR AUDITORIUM SEATS */}
           {Array.from({ length: totalRows }).map((_, rIndex) => {
             const rowIndex = rIndex + 1;
-            if (rowIndex === 13) return null; // Skip row 13
 
             return (
               <div
@@ -189,21 +188,25 @@ export default function SeatSelection({ showtime, onBack }) {
                 <div className="d-flex gap-2">
                   {Array.from({ length: seatsPerRow }).map((_, sIndex) => {
                     const seatIndex = sIndex + 1;
-                    if (seatIndex === 13) return null; // Skip seat 13
-
-                    const currentSeatNum =
+                    let currentSeatNum =
                       (rowIndex - 1) * seatsPerRow + seatIndex;
-                    if (currentSeatNum > capacity) return null;
 
-                    const isReservedSeat = currentSeatNum === 1; // Handled by backend
+                    // SKIP NUMBER 13: Shift all numbers after 12 up by 1
+                    // so the shape stays full, but "13" is never labeled or used.
+                    if (currentSeatNum >= 13) {
+                      currentSeatNum += 1;
+                    }
+
+                    if (currentSeatNum > capacity + 1) return null;
+
+                    const isReservedSeat = currentSeatNum === 1;
                     const isBooked = bookedSeats.includes(currentSeatNum);
                     const isSelected = selectedSeat === currentSeatNum;
 
-                    let bgClass = "bg-success"; // Available green
-                    if (isReservedSeat)
-                      bgClass = "bg-secondary text-white"; // Reserved gray
-                    else if (isBooked) bgClass = "bg-danger"; // Booked red
-                    if (isSelected) bgClass = "bg-warning text-dark"; // Selected yellow
+                    let bgClass = "bg-success";
+                    if (isReservedSeat) bgClass = "bg-secondary text-white";
+                    else if (isBooked) bgClass = "bg-danger";
+                    if (isSelected) bgClass = "bg-warning text-dark";
 
                     return (
                       <button
