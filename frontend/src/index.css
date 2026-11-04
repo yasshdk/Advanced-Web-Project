@@ -292,3 +292,48 @@ footer,
   background-color: #ffc700 !important;
   color: #000000 !important;
 }
+
+/* --- Theater Select Dropdown Styling (Matching Curtain Theme) --- */
+.theater-select {
+  padding: 6px 32px 6px 12px;
+  border-radius: 4px;
+  background-color: #1a1a1a;
+  color: #ffffff;
+  border: 1px solid #444;
+  color-scheme: dark; /* <--- Add this line here */
+  /* Removes native OS styling wrapper that causes blue highlights */
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  /* Adds a custom dropdown arrow since appearance: none hides it */
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 16px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+/* Force exact curtain red highlight (#8b0000) on focus */
+.theater-select:focus,
+.theater-select:focus-visible,
+.theater-select:active {
+  border-color: #8b0000 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 0.25rem rgba(139, 0, 0, 0.4) !important;
+}
+
+/* Dropdown list items styling */
+.theater-select option {
+  background-color: #1a1a1a !important;
+  color: #ffffff !important;
+}
+
+/* Match the exact red hover color from your movie category dropdown (#8b0000) */
+.theater-select option:checked,
+.theater-select option:hover,
+.theater-select option:focus {
+  background-color: #8b0000 !important;
+  color: #ffc700 !important; /* Gold text accent to match your theme */
+}

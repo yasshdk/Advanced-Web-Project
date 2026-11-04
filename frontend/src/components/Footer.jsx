@@ -7,18 +7,26 @@ export default function Footer() {
         <div className="row g-4 text-start">
           {/* Oulu Location */}
           <div className="col-md-4">
-            <h5 className="text-warning mb-3">Rio Cinema Oulu</h5>
-            <p className="mb-1">Pohjola Sali & Revontuli Studio</p>
-            <p className="mb-1">Kirkkokatu 12, 90100 Oulu</p>
-            <p className="mb-0">Phone: +358 8 555 0192</p>
+            <h5 className="text-warning mb-3">Cinema RIO Oulu</h5>
+            <p className="mb-1">
+              Address: Kauppurienkatu 45, 90100 Oulu, Finland
+            </p>
+            <p className="mb-1">Phone: +358 8 5542 3890</p>
+            <p className="mb-1 text-white fw-bold">
+              Auditoriums: 2 (Auditorium 1: 100 seats, Auditorium 2: 200 seats)
+            </p>
           </div>
 
           {/* Tampere Location */}
           <div className="col-md-4">
-            <h5 className="text-warning mb-3">Rio Cinema Tampere</h5>
-            <p className="mb-1">Hervanta Arena & Koski Studio</p>
-            <p className="mb-1">Hämeenkatu 45, 33200 Tampere</p>
-            <p className="mb-0">Phone: +358 3 444 0183</p>
+            <h5 className="text-warning mb-3">Cinema RIO Tampere</h5>
+            <p className="mb-1">
+              Address: Hämeenkatu 27, 33100 Tampere, Finland
+            </p>
+            <p className="mb-1">Phone: +358 2 2641 7520</p>
+            <p className="mb-1 text-white fw-bold">
+              Auditoriums: 4 (Auditorium 1: 100 seats, Auditorium 2: 200 seats)
+            </p>
           </div>
 
           {/* Quick Links */}

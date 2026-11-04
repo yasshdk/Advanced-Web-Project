@@ -44,3 +44,18 @@ export async function fetchCarouselMovies() {
     return [];
   }
 }
+
+// Add this new function for fetching single movie details
+export async function fetchMovieDetails(tmdbId) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/movies/movie/${tmdbId}`);
+    if (!response.ok) {
+      throw new Error("Failed to fetch movie details");
+    }
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error("API error:", error);
+    return null;
+  }
+}
