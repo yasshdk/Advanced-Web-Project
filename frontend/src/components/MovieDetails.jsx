@@ -1,29 +1,41 @@
+// src/pages/MovieDetails.jsx
 import React, { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { fetchMovieDetails } from "../../services/api";
+import { fetchMovieDetails, fetchMovieShowtimes } from "../../services/api";
+import ShowtimeSelector from "../components/ShowtimeSelector";
+import SeatSelection from "../components/SeatSelection"; // <--- Import SeatSelection
 
 export default function MovieDetails() {
-  const { id } = useParams(); // Gets the TMDB movie ID from the URL
+  const { id } = useParams();
   const [movieData, setMovieData] = useState(null);
+  const [showtimes, setShowtimes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedShowtime, setSelectedShowtime] = useState(null); // <--- State for active popup
+
+  const activeAuditorium = localStorage.getItem("selectedAuditorium") || "";
 
   useEffect(() => {
     let isMounted = true;
-    async function loadDetails() {
+    async function loadData() {
       setLoading(true);
-      const data = await fetchMovieDetails(id);
+      const [detailsData, showtimesData] = await Promise.all([
+        fetchMovieDetails(id),
+        fetchMovieShowtimes(id, activeAuditorium),
+      ]);
+
       if (isMounted) {
-        setMovieData(data);
+        setMovieData(detailsData);
+        setShowtimes(showtimesData);
         setLoading(false);
       }
     }
-    loadDetails();
+    loadData();
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id, activeAuditorium]);
 
-  if (loading) {
+  if (loading && !movieData) {
     return (
       <div className="text-center p-5 text-light">Loading movie details...</div>
     );
@@ -83,6 +95,22 @@ export default function MovieDetails() {
           </div>
         </div>
       </div>
+
+      {/* 🎟️ Showtime Selector Component */}
+      <ShowtimeSelector
+        showtimes={showtimes}
+        loading={loading}
+        onSelectShowtime={(slot) => setSelectedShowtime(slot)}
+        selectedShowtimeId={selectedShowtime?.id}
+      />
+
+      {/* 💺 Seat Selection Popup (Appears right under showtimes when a slot is clicked) */}
+      {selectedShowtime && (
+        <SeatSelection
+          showtime={selectedShowtime}
+          onBack={() => setSelectedShowtime(null)}
+        />
+      )}
 
       {/* Trailer Section */}
       {trailer && (

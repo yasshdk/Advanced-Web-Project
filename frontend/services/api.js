@@ -59,3 +59,22 @@ export async function fetchMovieDetails(tmdbId) {
     return null;
   }
 }
+
+// route to fetch movies time slots
+export async function fetchMovieShowtimes(tmdbId, auditoriumId) {
+  try {
+    let url = `${API_BASE_URL}/api/showtimes/movie/${tmdbId}`;
+    if (auditoriumId) {
+      url += `?auditorium=${auditoriumId}`;
+    }
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error("Failed to fetch showtimes");
+    }
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error("API error:", error);
+    return [];
+  }
+}
