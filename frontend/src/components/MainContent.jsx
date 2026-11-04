@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 // Adjust this import to match how your API functions are named/imported
 import { fetchNowPlayingMovies, fetchUpcomingMovies } from "../../services/api";
+import MovieCarousel from "./MovieCarousel";
 
 export default function MainContent({ category }) {
   const [movies, setMovies] = useState([]);
@@ -10,7 +11,6 @@ export default function MainContent({ category }) {
     async function loadMovies() {
       setLoading(true);
       try {
-        // Switch which API function gets called based on the category prop!
         const data =
           category === "upcoming"
             ? await fetchUpcomingMovies()
@@ -23,13 +23,14 @@ export default function MainContent({ category }) {
       }
     }
     loadMovies();
-  }, [category]); // Re-runs every time the route category changes
+  }, [category]);
 
   const titleText =
     category === "upcoming" ? "Upcoming Movies" : "Now Playing in Rio Cinema";
 
   return (
     <main>
+      {/* 1. The banner comes first */}
       <div className="cinema-curtain-banner">
         <h2>{titleText}</h2>
         <p>
@@ -39,6 +40,10 @@ export default function MainContent({ category }) {
         </p>
       </div>
 
+      {/* 2. The carousel is now always rendered here, right under the banner */}
+      <MovieCarousel />
+
+      {/* 3. The movie grid / loading state */}
       <div className="container py-4">
         {loading ? (
           <div className="text-center py-5">

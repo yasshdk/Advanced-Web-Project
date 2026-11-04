@@ -1,10 +1,27 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import logo from "../assets/logo.png";
 
 export default function Header() {
   const [auditoriums, setAuditoriums] = useState([]);
   const [selectedTheater, setSelectedTheater] = useState("oulu-pohjola");
+  const moviesMenuRef = useRef(null);
+
+  useEffect(() => {
+    const closeOnOutsidePointer = (event) => {
+      const menu = moviesMenuRef.current;
+      if (menu?.open && !menu.contains(event.target)) menu.open = false;
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape" && moviesMenuRef.current) moviesMenuRef.current.open = false;
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
 
   // Fetch auditoriums from backend on component mount
   useEffect(() => {
@@ -54,15 +71,15 @@ export default function Header() {
 
       {/* Navbar Links */}
       <nav style={{ display: "flex", gap: "20px" }}>
-        <details className="movies-menu">
+        <details className="movies-menu" ref={moviesMenuRef}>
           <summary className="nav-link">
             Movies <span aria-hidden="true">▾</span>
           </summary>
           <div className="movies-dropdown">
-            <Link to="/movies/on-screen" className="movies-dropdown-link">
+            <Link to="/movies/on-screen" className="movies-dropdown-link" onClick={() => { if (moviesMenuRef.current) moviesMenuRef.current.open = false; }}>
               On Screen
             </Link>
-            <Link to="/movies/upcoming" className="movies-dropdown-link">
+            <Link to="/movies/upcoming" className="movies-dropdown-link" onClick={() => { if (moviesMenuRef.current) moviesMenuRef.current.open = false; }}>
               Upcoming
             </Link>
           </div>
