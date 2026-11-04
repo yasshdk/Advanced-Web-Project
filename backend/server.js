@@ -7,6 +7,8 @@ const { Pool } = require("pg");
 const tmdbRouter = require("./routes/tmdb");
 const stripeRouter = require("./routes/stripe");
 const auditoriumsRouter = require("./routes/auditoriums");
+const showtimesRouter = require("./routes/showtimes");
+const bookingsRouter = require("./routes/bookings");
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -39,6 +41,8 @@ app.get("/", async (req, res) => {
 app.use("/api/movies", tmdbRouter(pool));
 app.use("/api/stripe", stripeRouter(pool));
 app.use("/api/auditoriums", auditoriumsRouter(pool));
+app.use("/api/showtimes", showtimesRouter(pool));
+app.use("/api/bookings", bookingsRouter(pool));
 
 app.listen(port, () => {
   console.log(`Backend server running on port ${port}`);
