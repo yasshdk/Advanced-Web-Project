@@ -13,7 +13,8 @@ export default function Header() {
       if (menu?.open && !menu.contains(event.target)) menu.open = false;
     };
     const closeOnEscape = (event) => {
-      if (event.key === "Escape" && moviesMenuRef.current) moviesMenuRef.current.open = false;
+      if (event.key === "Escape" && moviesMenuRef.current)
+        moviesMenuRef.current.open = false;
     };
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     document.addEventListener("keydown", closeOnEscape);
@@ -28,7 +29,6 @@ export default function Header() {
     fetch("http://localhost:5000/api/auditoriums")
       .then((res) => res.json())
       .then((data) => {
-        //It checks that the API returned a non-empty list of auditoriums, saves that list to state, and automatically selects the first auditorium as the default choice.
         if (Array.isArray(data) && data.length > 0) {
           setAuditoriums(data);
           setSelectedTheater(data[0].id);
@@ -37,7 +37,6 @@ export default function Header() {
         }
       })
       .catch((err) => {
-        //fallback  = hardcoded
         console.error("Failed to load auditoriums, using fallback:", err);
         const fallbackAuditoriums = [
           {
@@ -100,29 +99,44 @@ export default function Header() {
         </select>
       </div>
 
-      {/* Navbar Links */}
+      {/* Navbar Links with Updated Names */}
       <nav style={{ display: "flex", gap: "20px" }}>
         <details className="movies-menu" ref={moviesMenuRef}>
-          <summary className="nav-link">
+          <summary
+            className="nav-link gold-nav-link"
+            style={{ cursor: "pointer" }}
+          >
             Movies <span aria-hidden="true">▾</span>
           </summary>
           <div className="movies-dropdown">
-            <Link to="/movies/on-screen" className="movies-dropdown-link" onClick={() => { if (moviesMenuRef.current) moviesMenuRef.current.open = false; }}>
+            <Link
+              to="/movies/on-screen"
+              className="movies-dropdown-link"
+              onClick={() => {
+                if (moviesMenuRef.current) moviesMenuRef.current.open = false;
+              }}
+            >
               On Screen
             </Link>
-            <Link to="/movies/upcoming" className="movies-dropdown-link" onClick={() => { if (moviesMenuRef.current) moviesMenuRef.current.open = false; }}>
+            <Link
+              to="/movies/upcoming"
+              className="movies-dropdown-link"
+              onClick={() => {
+                if (moviesMenuRef.current) moviesMenuRef.current.open = false;
+              }}
+            >
               Upcoming
             </Link>
           </div>
         </details>
-        <Link to="/booking" className="nav-link">
-          Booking
+        <Link to="/booking" className="gold-nav-link">
+          Rio
         </Link>
-        <Link to="/status" className="nav-link">
-          Status
+        <Link to="/status" className="gold-nav-link">
+          Pricing
         </Link>
-        <Link to="/others" className="nav-link">
-          Others
+        <Link to="/others" className="gold-nav-link">
+          Tickets
         </Link>
       </nav>
 

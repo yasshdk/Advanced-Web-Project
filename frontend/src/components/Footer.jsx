@@ -1,12 +1,13 @@
 import React from "react";
+import logo2 from "../assets/logo2.png"; // Import logo2.png
 
 export default function Footer() {
   return (
     <footer className="cinema-footer">
       <div className="container py-4">
-        <div className="row g-4 text-start">
+        <div className="row g-4 text-start align-items-center">
           {/* Oulu Location */}
-          <div className="col-md-4">
+          <div className="col-md-3">
             <h5 className="text-warning mb-3">Cinema RIO Oulu</h5>
             <p className="mb-1">
               Address: Kauppurienkatu 45, 90100 Oulu, Finland
@@ -18,7 +19,7 @@ export default function Footer() {
           </div>
 
           {/* Tampere Location */}
-          <div className="col-md-4">
+          <div className="col-md-3">
             <h5 className="text-warning mb-3">Cinema RIO Tampere</h5>
             <p className="mb-1">
               Address: Hämeenkatu 27, 33100 Tampere, Finland
@@ -30,7 +31,7 @@ export default function Footer() {
           </div>
 
           {/* Quick Links */}
-          <div className="col-md-4">
+          <div className="col-md-3">
             <h5 className="text-warning mb-3">Quick Links</h5>
             <ul className="list-unstyled d-flex flex-column gap-1">
               <li>
@@ -70,6 +71,15 @@ export default function Footer() {
                 </a>
               </li>
             </ul>
+          </div>
+
+          {/* Far Right Badge Logo */}
+          <div className="col-md-3 text-center text-md-end">
+            <img
+              src={logo2}
+              alt="Family Owned Business"
+              className="footer-badge-logo"
+            />
           </div>
         </div>
 

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom"; // 1. Import Link here
-// Adjust this import to match how your API functions are named/imported
+import { Link } from "react-router-dom";
 import { fetchNowPlayingMovies, fetchUpcomingMovies } from "../../services/api";
 import MovieCarousel from "./MovieCarousel";
+import logo2 from "../assets/logo2.png";
 
 export default function MainContent({ category }) {
   const [movies, setMovies] = useState([]);
@@ -31,20 +31,29 @@ export default function MainContent({ category }) {
 
   return (
     <main>
-      {/* 1. The banner comes first */}
+      {/* 1. Curtain banner */}
       <div className="cinema-curtain-banner">
-        <h2>{titleText}</h2>
-        <p>
-          {category === "upcoming"
-            ? "Discover what is coming soon to our screens."
-            : "Explore the latest movies on screen today."}
-        </p>
+        <div className="banner-content-wrapper">
+          <div className="banner-text">
+            <h2>{titleText}</h2>
+            <p>
+              {category === "upcoming"
+                ? "Discover what is coming soon to our screens."
+                : "Explore the latest movies on screen today."}
+            </p>
+          </div>
+          <img
+            src={logo2}
+            alt="Family Owned & Operated"
+            className="banner-family-badge"
+          />
+        </div>
       </div>
 
-      {/* 2. The carousel is now always rendered here, right under the banner */}
+      {/* 2. Movie carousel */}
       <MovieCarousel />
 
-      {/* 3. The movie grid / loading state */}
+      {/* 3. Movie grid / loading state */}
       <div className="container py-4">
         {loading ? (
           <div className="text-center py-5">
@@ -77,13 +86,29 @@ export default function MainContent({ category }) {
                           : "No description available."}
                       </p>
 
-                      {/* 2. Replaced <button> with <Link> targeting the dynamic route */}
+                      {/* --- THIS IS THE BLOCK YOU ARE LOOKING FOR --- */}
                       <Link
-                        to={`/movies/${movie.id}`}
-                        className="btn btn-outline-primary mt-auto text-center text-decoration-none"
+                        to={
+                          category === "upcoming" ? "#" : `/movies/${movie.id}`
+                        }
+                        onClick={(e) => {
+                          if (category === "upcoming") {
+                            e.preventDefault();
+                          }
+                        }}
+                        className="mt-auto text-center text-decoration-none fw-bold fs-6 py-2 px-3 rounded shadow-sm"
+                        style={{
+                          backgroundColor: "#ffc700",
+                          color: "#000000",
+                          border: "none",
+                          display: "block",
+                          width: "100%",
+                          textTransform: "uppercase",
+                        }}
                       >
-                        {category === "upcoming" ? "Remind Me" : "View Details"}
+                        {category === "upcoming" ? "REMIND ME" : "BUY TICKETS"}
                       </Link>
+                      {/* --------------------------------------------- */}
                     </div>
                   </div>
                 </div>
