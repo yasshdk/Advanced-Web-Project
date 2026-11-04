@@ -173,6 +173,9 @@ export default function SeatSelection({ showtime, onBack }) {
           {Array.from({ length: totalRows }).map((_, rIndex) => {
             const rowIndex = rIndex + 1;
 
+            // SKIP ROW 13 COMPLETELY
+            if (rowIndex === 13) return null;
+
             return (
               <div
                 key={`row-${rowIndex}`}
@@ -191,8 +194,8 @@ export default function SeatSelection({ showtime, onBack }) {
                     let currentSeatNum =
                       (rowIndex - 1) * seatsPerRow + seatIndex;
 
-                    // SKIP NUMBER 13: Shift all numbers after 12 up by 1
-                    // so the shape stays full, but "13" is never labeled or used.
+                    // SKIP NUMBER 13: Shift numbers after 12 up by 1
+                    // to keep the row shape full while bypassing #13
                     if (currentSeatNum >= 13) {
                       currentSeatNum += 1;
                     }
