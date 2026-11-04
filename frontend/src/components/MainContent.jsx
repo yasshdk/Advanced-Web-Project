@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom"; // 1. Import Link here
 // Adjust this import to match how your API functions are named/imported
 import { fetchNowPlayingMovies, fetchUpcomingMovies } from "../../services/api";
 import MovieCarousel from "./MovieCarousel";
@@ -75,9 +76,14 @@ export default function MainContent({ category }) {
                           ? movie.overview.substring(0, 100) + "..."
                           : "No description available."}
                       </p>
-                      <button className="btn btn-outline-primary mt-auto">
+
+                      {/* 2. Replaced <button> with <Link> targeting the dynamic route */}
+                      <Link
+                        to={`/movies/${movie.id}`}
+                        className="btn btn-outline-primary mt-auto text-center text-decoration-none"
+                      >
                         {category === "upcoming" ? "Remind Me" : "View Details"}
-                      </button>
+                      </Link>
                     </div>
                   </div>
                 </div>

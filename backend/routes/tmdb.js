@@ -121,5 +121,99 @@ module.exports = function (pool) {
     }
   });
 
+  // GET /api/movies/movie/:id - Fetch details from TMDB with local DB fallback
+  router.get("/movie/:id", async (req, res) => {
+    const movieId = req.params.id;
+
+    try {
+      // Try fetching fresh data from TMDB API
+      const [movieRes, creditsRes, videosRes] = await Promise.all([
+        fetch(`https://api.themoviedb.org/3/movie/${movieId}?language=en-US`, {
+          headers: {
+            accept: "application/json",
+            Authorization: `Bearer ${process.env.TMDB_KEY}`,
+          },
+        }).then((r) => r.json()),
+        fetch(
+          `https://api.themoviedb.org/3/movie/${movieId}/credits?language=en-US`,
+          {
+            headers: {
+              accept: "application/json",
+              Authorization: `Bearer ${process.env.TMDB_KEY}`,
+            },
+          },
+        ).then((r) => r.json()),
+        fetch(
+          `https://api.themoviedb.org/3/movie/${movieId}/videos?language=en-US`,
+          {
+            headers: {
+              accept: "application/json",
+              Authorization: `Bearer ${process.env.TMDB_KEY}`,
+            },
+          },
+        ).then((r) => r.json()),
+      ]);
+
+      if (!movieRes.id) {
+        throw new Error("Movie not found on TMDB");
+      }
+
+      return res.json({
+        details: movieRes,
+        cast: creditsRes.cast ? creditsRes.cast.slice(0, 10) : [],
+        trailer: videosRes.results
+          ? videosRes.results.find(
+              (v) => v.type === "Trailer" && v.site === "YouTube",
+            )
+          : null,
+      });
+    } catch (tmdbError) {
+      console.warn(
+        `⚠️ TMDB API failed for movie ID ${movieId}. Attempting database fallback...`,
+        tmdbError.message,
+      );
+
+      try {
+        // Fallback: Fetch basic movie info from local PostgreSQL database
+        const dbResult = await pool.query(
+          "SELECT * FROM movies WHERE tmdb_id = $1",
+          [movieId],
+        );
+
+        if (dbResult.rows.length === 0) {
+          return res.status(404).json({
+            error: "Movie Not Found",
+            message: "Movie details are currently unavailable offline.",
+          });
+        }
+
+        const localMovie = dbResult.rows[0];
+
+        // Return local DB info with placeholders for missing data (trailers, cast, etc.)
+        return res.json({
+          details: {
+            id: localMovie.tmdb_id,
+            title: localMovie.title,
+            poster_path: localMovie.poster_path,
+            release_date: localMovie.release_date,
+            overview: "Overview currently unavailable in offline mode.",
+            tagline: "",
+            runtime: 0,
+            vote_average: 0,
+            genres: [],
+            backdrop_path: localMovie.poster_path,
+          },
+          cast: [], // Placeholder since we don't store cast offline
+          trailer: null, // Placeholder since we don't store trailers offline
+        });
+      } catch (dbError) {
+        console.error(
+          "🔥 Database fallback failed for movie details:",
+          dbError.message,
+        );
+        return res.status(500).json({ error: "Failed to fetch movie details" });
+      }
+    }
+  });
   return router;
 };

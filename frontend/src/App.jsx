@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import MainContent from "./components/MainContent";
 import StatusPage from "./components/StatusPage";
+import MovieDetails from "./components/MovieDetails";
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
             element={<MainContent category="upcoming" />}
           />
           <Route path="status" element={<StatusPage />} />
+          <Route path="movies/:id" element={<MovieDetails />} />
         </Route>
       </Routes>
     </BrowserRouter>

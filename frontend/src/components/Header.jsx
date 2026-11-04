@@ -28,11 +28,42 @@ export default function Header() {
     fetch("http://localhost:5000/api/auditoriums")
       .then((res) => res.json())
       .then((data) => {
-        if (Array.isArray(data)) {
+        //It checks that the API returned a non-empty list of auditoriums, saves that list to state, and automatically selects the first auditorium as the default choice.
+        if (Array.isArray(data) && data.length > 0) {
           setAuditoriums(data);
+          setSelectedTheater(data[0].id);
+        } else {
+          throw new Error("Invalid data format");
         }
       })
-      .catch((err) => console.error("Failed to load auditoriums:", err));
+      .catch((err) => {
+        //fallback  = hardcoded
+        console.error("Failed to load auditoriums, using fallback:", err);
+        const fallbackAuditoriums = [
+          {
+            id: "oulu-1",
+            name: "Cinema RIO Oulu - Auditorium 1",
+            capacity: 100,
+          },
+          {
+            id: "oulu-2",
+            name: "Cinema RIO Oulu - Auditorium 2",
+            capacity: 200,
+          },
+          {
+            id: "tampere-1",
+            name: "Cinema RIO Tampere - Auditorium 1",
+            capacity: 100,
+          },
+          {
+            id: "tampere-2",
+            name: "Cinema RIO Tampere - Auditorium 2",
+            capacity: 200,
+          },
+        ];
+        setAuditoriums(fallbackAuditoriums);
+        setSelectedTheater(fallbackAuditoriums[0].id);
+      });
   }, []);
 
   return (
@@ -47,7 +78,7 @@ export default function Header() {
           alt="Rio Cinema Logo"
           style={{ height: "75px", width: "auto", objectFit: "contain" }}
         />
-        <span className="cinema-logo">RIO CINEMA</span>
+        <span className="cinema-logo">RIO CINEMA THEATERS</span>
       </Link>
 
       {/* Dynamic Theater & Auditorium Dropdown Selector */}
