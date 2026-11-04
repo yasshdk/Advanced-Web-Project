@@ -12,25 +12,67 @@ function uniqueById(movies) {
   });
 }
 
-export default function MovieCarousel() {
+export default function MovieCarousel({ category }) {
   const [movies, setMovies] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchCarouselMovies(), fetchUpcomingMovies()]).then(([onScreenData, upcomingData]) => {
-      if (!active) return;
-      const onScreen = uniqueById(Array.isArray(onScreenData) ? onScreenData : []).slice(0, 4)
-        .map((movie) => ({ ...movie, carouselCategory: "on-screen" }));
-      const onScreenIds = new Set(onScreen.map((movie) => String(movie.id)));
-      const upcoming = uniqueById(Array.isArray(upcomingData) ? upcomingData : [])
-        .filter((movie) => !onScreenIds.has(String(movie.id)))
-        .slice(0, 2)
-        .map((movie) => ({ ...movie, carouselCategory: "upcoming" }));
-      setMovies([...onScreen, ...upcoming]);
-    });
-    return () => { active = false; };
-  }, []);
+
+    async function loadCarouselData() {
+      try {
+        if (category === "upcoming") {
+          const upcomingData = await fetchUpcomingMovies();
+          if (!active) return;
+
+          const upcoming = uniqueById(
+            Array.isArray(upcomingData) ? upcomingData : [],
+          )
+            .slice(0, 5)
+            .map((movie) => ({ ...movie, carouselCategory: "upcoming" }));
+
+          setMovies(upcoming);
+        } else {
+          const [onScreenData, upcomingData] = await Promise.all([
+            fetchCarouselMovies(),
+            fetchUpcomingMovies(),
+          ]);
+          if (!active) return;
+
+          const onScreen = uniqueById(
+            Array.isArray(onScreenData) ? onScreenData : [],
+          )
+            .slice(0, 4)
+            .map((movie) => ({ ...movie, carouselCategory: "on-screen" }));
+          const onScreenIds = new Set(
+            onScreen.map((movie) => String(movie.id)),
+          );
+
+          const upcoming = uniqueById(
+            Array.isArray(upcomingData) ? upcomingData : [],
+          )
+            .filter((movie) => !onScreenIds.has(String(movie.id)))
+            .slice(0, 2)
+            .map((movie) => ({ ...movie, carouselCategory: "upcoming" }));
+
+          setMovies([...onScreen, ...upcoming]);
+        }
+      } catch (error) {
+        console.error("Failed to load carousel movies:", error);
+      }
+    }
+
+    loadCarouselData();
+
+    return () => {
+      active = false;
+    };
+  }, [category]); // <-- Notice [category] is added here so it re-runs when category changes
+
+  // Reset index when movies change
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [movies.length]);
 
   useEffect(() => {
     if (movies.length < 2) return undefined;
@@ -44,13 +86,21 @@ export default function MovieCarousel() {
 
   const movie = movies[activeIndex];
   const backdrop = movie.backdrop_path || movie.poster_path;
-  const backdropUrl = backdrop ? `https://image.tmdb.org/t/p/w1280${backdrop}` : "";
-  const moveTo = (index) => setActiveIndex((index + movies.length) % movies.length);
-  const moviePath = movie.carouselCategory === "upcoming" ? "/movies/upcoming" : "/movies/on-screen";
+  const backdropUrl = backdrop
+    ? `https://image.tmdb.org/t/p/w1280${backdrop}`
+    : "";
+  const moveTo = (index) =>
+    setActiveIndex((index + movies.length) % movies.length);
+  const moviePath =
+    movie.carouselCategory === "upcoming"
+      ? "/movies/upcoming"
+      : "/movies/on-screen";
 
   return (
     <section className="home-movie-carousel" aria-label="Featured movies">
-      {backdropUrl && <img className="home-carousel-image" src={backdropUrl} alt="" />}
+      {backdropUrl && (
+        <img className="home-carousel-image" src={backdropUrl} alt="" />
+      )}
       <div className="home-carousel-shade" />
       <div className="home-carousel-copy" aria-live="polite">
         <p className="home-carousel-kicker">FEATURED AT RIO CINEMA</p>
@@ -58,16 +108,48 @@ export default function MovieCarousel() {
           {movie.carouselCategory === "upcoming" ? "UPCOMING" : "ON SCREEN"}
         </span>
         <h1>{movie.title || movie.original_title}</h1>
-        <p className="home-carousel-overview">{movie.overview || "Discover this movie at Rio Cinema."}</p>
-        <Link className="home-carousel-details" to={moviePath}>View Details</Link>
+        <p className="home-carousel-overview">
+          {movie.overview || "Discover this movie at Rio Cinema."}
+        </p>
+        <Link className="home-carousel-details" to={moviePath}>
+          View Details
+        </Link>
       </div>
-      {movies.length > 1 && <>
-        <button className="home-carousel-arrow home-carousel-prev" type="button" aria-label="Previous featured movie" onClick={() => moveTo(activeIndex - 1)}>‹</button>
-        <button className="home-carousel-arrow home-carousel-next" type="button" aria-label="Next featured movie" onClick={() => moveTo(activeIndex + 1)}>›</button>
-        <div className="home-carousel-dots" aria-label="Choose featured movie">
-          {movies.map((item, index) => <button key={`${item.id}-${item.carouselCategory}`} type="button" className={index === activeIndex ? "active" : ""} aria-label={`Show ${item.title || item.original_title}`} aria-current={index === activeIndex ? "true" : undefined} onClick={() => moveTo(index)} />)}
-        </div>
-      </>}
+      {movies.length > 1 && (
+        <>
+          <button
+            className="home-carousel-arrow home-carousel-prev"
+            type="button"
+            aria-label="Previous featured movie"
+            onClick={() => moveTo(activeIndex - 1)}
+          >
+            ‹
+          </button>
+          <button
+            className="home-carousel-arrow home-carousel-next"
+            type="button"
+            aria-label="Next featured movie"
+            onClick={() => moveTo(activeIndex + 1)}
+          >
+            ›
+          </button>
+          <div
+            className="home-carousel-dots"
+            aria-label="Choose featured movie"
+          >
+            {movies.map((item, index) => (
+              <button
+                key={`${item.id}-${item.carouselCategory}`}
+                type="button"
+                className={index === activeIndex ? "active" : ""}
+                aria-label={`Show ${item.title || item.original_title}`}
+                aria-current={index === activeIndex ? "true" : undefined}
+                onClick={() => moveTo(index)}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </section>
   );
 }
