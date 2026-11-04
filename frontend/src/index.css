@@ -525,3 +525,88 @@ footer,
     right: 8px;
   }
 }
+
+/* --- Gold Nav Link Styling --- */
+nav .gold-nav-link,
+a.gold-nav-link {
+  color: #ffc700 !important;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+nav .gold-nav-link:hover,
+a.gold-nav-link:hover {
+  color: #ffde61 !important;
+}
+
+/* --- Curtain Banner Layout with Badge --- */
+.banner-content-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between; /* Pushes text left and logo to the far right */
+  max-width: 1200px; /* Expanded width to allow full edge-to-edge spacing */
+  margin: 0 auto;
+  padding: 0 20px;
+  width: 100%;
+}
+
+.banner-text {
+  text-align: left;
+}
+
+.banner-family-badge {
+  width: 150px; /* Increased size (was 100px) */
+  height: 150px; /* Increased size (was 100px) */
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+  flex-shrink: 0; /* Prevents badge from shrinking on medium screens */
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 768px) {
+  .banner-content-wrapper {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 20px;
+  }
+  .banner-text {
+    text-align: center;
+  }
+  .banner-family-badge {
+    width: 120px;
+    height: 120px;
+  }
+}
+
+/* --- Footer Logo Badge --- */
+.footer-badge-logo {
+  width: 130px;
+  height: 130px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
+}
+
+/* --- Gold Carousel-Style Button for Movie Grid --- */
+.btn-gold-carousel {
+  display: block;
+  width: 100%;
+  background-color: #ffc700;
+  color: #000000;
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: 10px 20px;
+  border-radius: 4px;
+  transition:
+    background-color 0.2s ease-in-out,
+    transform 0.1s ease-in-out;
+}
+
+.btn-gold-carousel:hover {
+  background-color: #e6b300;
+  color: #000000;
+  text-decoration: none;
+}

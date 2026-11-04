@@ -10,7 +10,7 @@ export default function SeatSelection({ showtime, onBack }) {
   const [loading, setLoading] = useState(true);
   const [successMessage, setSuccessMessage] = useState("");
 
-  // Determine total rows based on capacity (100 capacity = 10 rows, 200 capacity = 20 rows)
+  // Auditorium configurations
   const capacity = showtime.capacity || 100;
   const seatsPerRow = 10;
   const totalRows = Math.ceil(capacity / seatsPerRow);
@@ -22,7 +22,7 @@ export default function SeatSelection({ showtime, onBack }) {
           `${API_BASE_URL}/api/bookings/showtime/${showtime.id}`,
         );
         const data = await response.json();
-        setBookedSeats(data);
+        setBookedSeats(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error("Failed to load booked seats", err);
       } finally {
@@ -32,11 +32,10 @@ export default function SeatSelection({ showtime, onBack }) {
     fetchBookings();
   }, [showtime.id]);
 
-  // Handle seat click & instant purchase simulation
-  const handleSeatClick = async (seatNumber, isBooked) => {
+  // Handle seat clicks
+  const handleSeatClick = (seatNumber, isBooked) => {
     if (isBooked) return;
 
-    // Toggle selection if clicking the same seat
     if (selectedSeat === seatNumber) {
       setSelectedSeat(null);
       return;
@@ -54,7 +53,7 @@ export default function SeatSelection({ showtime, onBack }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           showtimeId: showtime.id,
-          seatNumber: selectedSeat,
+          seatNumber: selectedSeat, // Sends integer ID (1..10 for handicap, 11+ for regular)
           customeremail: "user@riocinema.fi",
         }),
       });
@@ -62,7 +61,9 @@ export default function SeatSelection({ showtime, onBack }) {
       const data = await response.json();
       if (response.ok) {
         setBookedSeats([...bookedSeats, selectedSeat]);
-        setSuccessMessage(`Successfully booked seat #${selectedSeat}! 🎉`);
+        const displayLabel =
+          selectedSeat <= 10 ? `♿${selectedSeat}` : selectedSeat;
+        setSuccessMessage(`Successfully booked seat #${displayLabel}! 🎉`);
         setSelectedSeat(null);
       } else {
         alert(data.error || "Booking failed.");
@@ -70,6 +71,13 @@ export default function SeatSelection({ showtime, onBack }) {
     } catch (err) {
       console.error("Booking error:", err);
     }
+  };
+
+  // Helper to format seat label for tooltips and footer buttons
+  const getSeatLabel = (seatNum) => {
+    if (seatNum <= 10) return `Handicap Seat ♿${seatNum}`;
+    if (seatNum === 11) return "Reserved Staff Seat (#11)";
+    return `Seat ${seatNum}`;
   };
 
   return (
@@ -103,7 +111,7 @@ export default function SeatSelection({ showtime, onBack }) {
         </div>
       )}
 
-      {/* Screen (Valkokangas removed) */}
+      {/* Screen Header */}
       <div className="text-center mb-5">
         <div
           className="mx-auto py-1 text-dark fw-bold rounded shadow-sm"
@@ -123,10 +131,10 @@ export default function SeatSelection({ showtime, onBack }) {
         <p className="text-center text-muted">Loading auditorium layout...</p>
       ) : (
         <div className="d-flex flex-column align-items-center overflow-auto pb-3">
-          {/* TOP HANDICAP ROW (10 Independent Seats: H-1 to H-10) */}
+          {/* TOP HANDICAP ROW (Seats 1 to 10 - Pure Numbers, Clean Grid) */}
           <div className="w-100 mb-4 pb-3 border-bottom border-secondary">
             <div className="text-warning small fw-bold mb-2 text-center">
-              ♿ Handicap Accessible Section (Top Row - 10 Seats)
+              ♿ Handicap Accessible Section (Top Row - Seats 1 to 10)
             </div>
             <div className="d-flex justify-content-center align-items-center gap-2">
               <span
@@ -137,31 +145,30 @@ export default function SeatSelection({ showtime, onBack }) {
               </span>
               <div className="d-flex gap-2">
                 {Array.from({ length: 10 }).map((_, hIndex) => {
-                  const seatNum = hIndex + 1;
-                  const seatId = `H-${seatNum}`;
-                  const isBooked = bookedSeats.includes(seatId);
-                  const isSelected = selectedSeat === seatId;
+                  const handicapSeatNum = hIndex + 1; // DB integer: 1 to 10
+                  const isBooked = bookedSeats.includes(handicapSeatNum);
+                  const isSelected = selectedSeat === handicapSeatNum;
 
-                  let bgClass = "bg-info text-dark"; // Handicap cyan
-                  if (isBooked) bgClass = "bg-danger";
+                  let bgClass = "bg-info text-dark";
+                  if (isBooked) bgClass = "bg-danger text-light";
                   if (isSelected) bgClass = "bg-warning text-dark";
 
                   return (
                     <button
-                      key={`handicap-seat-${seatNum}`}
+                      key={`handicap-${handicapSeatNum}`}
                       disabled={isBooked}
-                      onClick={() => handleSeatClick(seatId, isBooked)}
+                      onClick={() => handleSeatClick(handicapSeatNum, isBooked)}
                       className={`btn btn-sm p-1 rounded fw-bold text-center ${bgClass}`}
                       style={{
-                        width: "36px",
+                        width: "32px",
                         height: "32px",
                         fontSize: "0.75rem",
                         border: isSelected ? "2px solid #fff" : "none",
                         cursor: isBooked ? "not-allowed" : "pointer",
                       }}
-                      title={`Handicap Seat H-${seatNum} (♿)`}
+                      title={getSeatLabel(handicapSeatNum)}
                     >
-                      ♿{seatNum}
+                      {handicapSeatNum}
                     </button>
                   );
                 })}
@@ -169,7 +176,7 @@ export default function SeatSelection({ showtime, onBack }) {
             </div>
           </div>
 
-          {/* REGULAR AUDITORIUM SEATS */}
+          {/* REGULAR AUDITORIUM SEATS (Starts from Seat 11 onwards) */}
           {Array.from({ length: totalRows }).map((_, rIndex) => {
             const rowIndex = rIndex + 1;
 
@@ -191,30 +198,33 @@ export default function SeatSelection({ showtime, onBack }) {
                 <div className="d-flex gap-2">
                   {Array.from({ length: seatsPerRow }).map((_, sIndex) => {
                     const seatIndex = sIndex + 1;
-                    let currentSeatNum =
-                      (rowIndex - 1) * seatsPerRow + seatIndex;
 
-                    // SKIP NUMBER 13: Shift numbers after 12 up by 1
-                    // to keep the row shape full while bypassing #13
+                    // Base offset (+10) because seats 1-10 belong to the Handicap section
+                    let currentSeatNum =
+                      (rowIndex - 1) * seatsPerRow + seatIndex + 10;
+
+                    // SKIP NUMBER 13: Shift numbers >= 13 up by 1
                     if (currentSeatNum >= 13) {
                       currentSeatNum += 1;
                     }
 
-                    if (currentSeatNum > capacity + 1) return null;
+                    // Max range calculation accounting for skipped #13
+                    if (currentSeatNum > capacity + 10 + 1) return null;
 
-                    const isReservedSeat = currentSeatNum === 1;
+                    // SEAT #11 IS ALWAYS RESERVED (First seat of regular row 1)
+                    const isReservedSeat = currentSeatNum === 11;
                     const isBooked = bookedSeats.includes(currentSeatNum);
                     const isSelected = selectedSeat === currentSeatNum;
 
-                    let bgClass = "bg-success";
+                    let bgClass = "bg-success text-light";
                     if (isReservedSeat) bgClass = "bg-secondary text-white";
-                    else if (isBooked) bgClass = "bg-danger";
+                    else if (isBooked) bgClass = "bg-danger text-light";
                     if (isSelected) bgClass = "bg-warning text-dark";
 
                     return (
                       <button
                         key={`seat-${currentSeatNum}`}
-                        disabled={isBooked}
+                        disabled={isBooked || isReservedSeat}
                         onClick={() =>
                           handleSeatClick(currentSeatNum, isBooked)
                         }
@@ -224,13 +234,12 @@ export default function SeatSelection({ showtime, onBack }) {
                           height: "32px",
                           fontSize: "0.75rem",
                           border: isSelected ? "2px solid #fff" : "none",
-                          cursor: isBooked ? "not-allowed" : "pointer",
+                          cursor:
+                            isBooked || isReservedSeat
+                              ? "not-allowed"
+                              : "pointer",
                         }}
-                        title={
-                          isReservedSeat
-                            ? "Reserved Staff Seat (#1)"
-                            : `Row ${rowIndex}, Seat ${currentSeatNum}`
-                        }
+                        title={getSeatLabel(currentSeatNum)}
                       >
                         {isReservedSeat ? "RES" : currentSeatNum}
                       </button>
@@ -245,12 +254,13 @@ export default function SeatSelection({ showtime, onBack }) {
 
       {/* Legend & Action Footer */}
       <div className="d-flex flex-wrap justify-content-between align-items-center mt-4 pt-3 border-top border-secondary">
-        <div className="d-flex gap-3 small text-muted align-items-center">
+        <div className="d-flex flex-wrap gap-3 small text-muted align-items-center">
           <span>
             <span className="badge bg-success p-1 me-1"> </span> Available
           </span>
           <span>
-            <span className="badge bg-secondary p-1 me-1"> </span> Reserved (#1)
+            <span className="badge bg-secondary p-1 me-1"> </span> Reserved
+            (#11)
           </span>
           <span>
             <span className="badge bg-danger p-1 me-1"> </span> Booked
@@ -261,7 +271,7 @@ export default function SeatSelection({ showtime, onBack }) {
           </span>
           <span>
             <span className="badge bg-info p-1 me-1 text-dark">♿</span>{" "}
-            Handicap (H1-H10)
+            Handicap (1-10)
           </span>
         </div>
 
@@ -271,7 +281,8 @@ export default function SeatSelection({ showtime, onBack }) {
               className="btn btn-warning fw-bold px-4"
               onClick={confirmBooking}
             >
-              Confirm & Buy Seat #{selectedSeat}
+              Confirm & Buy Seat #
+              {selectedSeat <= 10 ? `♿${selectedSeat}` : selectedSeat}
             </button>
           )}
         </div>
