@@ -1,73 +1,69 @@
--- ==========================================
--- RIO CINEMA DATABASE INITIALIZATION SCRIPT
--- ==========================================
+-- Adminer 6.2.0 PostgreSQL 15.19 dump
 
--- 1. Auditoriums Table (Theater halls and seating capacities)
-CREATE TABLE IF NOT EXISTS auditoriums (
-    id VARCHAR(50) PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    capacity INT NOT NULL
+DROP TABLE IF EXISTS "public"."auditoriums", "public"."bookings", "public"."movies", "public"."payments", "public"."showtimes" CASCADE;
+
+CREATE TABLE "public"."auditoriums" (
+    "id" character varying(50) NOT NULL,
+    "name" character varying(100) NOT NULL,
+    "capacity" integer NOT NULL,
+    CONSTRAINT "auditoriums_pkey" PRIMARY KEY ("id")
 );
 
--- 2. Movies Table (Local TMDB cache for foreign key references)
-CREATE TABLE IF NOT EXISTS movies (
-    tmdb_id INT PRIMARY KEY,
-    title VARCHAR(255) NOT NULL,
-    poster_path VARCHAR(255),
-    release_date DATE
+INSERT INTO "public"."auditoriums" ("id", "name", "capacity") VALUES
+('oulu-pohjola',	'Oulu: Pohjola Sali',	200),
+('oulu-revontuli',	'Oulu: Revontuli Studio',	100),
+('tampere-hervanta',	'Tampere: Hervanta Arena',	200),
+('tampere-koski',	'Tampere: Koski Studio',	100);
+
+CREATE TABLE "public"."movies" (
+    "tmdb_id" integer NOT NULL,
+    "title" character varying(255) NOT NULL,
+    "poster_path" text,
+    "release_date" date,
+    "created_at" timestamp DEFAULT CURRENT_TIMESTAMP,
+    "overview" text,
+    CONSTRAINT "movies_pkey" PRIMARY KEY ("tmdb_id")
 );
 
--- 3. Showtimes Table (Links movies to auditoriums with separate date & time)
-CREATE TABLE IF NOT EXISTS showtimes (
-    id SERIAL PRIMARY KEY,
-    movie_id INT REFERENCES movies(tmdb_id) ON DELETE CASCADE,
-    auditorium_id VARCHAR(50) REFERENCES auditoriums(id) ON DELETE CASCADE,
-    show_date DATE NOT NULL,     -- e.g., '2026-06-10'
-    start_time TIME NOT NULL     -- e.g., '18:00:00'
+-- (Movie inserts removed completely as requested)
+
+CREATE TABLE "public"."payments" (
+    "id" serial NOT NULL,
+    "stripe_payment_intent_id" character varying(255) NOT NULL,
+    "customer_email" character varying(255) NOT NULL,
+    "amount" numeric(10,2) NOT NULL,
+    "currency" character varying(10) DEFAULT 'usd',
+    "status" character varying(50) DEFAULT 'pending',
+    "created_at" timestamp DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "payments_pkey" PRIMARY KEY ("id")
 );
 
--- 4. Payments Table (Tracks Stripe transaction states)
-CREATE TABLE IF NOT EXISTS payments (
-    id SERIAL PRIMARY KEY,
-    stripe_payment_intent_id VARCHAR(255) UNIQUE NOT NULL,
-    customer_email VARCHAR(255) NOT NULL,
-    amount INT NOT NULL, -- Stored in cents (e.g., 3000 for €30.00)
-    currency VARCHAR(10) DEFAULT 'eur',
-    status VARCHAR(50) NOT NULL, -- 'succeeded', 'pending', 'failed'
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+CREATE UNIQUE INDEX payments_stripe_payment_intent_id_key ON "public"."payments" USING btree (stripe_payment_intent_id);
+
+CREATE TABLE "public"."showtimes" (
+    "id" serial NOT NULL,
+    "movie_id" integer,
+    "auditorium_id" character varying(50),
+    "start_time" time NOT NULL,
+    "show_date" date,
+    "price" numeric(10,2) DEFAULT '12.50' NOT NULL,
+    CONSTRAINT "showtimes_pkey" PRIMARY KEY ("id")
 );
 
--- 5. Bookings Table (Numerical seat tracking with mandatory email)
-CREATE TABLE IF NOT EXISTS bookings (
-    id SERIAL PRIMARY KEY,
-    showtime_id INT REFERENCES showtimes(id) ON DELETE CASCADE,
-    payment_id INT REFERENCES payments(id) ON DELETE CASCADE,
-    seat_number INT NOT NULL, -- Numerical (1 to capacity)
-    customer_email VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    -- Prevent exact same numerical seat from being booked twice for the same showtime
-    UNIQUE (showtime_id, seat_number)
+CREATE TABLE "public"."bookings" (
+    "id" serial NOT NULL,
+    "showtime_id" integer,
+    "payment_id" integer,
+    "seat_number" integer NOT NULL,
+    "customer_email" character varying(255) NOT NULL,
+    "created_at" timestamp DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "bookings_pkey" PRIMARY KEY ("id")
 );
 
--- 6. Seed Initial Auditoriums matching Header Dropdown
-INSERT INTO auditoriums (id, name, capacity) VALUES 
-('oulu-pohjola', 'Oulu: Pohjola Sali', 200),
-('oulu-revontuli', 'Oulu: Revontuli Studio', 100),
-('tampere-hervanta', 'Tampere: Hervanta Arena', 200),
-('tampere-koski', 'Tampere: Koski Studio', 100)
-ON CONFLICT (id) DO NOTHING;
+CREATE UNIQUE INDEX unique_seat_per_showtime ON "public"."bookings" USING btree (showtime_id, seat_number);
 
--- 7. Seed Sample Movies (For showtime foreign key testing)
-INSERT INTO movies (tmdb_id, title, poster_path, release_date) VALUES 
-(550, 'Fight Club', '/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg', '1999-10-15'),
-(299534, 'Avengers: Endgame', '/or06FN3Dka5tukK1e9sl16pB3iy.jpg', '2019-04-24')
-ON CONFLICT (tmdb_id) DO NOTHING;
+ALTER TABLE ONLY "public"."bookings" ADD CONSTRAINT "bookings_payment_id_fkey" FOREIGN KEY (payment_id) REFERENCES "public"."payments"(id) ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."bookings" ADD CONSTRAINT "bookings_showtime_id_fkey" FOREIGN KEY (showtime_id) REFERENCES "public"."showtimes"(id) ON DELETE CASCADE;
 
--- 8. Seed Random Showtimes for Movies across Auditoriums
-INSERT INTO showtimes (movie_id, auditorium_id, show_date, start_time) VALUES 
-(550, 'oulu-pohjola', '2026-06-10', '14:00:00'),
-(550, 'oulu-pohjola', '2026-06-10', '18:30:00'),
-(550, 'oulu-revontuli', '2026-06-11', '21:00:00'),
-(299534, 'tampere-hervanta', '2026-06-10', '15:00:00'),
-(299534, 'tampere-koski', '2026-06-12', '19:00:00')
-ON CONFLICT DO NOTHING;
+ALTER TABLE ONLY "public"."showtimes" ADD CONSTRAINT "showtimes_auditorium_id_fkey" FOREIGN KEY (auditorium_id) REFERENCES "public"."auditoriums"(id) ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."showtimes" ADD CONSTRAINT "showtimes_movie_id_fkey" FOREIGN KEY (movie_id) REFERENCES "public"."movies"(tmdb_id) ON DELETE CASCADE;
