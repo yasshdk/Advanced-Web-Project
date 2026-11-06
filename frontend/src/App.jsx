@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import MainContent from "./components/MainContent";
 import StatusPage from "./components/StatusPage";
 import MovieDetails from "./components/MovieDetails";
+import Success from "./components/Success";
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
           />
           <Route path="status" element={<StatusPage />} />
           <Route path="movies/:id" element={<MovieDetails />} />
+          <Route path="/success" element={<Success />} />
         </Route>
       </Routes>
     </BrowserRouter>

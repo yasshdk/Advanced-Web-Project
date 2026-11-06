@@ -1,3 +1,4 @@
+// src/components/Header.jsx
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import logo from "../assets/logo.png";
@@ -24,7 +25,8 @@ export default function Header() {
     };
   }, []);
 
-  // Fetch auditoriums from backend on component mount
+  /* 
+  // 🏛️ Header dropdown fetch is commented out since the dropdown is hidden.
   useEffect(() => {
     fetch("http://localhost:5000/api/auditoriums")
       .then((res) => res.json())
@@ -39,31 +41,16 @@ export default function Header() {
       .catch((err) => {
         console.error("Failed to load auditoriums, using fallback:", err);
         const fallbackAuditoriums = [
-          {
-            id: "oulu-1",
-            name: "Cinema RIO Oulu - Auditorium 1",
-            capacity: 100,
-          },
-          {
-            id: "oulu-2",
-            name: "Cinema RIO Oulu - Auditorium 2",
-            capacity: 200,
-          },
-          {
-            id: "tampere-1",
-            name: "Cinema RIO Tampere - Auditorium 1",
-            capacity: 100,
-          },
-          {
-            id: "tampere-2",
-            name: "Cinema RIO Tampere - Auditorium 2",
-            capacity: 200,
-          },
+          { id: "oulu-1", name: "Cinema RIO Oulu - Auditorium 1", capacity: 100 },
+          { id: "oulu-2", name: "Cinema RIO Oulu - Auditorium 2", capacity: 200 },
+          { id: "tampere-1", name: "Cinema RIO Tampere - Auditorium 1", capacity: 100 },
+          { id: "tampere-2", name: "Cinema RIO Tampere - Auditorium 2", capacity: 200 },
         ];
         setAuditoriums(fallbackAuditoriums);
         setSelectedTheater(fallbackAuditoriums[0].id);
       });
   }, []);
+  */
 
   return (
     <header className="cinema-header">
@@ -80,7 +67,8 @@ export default function Header() {
         <span className="cinema-logo">RIO CINEMA THEATERS</span>
       </Link>
 
-      {/* Dynamic Theater & Auditorium Dropdown Selector */}
+      {/* 🏛️ Dynamic Theater & Auditorium Dropdown Selector (Commented Out) */}
+      {/* 
       <div>
         <select
           className="theater-select"
@@ -97,7 +85,8 @@ export default function Header() {
             ))
           )}
         </select>
-      </div>
+      </div> 
+      */}
 
       {/* Navbar Links with Updated Names */}
       <nav style={{ display: "flex", gap: "20px" }}>

@@ -1,4 +1,5 @@
-const API_BASE_URL = "http://localhost:5000";
+// src/services/api.js
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export async function fetchNowPlayingMovies() {
   try {
@@ -14,7 +15,6 @@ export async function fetchNowPlayingMovies() {
   }
 }
 
-// Add this new function for upcoming movies
 export async function fetchUpcomingMovies() {
   try {
     const response = await fetch(`${API_BASE_URL}/api/movies/upcoming`);
@@ -29,7 +29,6 @@ export async function fetchUpcomingMovies() {
   }
 }
 
-// endpoint to
 export async function fetchCarouselMovies() {
   try {
     const response = await fetch(`${API_BASE_URL}/api/movies/now-playing`);
@@ -37,7 +36,6 @@ export async function fetchCarouselMovies() {
       throw new Error("Failed to fetch carousel movies");
     }
     const data = await response.json();
-    // Return top 5 featured movies for the carousel banner
     return data.slice(0, 5);
   } catch (error) {
     console.error("API error:", error);
@@ -45,7 +43,6 @@ export async function fetchCarouselMovies() {
   }
 }
 
-// Add this new function for fetching single movie details
 export async function fetchMovieDetails(tmdbId) {
   try {
     const response = await fetch(`${API_BASE_URL}/api/movies/movie/${tmdbId}`);
@@ -60,12 +57,15 @@ export async function fetchMovieDetails(tmdbId) {
   }
 }
 
-// route to fetch movies time slots
-export async function fetchMovieShowtimes(tmdbId, auditoriumId) {
+// src/services/api.js
+export async function fetchMovieShowtimes(
+  tmdbId,
+  auditoriumId = "oulu-pohjola",
+) {
   try {
     let url = `${API_BASE_URL}/api/showtimes/movie/${tmdbId}`;
     if (auditoriumId) {
-      url += `?auditorium=${auditoriumId}`;
+      url += `?auditorium=${encodeURIComponent(auditoriumId)}`;
     }
     const response = await fetch(url);
     if (!response.ok) {
@@ -76,5 +76,27 @@ export async function fetchMovieShowtimes(tmdbId, auditoriumId) {
   } catch (error) {
     console.error("API error:", error);
     return [];
+  }
+}
+
+export async function createStripeCheckoutSession(paymentData) {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/stripe/create-checkout-session`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(paymentData),
+      },
+    );
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || "Failed to create checkout session");
+    }
+    return data; // Returns { url, sessionId }
+  } catch (error) {
+    console.error("Stripe API error:", error);
+    throw error;
   }
 }

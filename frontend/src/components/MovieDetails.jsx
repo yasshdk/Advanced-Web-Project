@@ -1,39 +1,87 @@
 // src/pages/MovieDetails.jsx
 import React, { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { fetchMovieDetails, fetchMovieShowtimes } from "../../services/api";
+import {
+  fetchMovieDetails,
+  fetchMovieShowtimes,
+  createStripeCheckoutSession,
+} from "../../services/api";
 import ShowtimeSelector from "../components/ShowtimeSelector";
-import SeatSelection from "../components/SeatSelection"; // <--- Import SeatSelection
+import SeatSelection from "../components/SeatSelection";
+import TicketConfirmation from "../components/TicketConfirmation";
 
 export default function MovieDetails() {
   const { id } = useParams();
   const [movieData, setMovieData] = useState(null);
   const [showtimes, setShowtimes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedShowtime, setSelectedShowtime] = useState(null); // <--- State for active popup
 
-  const activeAuditorium = localStorage.getItem("selectedAuditorium") || "";
+  const [selectedAuditorium, setSelectedAuditorium] = useState(
+    localStorage.getItem("selectedAuditorium") || "oulu-pohjola",
+  );
 
+  const [selectedShowtime, setSelectedShowtime] = useState(null);
+  const [selectedSeat, setSelectedSeat] = useState(null);
+  const [checkoutStep, setCheckoutStep] = useState("showtimes");
+
+  // 🔍 DEBUG: Watch when useEffect fires
   useEffect(() => {
     let isMounted = true;
+
     async function loadData() {
       setLoading(true);
-      const [detailsData, showtimesData] = await Promise.all([
-        fetchMovieDetails(id),
-        fetchMovieShowtimes(id, activeAuditorium),
-      ]);
+      try {
+        const [detailsData, showtimesData] = await Promise.all([
+          fetchMovieDetails(id),
+          fetchMovieShowtimes(id, selectedAuditorium),
+        ]);
 
-      if (isMounted) {
-        setMovieData(detailsData);
-        setShowtimes(showtimesData);
-        setLoading(false);
+        if (isMounted) {
+          setMovieData(detailsData);
+          setShowtimes(showtimesData);
+          setLoading(false);
+        }
+      } catch (err) {
+        console.error("❌ Error loading movie details & showtimes:", err);
+        if (isMounted) setLoading(false);
       }
     }
     loadData();
     return () => {
       isMounted = false;
     };
-  }, [id, activeAuditorium]);
+  }, [id, selectedAuditorium]);
+
+  const handleTheaterChange = (e) => {
+    const val = e.target.value;
+    console.log("🔘 Theater dropdown changed to:", val);
+    setSelectedAuditorium(val);
+    localStorage.setItem("selectedAuditorium", val);
+    setSelectedShowtime(null);
+  };
+
+  const handleSeatSelected = (seatNumber) => {
+    setSelectedSeat(seatNumber);
+    setCheckoutStep("confirmation");
+  };
+
+  const handlePayment = async (customerEmail) => {
+    try {
+      const data = await createStripeCheckoutSession({
+        movieTitle: movieData?.details?.title || "Movie",
+        price: selectedShowtime.price,
+        customerEmail: customerEmail,
+        seatNumber: selectedSeat,
+        showtimeId: selectedShowtime.id,
+      });
+
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch (err) {
+      alert(err.message || "Failed to start checkout session.");
+    }
+  };
 
   if (loading && !movieData) {
     return (
@@ -74,7 +122,7 @@ export default function MovieDetails() {
             <h1 className="display-5 fw-bold">{details.title}</h1>
             <p className="text-muted fst-italic">{details.tagline}</p>
             <p className="lead">{details.overview}</p>
-            <div className="d-flex gap-3 mb-3">
+            <div className="d-flex gap-3 mb-3 flex-wrap">
               <span>
                 <strong>Release Date:</strong> {details.release_date}
               </span>
@@ -96,27 +144,74 @@ export default function MovieDetails() {
         </div>
       </div>
 
-      {/* 🎟️ Showtime Selector Component */}
-      <ShowtimeSelector
-        showtimes={showtimes}
-        loading={loading}
-        onSelectShowtime={(slot) => setSelectedShowtime(slot)}
-        selectedShowtimeId={selectedShowtime?.id}
-      />
+      {/* 🏛️ Theater Filter Bar */}
+      <div className="card bg-dark border-secondary p-3 mb-4">
+        <div className="row align-items-center">
+          <div className="col-md-4">
+            <label
+              htmlFor="auditorium-filter"
+              className="form-label fw-bold mb-0 text-warning"
+            >
+              📍 Select Theater:
+            </label>
+          </div>
+          <div className="col-md-8">
+            <select
+              id="auditorium-filter"
+              className="form-select bg-secondary text-light border-0"
+              value={selectedAuditorium}
+              onChange={handleTheaterChange}
+            >
+              <option value="oulu-pohjola">Oulu: Pohjola Sali (Default)</option>
+              <option value="oulu-revontuli">Oulu: Revontuli Studio</option>
+              <option value="tampere-hervanta">Tampere: Hervanta Arena</option>
+              <option value="tampere-koski">Tampere: Koski Studio</option>
+            </select>
+          </div>
+        </div>
+      </div>
 
-      {/* 💺 Seat Selection Popup (Appears right under showtimes when a slot is clicked) */}
-      {selectedShowtime && (
-        <SeatSelection
-          showtime={selectedShowtime}
-          onBack={() => setSelectedShowtime(null)}
+      {/* 🎟️ STEP 1: Showtime Selector Component */}
+      {checkoutStep === "showtimes" && (
+        <ShowtimeSelector
+          showtimes={showtimes}
+          loading={loading}
+          onSelectShowtime={(slot) => {
+            setSelectedShowtime(slot);
+            setCheckoutStep("seats");
+          }}
+          selectedShowtimeId={selectedShowtime?.id}
         />
       )}
 
-      {/* Trailer Section */}
+      {/* 💺 STEP 2: Seat Selection Component */}
+      {checkoutStep === "seats" && selectedShowtime && (
+        <SeatSelection
+          showtime={selectedShowtime}
+          onSelectSeat={handleSeatSelected}
+          onBack={() => {
+            setCheckoutStep("showtimes");
+            setSelectedShowtime(null);
+          }}
+        />
+      )}
+
+      {/* 💳 STEP 3: Ticket Confirmation Component */}
+      {checkoutStep === "confirmation" && selectedShowtime && (
+        <TicketConfirmation
+          movie={details}
+          showtime={selectedShowtime}
+          seatNumber={selectedSeat}
+          onPay={handlePayment}
+          onBack={() => setCheckoutStep("seats")}
+        />
+      )}
+
+      {/* 🎬 TRAILER SECTION */}
       {trailer && (
         <div className="mb-5">
-          <h3>Official Trailer</h3>
-          <div className="ratio ratio-16x9 rounded overflow-hidden shadow">
+          <h3 className="mb-3 text-warning">Official Trailer</h3>
+          <div className="ratio ratio-16x9 rounded shadow overflow-hidden border border-secondary">
             <iframe
               src={`https://www.youtube.com/embed/${trailer.key}`}
               title="Movie Trailer"
@@ -126,33 +221,41 @@ export default function MovieDetails() {
         </div>
       )}
 
-      {/* Top Cast Section */}
-      <div className="mb-5">
-        <h3>Top Cast</h3>
-        <div className="row g-3">
-          {cast?.map((actor) => (
-            <div
-              key={actor.cast_id || actor.credit_id}
-              className="col-6 col-md-2 text-center"
-            >
-              <img
-                src={
-                  actor.profile_path
-                    ? `https://image.tmdb.org/t/p/w185${actor.profile_path}`
-                    : "https://via.placeholder.com/185x278?text=No+Image"
-                }
-                alt={actor.name}
-                className="img-fluid rounded mb-2"
-                style={{ height: "150px", objectFit: "cover" }}
-              />
-              <h6 className="mb-0 text-truncate">{actor.name}</h6>
-              <small className="text-muted text-truncate d-block">
-                {actor.character}
-              </small>
-            </div>
-          ))}
+      {/* 👥 TOP CAST SECTION */}
+      {cast && cast.length > 0 && (
+        <div className="mb-5">
+          <h3 className="mb-3 text-warning">Top Cast</h3>
+          <div className="row g-3">
+            {cast.slice(0, 6).map((actor) => (
+              <div key={actor.id} className="col-6 col-md-4 col-lg-2">
+                <div className="card bg-dark border-secondary h-100 text-center p-2">
+                  {actor.profile_path ? (
+                    <img
+                      src={`https://image.tmdb.org/t/p/w185${actor.profile_path}`}
+                      alt={actor.name}
+                      className="img-fluid rounded mb-2"
+                      style={{ height: "180px", objectFit: "cover" }}
+                    />
+                  ) : (
+                    <div
+                      className="bg-secondary text-light d-flex align-items-center justify-content-center rounded mb-2"
+                      style={{ height: "180px" }}
+                    >
+                      No Image
+                    </div>
+                  )}
+                  <h6 className="fw-bold mb-1 text-light small">
+                    {actor.name}
+                  </h6>
+                  <p className="text-muted small mb-0 text-truncate">
+                    {actor.character}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
