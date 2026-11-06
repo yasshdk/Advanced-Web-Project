@@ -34,6 +34,8 @@ services:
       - PORT=5000
       - DATABASE_URL=postgres://theater_user:theater_password@postgres:5432/movie_theater_db
       - TMDB_KEY=${TMDB_KEY}
+      - STRIPE_KEY=${STRIPE_KEY}
+      #- CLIENT_URL=${CLIENT_URL}
     command: node --inspect=0.0.0.0:9229 server.js
     depends_on:
       - postgres

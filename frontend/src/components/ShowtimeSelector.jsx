@@ -46,17 +46,11 @@ export default function ShowtimeSelector({
               <button
                 key={slot.id}
                 onClick={() => onSelectShowtime(slot)}
-                className="btn text-start text-decoration-none shadow-sm position-relative"
-                style={{
-                  minWidth: "220px",
-                  background: isSelected
-                    ? "linear-gradient(135deg, #8b0000 0%, #4a0000 100%)"
-                    : "linear-gradient(135deg, #4a0000 0%, #1a0000 100%)",
-                  border: isSelected
-                    ? "2px solid #ffc107"
-                    : "1px solid #8b0000",
-                  color: "#fff",
-                }}
+                className={`btn text-start text-decoration-none shadow-sm position-relative showtime-card-btn ${
+                  isSelected
+                    ? "showtime-card-selected"
+                    : "showtime-card-default"
+                }`}
               >
                 <div className="small text-warning fw-bold mb-1">
                   📅 {formatReadableDate(slot.show_date)}
@@ -66,6 +60,9 @@ export default function ShowtimeSelector({
                 </div>
                 <div className="small text-light opacity-75 text-truncate">
                   📍 {slot.auditorium_name} {isSelected && " ✓ (Selected)"}
+                </div>
+                <div className="small text-info fw-bold mt-2">
+                  💶 €{Number(slot.price || 0).toFixed(2)}
                 </div>
               </button>
             );

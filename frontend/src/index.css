@@ -610,3 +610,69 @@ a.gold-nav-link:hover {
   color: #000000;
   text-decoration: none;
 }
+
+/* --- Ticket Confirmation Component Styles --- */
+.ticket-poster {
+  width: 75px;
+  height: 110px;
+  object-fit: cover;
+}
+
+.ticket-pay-btn-active {
+  background: linear-gradient(135deg, #8b0000 0%, #4a0000 100%) !important;
+  border: 1px solid #8b0000 !important;
+  cursor: pointer !important;
+  opacity: 1 !important;
+}
+
+.ticket-pay-btn-active:hover {
+  background: linear-gradient(135deg, #a30000 0%, #5c0000 100%) !important;
+}
+
+.ticket-pay-btn-disabled {
+  background-color: #2a2a2a !important;
+  border: 1px solid #8b0000 !important;
+  cursor: not-allowed !important;
+  opacity: 0.6 !important;
+}
+
+/* --- ShowtimeSelector Styles --- */
+.showtime-card-btn {
+  min-width: 220px;
+  color: #fff !important;
+}
+
+.showtime-card-default {
+  background: linear-gradient(135deg, #4a0000 0%, #1a0000 100%) !important;
+  border: 1px solid #8b0000 !important;
+}
+
+.showtime-card-selected {
+  background: linear-gradient(135deg, #8b0000 0%, #4a0000 100%) !important;
+  border: 2px solid #ffc107 !important;
+}
+
+/* --- SeatSelection Styles --- */
+.seat-selection-container {
+  background: linear-gradient(135deg, #2a0000 0%, #0d0000 100%);
+  box-shadow: 0 8px 25px rgba(139, 0, 0, 0.4);
+}
+
+.screen-banner-box {
+  width: 70%;
+  background-color: #d1d5db !important;
+  letter-spacing: 3px;
+  font-size: 0.85rem;
+  box-shadow: 0 0 15px rgba(255, 255, 255, 0.3);
+}
+
+.seat-row-label {
+  width: 25px;
+  text-align: right;
+}
+
+.seat-btn {
+  width: 32px;
+  height: 32px;
+  font-size: 0.75rem;
+}
