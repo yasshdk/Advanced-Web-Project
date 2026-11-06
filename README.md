@@ -84,9 +84,24 @@ When you are done coding for the day, go to your active terminal window and pres
 To completely turn off and clean up the containers, run:
 
 ```bash
-docker compose down
+docker-compose down
+```
+
+To completely turn off and clean up the containers and delete the volumes, run:
+
+```bash
+docker-compose down -v
 ```
 
 _(Your database data is safely persisted in a Docker volume, meaning your records won't be lost when shutting down.)_
 
-testing
+Place .env file in the root of the project under docker-compose.yml
+
+Make sure the env file file contain these variables :
+
+```
+TMDB_KEY=your-tmdb-key
+VITE_API_URL=http://localhost:5000
+STRIPE_KEY=your-stripe-key
+CLIENT_URL=http://localhost:3000
+```
