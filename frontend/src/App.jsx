@@ -1,3 +1,4 @@
+// src/App.jsx
 import React from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
@@ -5,7 +6,10 @@ import MainContent from "./components/MainContent";
 import StatusPage from "./components/StatusPage";
 import MovieDetails from "./components/MovieDetails";
 import Success from "./components/Success";
-
+import LoginPage from "./components/auth/LoginPage";
+import AdminDashboard from "./components/pages/AdminDashboard";
+import CashierDashboard from "./components/pages/CashierDashboard";
+import UserProfile from "./components/pages/UserProfile";
 export default function App() {
   return (
     <BrowserRouter>
@@ -22,7 +26,13 @@ export default function App() {
           />
           <Route path="status" element={<StatusPage />} />
           <Route path="movies/:id" element={<MovieDetails />} />
-          <Route path="/success" element={<Success />} />
+          <Route path="success" element={<Success />} />
+          <Route path="login" element={<LoginPage />} />
+
+          {/* Role-based Dashboard Routes */}
+          <Route path="admin/dashboard" element={<AdminDashboard />} />
+          <Route path="cashier/dashboard" element={<CashierDashboard />} />
+          <Route path="profile" element={<UserProfile />} />
         </Route>
       </Routes>
     </BrowserRouter>

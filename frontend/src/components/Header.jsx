@@ -1,11 +1,9 @@
-// src/components/Header.jsx
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import logo from "../assets/logo.png";
+import UserMenu from "./auth/UserMenu";
 
 export default function Header() {
-  const [auditoriums, setAuditoriums] = useState([]);
-  const [selectedTheater, setSelectedTheater] = useState("oulu-pohjola");
   const moviesMenuRef = useRef(null);
 
   useEffect(() => {
@@ -25,33 +23,6 @@ export default function Header() {
     };
   }, []);
 
-  /* 
-  // 🏛️ Header dropdown fetch is commented out since the dropdown is hidden.
-  useEffect(() => {
-    fetch("http://localhost:5000/api/auditoriums")
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setAuditoriums(data);
-          setSelectedTheater(data[0].id);
-        } else {
-          throw new Error("Invalid data format");
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to load auditoriums, using fallback:", err);
-        const fallbackAuditoriums = [
-          { id: "oulu-1", name: "Cinema RIO Oulu - Auditorium 1", capacity: 100 },
-          { id: "oulu-2", name: "Cinema RIO Oulu - Auditorium 2", capacity: 200 },
-          { id: "tampere-1", name: "Cinema RIO Tampere - Auditorium 1", capacity: 100 },
-          { id: "tampere-2", name: "Cinema RIO Tampere - Auditorium 2", capacity: 200 },
-        ];
-        setAuditoriums(fallbackAuditoriums);
-        setSelectedTheater(fallbackAuditoriums[0].id);
-      });
-  }, []);
-  */
-
   return (
     <header className="cinema-header">
       {/* Rio Cinema Logo Image + Text */}
@@ -67,28 +38,7 @@ export default function Header() {
         <span className="cinema-logo">RIO CINEMA THEATERS</span>
       </Link>
 
-      {/* 🏛️ Dynamic Theater & Auditorium Dropdown Selector (Commented Out) */}
-      {/* 
-      <div>
-        <select
-          className="theater-select"
-          value={selectedTheater}
-          onChange={(e) => setSelectedTheater(e.target.value)}
-        >
-          {auditoriums.length === 0 ? (
-            <option value="">Loading theaters...</option>
-          ) : (
-            auditoriums.map((aud) => (
-              <option key={aud.id} value={aud.id}>
-                {aud.name} ({aud.capacity} seats)
-              </option>
-            ))
-          )}
-        </select>
-      </div> 
-      */}
-
-      {/* Navbar Links with Updated Names */}
+      {/* Navbar Links */}
       <nav style={{ display: "flex", gap: "20px" }}>
         <details className="movies-menu" ref={moviesMenuRef}>
           <summary
@@ -129,18 +79,10 @@ export default function Header() {
         </Link>
       </nav>
 
-      {/* Login Icon */}
-      <button
-        style={{
-          background: "none",
-          border: "none",
-          cursor: "pointer",
-          fontSize: "1.2rem",
-        }}
-        title="Login"
-      >
-        👤
-      </button>
+      {/* UserMenu Component wrapped to isolate from header global link styles */}
+      <div className="header-usermenu-wrapper">
+        <UserMenu />
+      </div>
     </header>
   );
 }
