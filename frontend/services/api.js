@@ -100,3 +100,94 @@ export async function createStripeCheckoutSession(paymentData) {
     throw error;
   }
 }
+
+// auth routes
+// Inside src/services/api.js
+
+export async function loginUser(email, password) {
+  const response = await fetch(`${API_BASE_URL}/api/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+    credentials: "include", // Crucial for HTTP-only cookies
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || "Login failed");
+  }
+  return data;
+}
+
+export async function checkAuthStatus() {
+  try {
+    // NOTE: Must match backend route (/api/me)
+    const response = await fetch(`${API_BASE_URL}/api/me`, {
+      credentials: "include",
+    });
+    if (!response.ok) {
+      return { isAuthenticated: false };
+    }
+    return await response.json();
+  } catch (error) {
+    console.error("Auth check error:", error);
+    return { isAuthenticated: false };
+  }
+}
+
+export async function logoutUser() {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
+    return await response.json();
+  } catch (error) {
+    console.error("Logout error:", error);
+    throw error;
+  }
+}
+
+//Users endpoints
+// Admin & Cashier dashboard API calls
+export async function fetchAdminDashboard() {
+  const response = await fetch(`${API_BASE_URL}/api/admin/dashboard`, {
+    credentials: "include", // Crucial for session cookies
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    const error = new Error(data.message || "Failed to fetch admin data");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export async function fetchCashierDashboard() {
+  const response = await fetch(`${API_BASE_URL}/api/cashier/dashboard`, {
+    credentials: "include", // Crucial for session cookies
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    const error = new Error(data.message || "Failed to fetch cashier data");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export async function fetchUserBookings() {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/user/bookings`, {
+      credentials: "include", // Required for session cookies
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to fetch bookings");
+    }
+    return data; // Returns array of user bookings
+  } catch (error) {
+    console.error("User bookings API error:", error);
+    return [];
+  }
+}
