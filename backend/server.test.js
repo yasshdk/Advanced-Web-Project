@@ -1,23 +1,46 @@
-// backend/server.test.js
 const request = require("supertest");
+
+// Shared mock for PostgreSQL queries.
+const mockQuery = jest.fn();
+
+jest.mock("pg", () => ({
+  Pool: jest.fn(() => ({
+    query: mockQuery,
+  })),
+}));
+
 const app = require("./server");
 
-describe("GET /", () => {
-  let server;
-
-  // Start the server on a random free port before tests run
-  beforeAll((done) => {
-    server = app.listen(0, done);
+describe("Backend Server", () => {
+  beforeEach(() => {
+    mockQuery.mockReset();
   });
 
-  // Explicitly close the server socket after tests finish
-  afterAll((done) => {
-    server.close(done);
-  });
+  describe("GET /", () => {
+    it("should return Hello World and successful database status", async () => {
+      mockQuery.mockResolvedValueOnce({
+        rows: [{ now: new Date().toISOString() }],
+      });
 
-  it("should return hello world and database status", async () => {
-    const res = await request(server).get("/");
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toHaveProperty("message", "Hello World from Backend!");
+      const res = await request(app).get("/");
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toHaveProperty("message", "Hello World from Backend!");
+      expect(res.body.database).toContain("Database connected successfully at");
+
+      expect(mockQuery).toHaveBeenCalledWith("SELECT NOW()");
+    });
+
+    it("should return database error status when PostgreSQL fails", async () => {
+      mockQuery.mockRejectedValueOnce(new Error("Database unavailable"));
+
+      const res = await request(app).get("/");
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toHaveProperty("message", "Hello World from Backend!");
+      expect(res.body.database).toContain("Database connection error:");
+
+      expect(mockQuery).toHaveBeenCalledWith("SELECT NOW()");
+    });
   });
 });
