@@ -1,12 +1,19 @@
-// models/movieModel.js
+const { calculateTicketPrice } = require("../services/PricingRules");
 
-// Upsert (Insert or Update) a movie fetched from TMDB into local PostgreSQL database
+// Legacy function retained for compatibility.
+// Public routes must not use this to automatically save TMDB movies.
 async function saveMovieToDB(pool, movie) {
   const query = `
-    INSERT INTO movies (tmdb_id, title, poster_path, release_date, overview)
+    INSERT INTO movies (
+      tmdb_id,
+      title,
+      poster_path,
+      release_date,
+      overview
+    )
     VALUES ($1, $2, $3, $4, $5)
-    ON CONFLICT (tmdb_id) 
-    DO UPDATE SET 
+    ON CONFLICT (tmdb_id)
+    DO UPDATE SET
       title = EXCLUDED.title,
       poster_path = EXCLUDED.poster_path,
       release_date = EXCLUDED.release_date,
@@ -17,7 +24,7 @@ async function saveMovieToDB(pool, movie) {
   const values = [
     movie.id,
     movie.title || movie.name,
-    movie.poster_path,
+    movie.poster_path || null,
     movie.release_date || movie.first_air_date || null,
     movie.overview || "",
   ];
@@ -26,15 +33,193 @@ async function saveMovieToDB(pool, movie) {
   return result.rows[0];
 }
 
-// Fetch a movie from local DB by TMDB ID
+// Import a movie explicitly selected by an admin.
+async function importApprovedMovie(
+  pool,
+  movie,
+  catalogueCategory,
+  originalPrice,
+  increaseEnabled,
+) {
+  const tmdbId = Number(movie.id);
+
+  if (!Number.isInteger(tmdbId) || tmdbId <= 0) {
+    throw new Error("A valid TMDB movie ID is required.");
+  }
+
+  if (!["on-screen", "upcoming"].includes(catalogueCategory)) {
+    throw new Error("Category must be on-screen or upcoming.");
+  }
+
+  if (typeof increaseEnabled !== "boolean") {
+    throw new Error("Price increase setting must be true or false.");
+  }
+
+  const pricing = calculateTicketPrice(originalPrice, increaseEnabled);
+
+  const runtimeMinutes =
+    Number.isInteger(movie.runtime) && movie.runtime > 0 ? movie.runtime : null;
+
+  const query = `
+    INSERT INTO movies (
+      tmdb_id,
+      title,
+      poster_path,
+      release_date,
+      overview,
+      catalogue_category,
+      runtime_minutes,
+      original_price,
+      price_increase_enabled
+    )
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    ON CONFLICT (tmdb_id)
+    DO UPDATE SET
+      title = EXCLUDED.title,
+      poster_path = EXCLUDED.poster_path,
+      release_date = EXCLUDED.release_date,
+      overview = EXCLUDED.overview,
+      catalogue_category = EXCLUDED.catalogue_category,
+      runtime_minutes = EXCLUDED.runtime_minutes,
+      original_price = EXCLUDED.original_price,
+      price_increase_enabled = EXCLUDED.price_increase_enabled
+    RETURNING *;
+  `;
+
+  const values = [
+    tmdbId,
+    movie.title || "",
+    movie.poster_path || null,
+    movie.release_date || null,
+    movie.overview || "",
+    catalogueCategory,
+    runtimeMinutes,
+    pricing.originalPrice,
+    increaseEnabled,
+  ];
+
+  const result = await pool.query(query, values);
+
+  return {
+    movie: result.rows[0],
+    pricing,
+  };
+}
+
+// Find a movie by TMDB ID.
 async function getMovieByTmdbId(pool, tmdbId) {
   const result = await pool.query("SELECT * FROM movies WHERE tmdb_id = $1", [
     tmdbId,
   ]);
+
   return result.rows[0];
+}
+
+// Get active, approved movies by category for public pages.
+async function getApprovedMoviesByCategory(pool, category) {
+  if (!["on-screen", "upcoming"].includes(category)) {
+    throw new Error("Invalid movie category.");
+  }
+
+  const result = await pool.query(
+    `
+      SELECT
+        tmdb_id AS id,
+        tmdb_id,
+        title,
+        poster_path,
+        release_date,
+        overview,
+        catalogue_category,
+        runtime_minutes,
+        original_price,
+        price_increase_enabled
+      FROM movies
+      WHERE catalogue_category = $1
+        AND is_active = TRUE
+      ORDER BY release_date DESC NULLS LAST, title ASC;
+    `,
+    [category],
+  );
+
+  return result.rows;
+}
+
+// Find an active, approved movie for public movie details.
+async function getApprovedMovieByTmdbId(pool, tmdbId) {
+  const result = await pool.query(
+    `
+      SELECT *
+      FROM movies
+      WHERE tmdb_id = $1
+        AND catalogue_category IN ('on-screen', 'upcoming')
+        AND is_active = TRUE;
+    `,
+    [tmdbId],
+  );
+
+  return result.rows[0];
+}
+
+// Get every imported movie, including disabled movies, for administrators.
+async function getAllImportedMovies(pool) {
+  const result = await pool.query(`
+    SELECT
+      tmdb_id AS id,
+      tmdb_id,
+      title,
+      poster_path,
+      release_date,
+      overview,
+      catalogue_category,
+      runtime_minutes,
+      original_price,
+      price_increase_enabled,
+      is_active
+    FROM movies
+    ORDER BY title ASC;
+  `);
+
+  return result.rows;
+}
+
+// Enable or disable an imported movie.
+async function updateMovieStatus(pool, tmdbId, isActive) {
+  const parsedTmdbId = Number(tmdbId);
+
+  if (!Number.isInteger(parsedTmdbId) || parsedTmdbId <= 0) {
+    throw new Error("A valid TMDB movie ID is required.");
+  }
+
+  if (typeof isActive !== "boolean") {
+    throw new Error("Movie status must be true or false.");
+  }
+
+  const result = await pool.query(
+    `
+      UPDATE movies
+      SET is_active = $2
+      WHERE tmdb_id = $1
+      RETURNING
+        tmdb_id AS id,
+        tmdb_id,
+        title,
+        poster_path,
+        catalogue_category,
+        is_active;
+    `,
+    [parsedTmdbId, isActive],
+  );
+
+  return result.rows[0] || null;
 }
 
 module.exports = {
   saveMovieToDB,
+  importApprovedMovie,
   getMovieByTmdbId,
+  getApprovedMoviesByCategory,
+  getApprovedMovieByTmdbId,
+  getAllImportedMovies,
+  updateMovieStatus,
 };
