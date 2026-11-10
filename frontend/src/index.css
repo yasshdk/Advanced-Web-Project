@@ -960,3 +960,23 @@ a.gold-nav-link:hover {
   fill: #ffc700 !important;
   stroke: none !important;
 }
+
+/* Corporate private screening request */
+.corporate-booking { min-height: 70vh; padding-bottom: 56px; }
+.corporate-booking .cinema-curtain-banner { margin-bottom: 30px; }
+.corporate-booking-card { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 28px; background: #202326; border: 1px solid #555d63; border-radius: 5px; }
+.corporate-booking-card h1 { color: #ffc700; font-size: 1.65rem; margin-bottom: 8px; }
+.booking-intro, .booking-notice { color: #d0d0d0; line-height: 1.5; }
+.corporate-booking-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 24px; }
+.corporate-booking-form > label { display: flex; flex-direction: column; gap: 7px; color: #ffc700; font-size: .95rem; font-weight: 600; }
+.corporate-booking-form input, .corporate-booking-form select, .corporate-booking-form textarea { width: 100%; min-height: 42px; padding: 9px 11px; color: #fff; background: #121212; border: 1px solid #687078; border-radius: 4px; font: inherit; }
+.corporate-booking-form input:focus, .corporate-booking-form select:focus, .corporate-booking-form textarea:focus { outline: 2px solid #ffc700; outline-offset: 1px; }
+.corporate-booking-form fieldset { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 12px; border: 1px solid #687078; border-radius: 4px; }
+.corporate-booking-form legend { float: none; width: auto; padding: 0 5px; color: #ffc700; font-size: .95rem; font-weight: 600; }
+.corporate-booking-form .radio-option { display: inline-flex; align-items: center; gap: 6px; color: #fff; }
+.corporate-booking-form .radio-option input { width: auto; min-height: auto; accent-color: #ffc700; }
+.corporate-booking-form fieldset small { flex-basis: 100%; color: #d0d0d0; }
+.corporate-booking-form .full-width { grid-column: 1 / -1; }
+.booking-submit { justify-self: start; padding: 11px 20px; color: #111; background: #ffc700; border: 0; border-radius: 4px; font-weight: 700; cursor: pointer; }
+.booking-submit:hover { background: #e6b400; }
+@media (max-width: 640px) { .corporate-booking-card { padding: 20px 16px; } .corporate-booking-form { grid-template-columns: 1fr; } .corporate-booking-form .full-width { grid-column: auto; } }
