@@ -1,0 +1,36 @@
+const PRICE_INCREASE_PERCENTAGE = 15;
+
+function calculateTicketPrice(originalPrice, increaseEnabled = false) {
+  const parsedPrice = Number(originalPrice);
+
+  if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+    throw new Error("Original ticket price must be greater than zero.");
+  }
+
+  if (parsedPrice > 99999999.99) {
+    throw new Error("Ticket price is too high.");
+  }
+
+  if (typeof increaseEnabled !== "boolean") {
+    throw new Error("Price increase setting must be true or false.");
+  }
+
+  // Convert to cents first to avoid floating-point rounding errors.
+  const originalCents = Math.round(parsedPrice * 100);
+
+  const finalCents = increaseEnabled
+    ? Math.round((originalCents * (100 + PRICE_INCREASE_PERCENTAGE)) / 100)
+    : originalCents;
+
+  return {
+    originalPrice: originalCents / 100,
+    increaseEnabled,
+    increasePercentage: increaseEnabled ? PRICE_INCREASE_PERCENTAGE : 0,
+    finalPrice: finalCents / 100,
+  };
+}
+
+module.exports = {
+  calculateTicketPrice,
+  PRICE_INCREASE_PERCENTAGE,
+};

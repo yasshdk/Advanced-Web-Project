@@ -1,38 +1,65 @@
-// src/App.jsx
 import React from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+
 import Layout from "./components/Layout";
 import MainContent from "./components/MainContent";
 import StatusPage from "./components/StatusPage";
 import MovieDetails from "./components/MovieDetails";
 import Success from "./components/Success";
 import LoginPage from "./components/auth/LoginPage";
+import AdminRoute from "./components/auth/AdminRoute";
+
 import AdminDashboard from "./components/pages/AdminDashboard";
+import AdminMovieImport from "./components/pages/AdminMovieImport";
+import AdminMovieManagement from "./components/pages/AdminMovieManagement";
+import AdminShowtimeScheduler from "./components/pages/AdminShowtimeScheduler";
+
 import CashierDashboard from "./components/pages/CashierDashboard";
 import UserProfile from "./components/pages/UserProfile";
 import Ticketing from "./components/Ticketing";
+
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Layout />}>
           <Route index element={<MainContent />} />
+
           <Route
             path="movies/on-screen"
             element={<MainContent category="on-screen" />}
           />
+
           <Route
             path="movies/upcoming"
             element={<MainContent category="upcoming" />}
           />
+
           <Route path="status" element={<StatusPage />} />
           <Route path="movies/:id" element={<MovieDetails />} />
           <Route path="success" element={<Success />} />
           <Route path="login" element={<LoginPage />} />
 
-          {/* Role-based Dashboard Routes */}
-          <Route path="admin/dashboard" element={<AdminDashboard />} />
+          {/* Protected administrator pages */}
+          <Route element={<AdminRoute />}>
+            <Route path="admin/dashboard" element={<AdminDashboard />} />
+
+            <Route path="admin/movies/import" element={<AdminMovieImport />} />
+
+            <Route
+              path="admin/movies/manage"
+              element={<AdminMovieManagement />}
+            />
+
+            <Route
+              path="admin/showtimes"
+              element={<AdminShowtimeScheduler />}
+            />
+          </Route>
+
+          {/* Other role-based pages */}
           <Route path="cashier/dashboard" element={<CashierDashboard />} />
+
           <Route path="profile" element={<UserProfile />} />
           <Route path="tickets" element={<Ticketing />} />
           <Route path="others" element={<Ticketing />} />

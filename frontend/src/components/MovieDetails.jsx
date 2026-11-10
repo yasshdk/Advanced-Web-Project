@@ -1,63 +1,76 @@
-// src/pages/MovieDetails.jsx
 import React, { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
+
 import {
   fetchMovieDetails,
   fetchMovieShowtimes,
   createStripeCheckoutSession,
 } from "../../services/api";
+
 import ShowtimeSelector from "../components/ShowtimeSelector";
 import SeatSelection from "../components/SeatSelection";
 import TicketConfirmation from "../components/TicketConfirmation";
 
 export default function MovieDetails() {
   const { id } = useParams();
+
   const [movieData, setMovieData] = useState(null);
   const [showtimes, setShowtimes] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [selectedAuditorium, setSelectedAuditorium] = useState(
-    localStorage.getItem("selectedAuditorium") || "oulu-pohjola",
-  );
+  // Empty string means all theaters.
+  const [selectedAuditorium, setSelectedAuditorium] = useState("");
 
   const [selectedShowtime, setSelectedShowtime] = useState(null);
   const [selectedSeat, setSelectedSeat] = useState(null);
   const [checkoutStep, setCheckoutStep] = useState("showtimes");
 
-  // 🔍 DEBUG: Watch when useEffect fires
   useEffect(() => {
     let isMounted = true;
 
     async function loadData() {
       setLoading(true);
+
       try {
         const [detailsData, showtimesData] = await Promise.all([
           fetchMovieDetails(id),
-          fetchMovieShowtimes(id, selectedAuditorium),
+          fetchMovieShowtimes(id, selectedAuditorium || null),
         ]);
 
         if (isMounted) {
           setMovieData(detailsData);
           setShowtimes(showtimesData);
-          setLoading(false);
         }
       } catch (err) {
-        console.error("❌ Error loading movie details & showtimes:", err);
-        if (isMounted) setLoading(false);
+        console.error("Error loading movie details and showtimes:", err);
+
+        if (isMounted) {
+          setMovieData(null);
+          setShowtimes([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     }
+
     loadData();
+
     return () => {
       isMounted = false;
     };
   }, [id, selectedAuditorium]);
 
-  const handleTheaterChange = (e) => {
-    const val = e.target.value;
-    console.log("🔘 Theater dropdown changed to:", val);
-    setSelectedAuditorium(val);
-    localStorage.setItem("selectedAuditorium", val);
+  const handleTheaterChange = (event) => {
+    const value = event.target.value;
+
+    setSelectedAuditorium(value);
+
+    // Reset booking selections when the theater changes.
     setSelectedShowtime(null);
+    setSelectedSeat(null);
+    setCheckoutStep("showtimes");
   };
 
   const handleSeatSelected = (seatNumber) => {
@@ -70,7 +83,7 @@ export default function MovieDetails() {
       const data = await createStripeCheckoutSession({
         movieTitle: movieData?.details?.title || "Movie",
         price: selectedShowtime.price,
-        customerEmail: customerEmail,
+        customerEmail,
         seatNumber: selectedSeat,
         showtimeId: selectedShowtime.id,
       });
@@ -101,7 +114,7 @@ export default function MovieDetails() {
 
   return (
     <div className="container py-4 text-light">
-      {/* Backdrop Header Section */}
+      {/* Movie Header */}
       <div
         className="p-5 mb-4 rounded-3 position-relative"
         style={{
@@ -118,21 +131,28 @@ export default function MovieDetails() {
               className="img-fluid rounded shadow"
             />
           </div>
+
           <div className="col-md-9">
             <h1 className="display-5 fw-bold">{details.title}</h1>
+
             <p className="text-muted fst-italic">{details.tagline}</p>
+
             <p className="lead">{details.overview}</p>
+
             <div className="d-flex gap-3 mb-3 flex-wrap">
               <span>
                 <strong>Release Date:</strong> {details.release_date}
               </span>
+
               <span>
                 <strong>Runtime:</strong> {details.runtime} mins
               </span>
+
               <span>
                 <strong>Rating:</strong> ⭐ {details.vote_average}/10
               </span>
             </div>
+
             <div>
               {details.genres?.map((genre) => (
                 <span key={genre.id} className="badge bg-secondary me-2">
@@ -144,7 +164,7 @@ export default function MovieDetails() {
         </div>
       </div>
 
-      {/* 🏛️ Theater Filter Bar */}
+      {/* Theater Selection */}
       <div className="card bg-dark border-secondary p-3 mb-4">
         <div className="row align-items-center">
           <div className="col-md-4">
@@ -155,6 +175,7 @@ export default function MovieDetails() {
               📍 Select Theater:
             </label>
           </div>
+
           <div className="col-md-8">
             <select
               id="auditorium-filter"
@@ -162,16 +183,21 @@ export default function MovieDetails() {
               value={selectedAuditorium}
               onChange={handleTheaterChange}
             >
-              <option value="oulu-pohjola">Oulu: Pohjola Sali (Default)</option>
+              <option value="">All Theaters</option>
+
+              <option value="oulu-pohjola">Oulu: Pohjola Sali</option>
+
               <option value="oulu-revontuli">Oulu: Revontuli Studio</option>
+
               <option value="tampere-hervanta">Tampere: Hervanta Arena</option>
+
               <option value="tampere-koski">Tampere: Koski Studio</option>
             </select>
           </div>
         </div>
       </div>
 
-      {/* 🎟️ STEP 1: Showtime Selector Component */}
+      {/* STEP 1: Showtime Selection */}
       {checkoutStep === "showtimes" && (
         <ShowtimeSelector
           showtimes={showtimes}
@@ -184,7 +210,7 @@ export default function MovieDetails() {
         />
       )}
 
-      {/* 💺 STEP 2: Seat Selection Component */}
+      {/* STEP 2: Seat Selection */}
       {checkoutStep === "seats" && selectedShowtime && (
         <SeatSelection
           showtime={selectedShowtime}
@@ -192,11 +218,12 @@ export default function MovieDetails() {
           onBack={() => {
             setCheckoutStep("showtimes");
             setSelectedShowtime(null);
+            setSelectedSeat(null);
           }}
         />
       )}
 
-      {/* 💳 STEP 3: Ticket Confirmation Component */}
+      {/* STEP 3: Ticket Confirmation */}
       {checkoutStep === "confirmation" && selectedShowtime && (
         <TicketConfirmation
           movie={details}
@@ -207,24 +234,26 @@ export default function MovieDetails() {
         />
       )}
 
-      {/* 🎬 TRAILER SECTION */}
+      {/* TRAILER */}
       {trailer && (
         <div className="mb-5">
           <h3 className="mb-3 text-warning">Official Trailer</h3>
+
           <div className="ratio ratio-16x9 rounded shadow overflow-hidden border border-secondary">
             <iframe
               src={`https://www.youtube.com/embed/${trailer.key}`}
-              title="Movie Trailer"
+              title="Official Trailer"
               allowFullScreen
-            ></iframe>
+            />
           </div>
         </div>
       )}
 
-      {/* 👥 TOP CAST SECTION */}
+      {/* TOP CAST */}
       {cast && cast.length > 0 && (
         <div className="mb-5">
           <h3 className="mb-3 text-warning">Top Cast</h3>
+
           <div className="row g-3">
             {cast.slice(0, 6).map((actor) => (
               <div key={actor.id} className="col-6 col-md-4 col-lg-2">
@@ -234,7 +263,10 @@ export default function MovieDetails() {
                       src={`https://image.tmdb.org/t/p/w185${actor.profile_path}`}
                       alt={actor.name}
                       className="img-fluid rounded mb-2"
-                      style={{ height: "180px", objectFit: "cover" }}
+                      style={{
+                        height: "180px",
+                        objectFit: "cover",
+                      }}
                     />
                   ) : (
                     <div
@@ -244,9 +276,11 @@ export default function MovieDetails() {
                       No Image
                     </div>
                   )}
+
                   <h6 className="fw-bold mb-1 text-light small">
                     {actor.name}
                   </h6>
+
                   <p className="text-muted small mb-0 text-truncate">
                     {actor.character}
                   </p>

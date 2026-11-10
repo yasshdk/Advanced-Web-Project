@@ -1,16 +1,18 @@
-// models/showtimeModel.js
+// backend/models/showtimeModel.js
 
-// Fetch showtimes for a movie (with optional auditorium filter)
+// Fetch existing showtimes for a movie,
+// with an optional auditorium filter.
 async function getShowtimesByMovieId(pool, movieId, auditoriumId) {
   let query = `
-    SELECT 
-      s.id, 
-      s.show_date, 
-      s.start_time, 
+    SELECT
+      s.id,
+      s.show_date,
+      s.start_time,
       s.auditorium_id,
       s.price,
-      a.name as auditorium_name, 
-      a.capacity 
+      s.ends_at,
+      a.name AS auditorium_name,
+      a.capacity
     FROM showtimes s
     JOIN auditoriums a ON s.auditorium_id = a.id
     WHERE s.movie_id = $1
@@ -29,52 +31,146 @@ async function getShowtimesByMovieId(pool, movieId, auditoriumId) {
   return result.rows;
 }
 
-// Auto-generate default showtimes for all movies in the database (or a specific movie if provided)
-async function generateDefaultShowtimes(
-  pool,
-  movieId = null,
-  auditoriumId = null,
-) {
-  const targetAuditorium = auditoriumId || "oulu-pohjola";
+// Fetch active movies for the admin scheduling page.
+async function getEnabledMoviesForScheduling(pool) {
+  const query = `
+    SELECT
+      tmdb_id,
+      title,
+      runtime_minutes,
+      original_price,
+      price_increase_enabled
+    FROM movies
+    WHERE is_active = TRUE
+    ORDER BY title ASC
+  `;
 
-  if (movieId) {
-    // Generate for a single movie if requested
-    await pool.query(
-      `
-      INSERT INTO showtimes (movie_id, auditorium_id, show_date, start_time, price) VALUES 
-      ($1, $2, '2026-06-10', '15:00:00', 12.50),
-      ($1, $2, '2026-06-11', '19:00:00', 12.50),
-      ($1, $2, '2026-06-12', '21:30:00', 15.00)
-      ON CONFLICT DO NOTHING;
-    `,
-      [movieId, targetAuditorium],
-    );
-  } else {
-    // Bulk generate for ALL movies currently in the database
-    await pool.query(
-      `
-      INSERT INTO showtimes (movie_id, auditorium_id, show_date, start_time, price)
-      SELECT 
-          id AS movie_id,
-          $1 AS auditorium_id,
-          show_date,
-          start_time,
-          price
-      FROM movies
-      CROSS JOIN (
-          VALUES 
-              ('2026-06-10'::DATE, '15:00:00'::TIME, 12.50),
-              ('2026-06-11'::DATE, '19:00:00'::TIME, 12.50),
-              ('2026-06-12'::DATE, '21:30:00'::TIME, 15.00)
-      ) AS default_slots(show_date, start_time, price)
-      ON CONFLICT DO NOTHING;
-    `,
-      [targetAuditorium],
-    );
-  }
+  const result = await pool.query(query);
+  return result.rows;
+}
+
+// Fetch available auditoriums from PostgreSQL.
+async function getAuditoriums(pool) {
+  const query = `
+    SELECT
+      id,
+      name,
+      capacity
+    FROM auditoriums
+    ORDER BY name ASC
+  `;
+
+  const result = await pool.query(query);
+  return result.rows;
+}
+
+// Fetch showtimes within a calendar date range.
+async function getAdminShowtimesByDateRange(pool, fromDate, toDate) {
+  const query = `
+    SELECT
+      s.id,
+      s.movie_id,
+      m.title AS movie_title,
+      m.runtime_minutes,
+      s.show_date,
+      s.start_time,
+      s.ends_at,
+      s.auditorium_id,
+      a.name AS auditorium_name,
+      s.price,
+      s.original_price,
+      s.price_increase_enabled,
+      s.screening_type
+    FROM showtimes s
+    JOIN movies m ON m.tmdb_id = s.movie_id
+    JOIN auditoriums a ON a.id = s.auditorium_id
+    WHERE s.show_date BETWEEN $1::date AND $2::date
+    ORDER BY
+      s.show_date ASC,
+      s.start_time ASC,
+      a.name ASC
+  `;
+
+  const result = await pool.query(query, [fromDate, toDate]);
+  return result.rows;
+}
+
+// Create a public showtime.
+//
+// Pricing must already have been calculated by the backend
+// PricingRules service before this function is called.
+//
+// The INSERT only selects an active movie.
+// This prevents disabled movies from receiving new showtimes.
+async function createShowtime(
+  pool,
+  { movieId, auditoriumId, showDate, startTime, pricing },
+) {
+  const query = `
+    WITH inserted AS (
+      INSERT INTO showtimes (
+        movie_id,
+        auditorium_id,
+        show_date,
+        start_time,
+        price,
+        screening_type,
+        original_price,
+        price_increase_enabled
+      )
+      SELECT
+        m.tmdb_id,
+        $2,
+        $3::date,
+        $4::time,
+        $5,
+        'public',
+        $6,
+        $7
+      FROM movies m
+      WHERE m.tmdb_id = $1
+        AND m.is_active = TRUE
+      RETURNING *
+    )
+    SELECT
+      inserted.id,
+      inserted.movie_id,
+      m.title AS movie_title,
+      m.runtime_minutes,
+      inserted.auditorium_id,
+      a.name AS auditorium_name,
+      inserted.show_date,
+      inserted.start_time,
+      inserted.ends_at,
+      inserted.price,
+      inserted.original_price,
+      inserted.price_increase_enabled,
+      inserted.screening_type
+    FROM inserted
+    JOIN movies m ON m.tmdb_id = inserted.movie_id
+    JOIN auditoriums a ON a.id = inserted.auditorium_id
+  `;
+
+  const values = [
+    movieId,
+    auditoriumId,
+    showDate,
+    startTime,
+    pricing.finalPrice,
+    pricing.originalPrice,
+    pricing.increaseEnabled,
+  ];
+
+  const result = await pool.query(query, values);
+
+  // No row means the movie was not found or is disabled.
+  return result.rows[0] || null;
 }
 
 module.exports = {
   getShowtimesByMovieId,
-  generateDefaultShowtimes,
+  getEnabledMoviesForScheduling,
+  getAuditoriums,
+  getAdminShowtimesByDateRange,
+  createShowtime,
 };
