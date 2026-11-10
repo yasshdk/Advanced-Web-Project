@@ -1,6 +1,46 @@
 // src/services/api.js
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
+// fetch the movie theaters details
+export async function fetchAuditoriums() {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/auditoriums`);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Failed to fetch auditoriums");
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Auditoriums API error:", error);
+    return [];
+  }
+}
+
+export async function submitPrivateScreeningRequest(requestData) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/private-screenings/requests`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(requestData),
+    },
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "Failed to submit private screening request",
+    );
+  }
+
+  return data;
+}
+
 export async function fetchNowPlayingMovies() {
   try {
     const response = await fetch(`${API_BASE_URL}/api/movies/now-playing`);

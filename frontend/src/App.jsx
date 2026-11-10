@@ -10,6 +10,7 @@ import LoginPage from "./components/auth/LoginPage";
 import AdminDashboard from "./components/pages/AdminDashboard";
 import CashierDashboard from "./components/pages/CashierDashboard";
 import UserProfile from "./components/pages/UserProfile";
+import Ticketing from "./components/Ticketing";
 export default function App() {
   return (
     <BrowserRouter>
@@ -33,6 +34,8 @@ export default function App() {
           <Route path="admin/dashboard" element={<AdminDashboard />} />
           <Route path="cashier/dashboard" element={<CashierDashboard />} />
           <Route path="profile" element={<UserProfile />} />
+          <Route path="tickets" element={<Ticketing />} />
+          <Route path="others" element={<Ticketing />} />
         </Route>
       </Routes>
     </BrowserRouter>
