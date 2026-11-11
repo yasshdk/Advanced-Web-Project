@@ -6,6 +6,19 @@ const { rateLimit } = require("express-rate-limit");
 function authRouter(pool) {
   const router = express.Router();
 
+  router.post("/register", async (req, res) => {
+    const { email, phone, password } = req.body;
+    if (!email || !/^(?=.*[a-z])(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}$/.test(password || ""))
+      return res.status(400).json({ message: "Enter an email and a password with 8+ characters, uppercase, lowercase, and a special character." });
+    try {
+      const hash = await bcrypt.hash(password, 12);
+      await pool.query("INSERT INTO users (email, phone, password_hash, role) VALUES ($1, $2, $3, 'registered_user')", [email, phone || null, hash]);
+      return res.status(201).json({ success: true });
+    } catch (err) {
+      return res.status(err.code === "23505" ? 409 : 500).json({ message: err.code === "23505" ? "Email is already registered." : "Registration failed." });
+    }
+  });
+
   // --- LOGIN RATE LIMITER ---
   // Limits each IP address to 5 failed/total login attempts per 15 minutes
   const loginLimiter = rateLimit({

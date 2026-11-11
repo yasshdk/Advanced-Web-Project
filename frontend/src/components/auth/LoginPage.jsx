@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import UserRegitration from "./UserRegitration";
 
 export default function LoginPage() {
   const [isRegistering, setIsRegistering] = useState(false);
@@ -16,11 +17,7 @@ export default function LoginPage() {
     setError("");
     setMessage("");
 
-    if (isRegistering) {
-      // Placeholder action for registration since it's not working yet
-      setMessage("Registration feature is coming soon!");
-      return;
-    }
+    if (isRegistering) return;
 
     // Existing login logic
     const res = await fetch(`${API_URL}/api/login`, {
@@ -41,8 +38,9 @@ export default function LoginPage() {
 
   return (
     <div className="login-page-container">
+      {isRegistering ? <UserRegitration onLogin={() => setIsRegistering(false)} /> : <>
       <h2>
-        {isRegistering ? "Register for Rio Cinema" : "Login to Rio Cinema"}
+        Login to Rio Cinema
       </h2>
       <form onSubmit={handleSubmit}>
         <div className="login-form-group">
@@ -78,9 +76,7 @@ export default function LoginPage() {
           </p>
         )}
 
-        <button type="submit" className="login-submit-btn">
-          {isRegistering ? "Register (Coming Soon)" : "Login"}
-        </button>
+        <button type="submit" className="login-submit-btn">Login</button>
       </form>
 
       <div style={{ marginTop: "20px", textAlign: "center" }}>
@@ -99,11 +95,10 @@ export default function LoginPage() {
             textDecoration: "underline",
           }}
         >
-          {isRegistering
-            ? "Already have an account? Login"
-            : "Don't have an account? Register"}
+          Don't have an account? Register
         </button>
       </div>
+      </>}
     </div>
   );
 }

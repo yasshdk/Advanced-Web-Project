@@ -62,6 +62,8 @@ CREATE TABLE public.users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS phone VARCHAR(40);
+
 
 -- ============================================================
 -- 4. MOVIES
