@@ -1,8 +1,9 @@
-// server.js
 const express = require("express");
 const cors = require("cors");
 const session = require("express-session");
 const { Pool } = require("pg");
+const swaggerJSDoc = require("swagger-jsdoc");
+const swaggerUi = require("swagger-ui-express");
 
 // Import route factories
 const tmdbRouter = require("./routes/tmdb");
@@ -59,10 +60,40 @@ app.use(
       httpOnly: true,
       secure: isProduction,
       sameSite: isProduction ? "none" : "lax",
-      maxAge: 1000 * 60 * 60, // 1 hour (1000ms * 60s * 60m)
+      maxAge: 1000 * 60 * 60, // 1 hour
     },
   }),
 );
+
+// --- Swagger Setup ---
+const swaggerOptions = {
+  definition: {
+    openapi: "3.0.0",
+    info: {
+      title: "Movie Theater Booking API",
+      version: "1.0.0",
+      description:
+        "API documentation for cinema showtimes, bookings, and authentication",
+    },
+    servers: [
+      {
+        url: `http://localhost:${port}`,
+        description: "Local Development Server",
+      },
+    ],
+  },
+  // Scans all your route and auth files for JSDoc annotations
+  apis: [
+    "./routes/*.js",
+    "./auth/*.js",
+    "./admin/*.js",
+    "./cashier/*.js",
+    "./user/*.js",
+  ],
+};
+
+const swaggerDocs = swaggerJSDoc(swaggerOptions);
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocs));
 
 // Postgres Connection Pool setup
 const pool = new Pool({
@@ -92,7 +123,7 @@ app.use("/api/stripe", stripeRouter(pool));
 app.use("/api/auditoriums", auditoriumsRouter(pool));
 app.use("/api/showtimes", showtimesRouter(pool));
 app.use("/api/bookings", bookingsRouter(pool));
-app.use("/api", authRouter(pool)); // Mounts /api/login, /api/me, /api/logout
+app.use("/api", authRouter(pool));
 app.use("/api/admin", adminRouter(pool));
 app.use("/api/cashier", cashierRouter(pool));
 app.use("/api/user", userRouter(pool));
@@ -103,6 +134,9 @@ if (require.main === module) {
   app.listen(port, "0.0.0.0", () => {
     console.log(`Backend server running on port ${port}`);
     console.log(`Environment: ${process.env.NODE_ENV || "development"}`);
+    console.log(
+      `Swagger documentation available at http://localhost:${port}/api-docs`,
+    );
     console.log(`Debugger active on port 9229`);
   });
 }

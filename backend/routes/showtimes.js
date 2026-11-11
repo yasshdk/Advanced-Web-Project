@@ -1,5 +1,3 @@
-// backend/routes/showtimes.js
-
 const express = require("express");
 
 const {
@@ -43,6 +41,36 @@ module.exports = function (pool) {
   // GET /api/showtimes/movie/:movieId
   // --------------------------------------------------
 
+  /**
+   * @openapi
+   * /api/showtimes/movie/{movieId}:
+   *   get:
+   *     summary: Get showtimes for a specific movie (Public)
+   *     description: Retrieves active showtimes for a given movie ID and optional auditorium filter.
+   *     tags:
+   *       - Showtimes (Public)
+   *     parameters:
+   *       - in: path
+   *         name: movieId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *         description: The unique TMDB movie ID
+   *       - in: query
+   *         name: auditorium
+   *         required: false
+   *         schema:
+   *           type: string
+   *           default: oulu-pohjola
+   *         description: Auditorium identifier filter
+   *     responses:
+   *       200:
+   *         description: List of showtimes retrieved successfully.
+   *       400:
+   *         description: Invalid movie ID format.
+   *       500:
+   *         description: Server error while fetching showtimes.
+   */
   router.get("/movie/:movieId", async (req, res) => {
     const { movieId } = req.params;
     const auditoriumId = req.query.auditorium || "oulu-pohjola";
@@ -75,6 +103,24 @@ module.exports = function (pool) {
   // GET /api/showtimes/admin/movies
   // --------------------------------------------------
 
+  /**
+   * @openapi
+   * /api/showtimes/admin/movies:
+   *   get:
+   *     summary: Get enabled movies for scheduling (Admin)
+   *     description: Retrieves a list of active movies available for scheduling showtimes. Requires admin session.
+   *     tags:
+   *       - Showtimes (Admin)
+   *     responses:
+   *       200:
+   *         description: List of enabled movies retrieved successfully.
+   *       401:
+   *         description: Unauthorized (Not logged in).
+   *       403:
+   *         description: Forbidden (Admin access required).
+   *       500:
+   *         description: Server error while fetching scheduling movies.
+   */
   router.get("/admin/movies", requireAdmin, async (req, res) => {
     try {
       const movies = await getEnabledMoviesForScheduling(pool);
@@ -96,6 +142,24 @@ module.exports = function (pool) {
   // GET /api/showtimes/admin/auditoriums
   // --------------------------------------------------
 
+  /**
+   * @openapi
+   * /api/showtimes/admin/auditoriums:
+   *   get:
+   *     summary: Get auditoriums (Admin)
+   *     description: Retrieves all available auditoriums for screening scheduling. Requires admin session.
+   *     tags:
+   *       - Showtimes (Admin)
+   *     responses:
+   *       200:
+   *         description: List of auditoriums retrieved successfully.
+   *       401:
+   *         description: Unauthorized (Not logged in).
+   *       403:
+   *         description: Forbidden (Admin access required).
+   *       500:
+   *         description: Server error while fetching auditoriums.
+   */
   router.get("/admin/auditoriums", requireAdmin, async (req, res) => {
     try {
       const auditoriums = await getAuditoriums(pool);
@@ -117,6 +181,24 @@ module.exports = function (pool) {
   // GET /api/showtimes/admin/calendar
   // --------------------------------------------------
 
+  /**
+   * @openapi
+   * /api/showtimes/admin/calendar:
+   *   get:
+   *     summary: Get scheduling calendar and date range (Admin)
+   *     description: Retrieves the permitted scheduling date boundaries and existing showtimes within that range. Requires admin session.
+   *     tags:
+   *       - Showtimes (Admin)
+   *     responses:
+   *       200:
+   *         description: Calendar details retrieved successfully.
+   *       401:
+   *         description: Unauthorized (Not logged in).
+   *       403:
+   *         description: Forbidden (Admin access required).
+   *       500:
+   *         description: Server error while fetching calendar.
+   */
   router.get("/admin/calendar", requireAdmin, async (req, res) => {
     try {
       const dateRange = getSchedulingDateRange();
@@ -145,6 +227,55 @@ module.exports = function (pool) {
   // POST /api/showtimes/admin
   // --------------------------------------------------
 
+  /**
+   * @openapi
+   * /api/showtimes/admin:
+   *   post:
+   *     summary: Create a public showtime (Admin)
+   *     description: Schedules and creates a new movie showtime in an auditorium with price calculation and overlap protection. Requires admin session.
+   *     tags:
+   *       - Showtimes (Admin)
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - movieId
+   *               - auditoriumId
+   *               - showDate
+   *               - startTime
+   *             properties:
+   *               movieId:
+   *                 type: integer
+   *                 description: TMDB movie ID
+   *               auditoriumId:
+   *                 type: string
+   *                 description: Auditorium identifier
+   *               showDate:
+   *                 type: string
+   *                 format: date
+   *                 description: Date of the screening (YYYY-MM-DD)
+   *               startTime:
+   *                 type: string
+   *                 description: Start time of the screening (HH:MM)
+   *     responses:
+   *       201:
+   *         description: Showtime created successfully.
+   *       400:
+   *         description: Validation error, invalid inputs, or invalid auditorium.
+   *       401:
+   *         description: Unauthorized (Not logged in).
+   *       403:
+   *         description: Forbidden (Admin access required).
+   *       404:
+   *         description: Movie not found or is disabled.
+   *       409:
+   *         description: Conflict - Showtime overlaps with another booking in the same auditorium.
+   *       500:
+   *         description: Server error while creating showtime.
+   */
   router.post("/admin", requireAdmin, async (req, res) => {
     try {
       const { movieId, auditoriumId, showDate, startTime } = req.body;

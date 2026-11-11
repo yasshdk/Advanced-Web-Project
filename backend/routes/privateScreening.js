@@ -5,6 +5,75 @@ const { createPrivateScreeningRequest } = require("../models/privateScreening");
 module.exports = function (pool) {
   const router = express.Router();
 
+  /**
+   * @openapi
+   * /api/private-screenings/requests:
+   *   post:
+   *     summary: Submit a private screening request
+   *     description: Submits a corporate or private screening request for an auditorium at least 14 days in advance.
+   *     tags:
+   *       - Private Screenings
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - auditoriumId
+   *               - requestedMovieTitle
+   *               - preferredDate
+   *               - preferredStartTime
+   *               - guestCount
+   *               - companyName
+   *               - contactPerson
+   *               - email
+   *               - phone
+   *               - refreshments
+   *             properties:
+   *               auditoriumId:
+   *                 type: string
+   *                 description: Identifier of the requested auditorium.
+   *               requestedMovieTitle:
+   *                 type: string
+   *                 description: Title of the movie requested.
+   *               preferredDate:
+   *                 type: string
+   *                 format: date
+   *                 description: Preferred screening date (YYYY-MM-DD), at least 14 days from today.
+   *               preferredStartTime:
+   *                 type: string
+   *                 description: Preferred start time (HH:MM format).
+   *               guestCount:
+   *                 type: integer
+   *                 description: Total number of guests attending (must be at least 1).
+   *               companyName:
+   *                 type: string
+   *                 description: Name of the organization or company.
+   *               contactPerson:
+   *                 type: string
+   *                 description: Name of the primary contact person.
+   *               email:
+   *                 type: string
+   *                 format: email
+   *                 description: Contact email address.
+   *               phone:
+   *                 type: string
+   *                 description: Contact phone number.
+   *               refreshments:
+   *                 type: boolean
+   *                 description: Whether catering or refreshments are required.
+   *               additionalNotes:
+   *                 type: string
+   *                 description: Optional extra notes or special requests.
+   *     responses:
+   *       201:
+   *         description: Private screening request submitted successfully.
+   *       400:
+   *         description: Validation error (missing fields, invalid email, guest count, time, or date less than 14 days out).
+   *       500:
+   *         description: Server error while submitting the request.
+   */
   router.post("/requests", async (req, res) => {
     try {
       const {
