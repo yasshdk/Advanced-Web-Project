@@ -1,4 +1,7 @@
-// models/bookingModel.js
+const {
+  applyBookingRules,
+  validateSeatSelection,
+} = require("../services/BookingRules");
 
 // Fetch all booked seat numbers for a given showtime
 async function getBookedSeatsByShowtimeId(pool, showtimeId) {
@@ -9,16 +12,15 @@ async function getBookedSeatsByShowtimeId(pool, showtimeId) {
 
   let bookedSeats = result.rows.map((row) => row.seat_number);
 
-  // BACKEND RULE: Seat #1 is permanently reserved for staff
-  if (!bookedSeats.includes(1) && !bookedSeats.includes("1")) {
-    bookedSeats.push(1);
-  }
-
-  return bookedSeats;
+  // Apply business rules (injects seat #11 as reserved)
+  return applyBookingRules(bookedSeats);
 }
 
 // Check if a specific seat is already booked for a showtime
 async function checkSeatBooking(pool, showtimeId, seatNumber) {
+  // Enforce validation rule before checking database
+  validateSeatSelection(seatNumber);
+
   const result = await pool.query(
     "SELECT id FROM bookings WHERE showtime_id = $1 AND seat_number = $2",
     [showtimeId, String(seatNumber)],
@@ -26,15 +28,18 @@ async function checkSeatBooking(pool, showtimeId, seatNumber) {
   return result.rows.length > 0;
 }
 
-// Updated createBooking to include paymentId
+// Updated to accept either the global pool or an active transaction client (dbOrClient)
 async function createBooking(
-  pool,
+  dbOrClient,
   showtimeId,
   seatNumber,
   customeremail,
   paymentId,
 ) {
-  const result = await pool.query(
+  // Enforce validation rule before inserting
+  validateSeatSelection(seatNumber);
+
+  const result = await dbOrClient.query(
     `INSERT INTO bookings (showtime_id, seat_number, customer_email, payment_id) 
      VALUES ($1, $2, $3, $4) RETURNING *`,
     [

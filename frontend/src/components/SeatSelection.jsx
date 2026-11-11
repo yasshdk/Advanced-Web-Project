@@ -1,4 +1,3 @@
-// src/components/SeatSelection.jsx
 import React, { useState, useEffect } from "react";
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -6,7 +5,7 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
   if (!showtime) return null;
 
   const [bookedSeats, setBookedSeats] = useState([]);
-  const [selectedSeat, setSelectedSeat] = useState(null);
+  const [selectedSeats, setSelectedSeats] = useState([]); // Changed from single selectedSeat to array
   const [loading, setLoading] = useState(true);
 
   const capacity = showtime.capacity || 100;
@@ -32,17 +31,26 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
 
   const handleSeatClick = (seatNumber, isBooked) => {
     if (isBooked) return;
-    if (selectedSeat === seatNumber) {
-      setSelectedSeat(null);
-      return;
+
+    if (selectedSeats.includes(seatNumber)) {
+      // Deselect seat if already clicked
+      setSelectedSeats(selectedSeats.filter((s) => s !== seatNumber));
+    } else {
+      // Restrict up to a maximum of 6 seats
+      if (selectedSeats.length >= 6) {
+        alert("You can select a maximum of 6 seats per transaction.");
+        return;
+      }
+      // Add seat to selection array
+      setSelectedSeats([...selectedSeats, seatNumber]);
     }
-    setSelectedSeat(seatNumber);
   };
 
   const confirmBooking = () => {
-    if (!selectedSeat) return;
+    if (selectedSeats.length === 0) return;
     if (onSelectSeat) {
-      onSelectSeat(selectedSeat);
+      // Pass the array of selected seats upwards
+      onSelectSeat(selectedSeats);
     }
   };
 
@@ -56,7 +64,7 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
     <div className="p-4 rounded shadow border border-danger my-4 text-light animate-fade-in seat-selection-container">
       <div className="d-flex justify-content-between align-items-center mb-3 border-bottom border-danger pb-2">
         <h4 className="m-0">
-          🎟️ Seat Reservation:{" "}
+          🎟️ Seat Reservation (Up to 6):{" "}
           <span className="text-warning">{showtime.auditorium_name}</span>
         </h4>
         <button className="btn btn-outline-light btn-sm" onClick={onBack}>
@@ -69,6 +77,9 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
         <strong>
           {showtime.start_time ? showtime.start_time.slice(0, 5) : ""}
         </strong>
+        <span className="ms-3 badge bg-secondary">
+          Selected: {selectedSeats.length} / 6
+        </span>
       </p>
 
       <div className="text-center mb-5">
@@ -93,7 +104,7 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
                 {Array.from({ length: 10 }).map((_, hIndex) => {
                   const handicapSeatNum = hIndex + 1;
                   const isBooked = bookedSeats.includes(handicapSeatNum);
-                  const isSelected = selectedSeat === handicapSeatNum;
+                  const isSelected = selectedSeats.includes(handicapSeatNum);
 
                   let bgClass = "bg-info text-dark";
                   if (isBooked) bgClass = "bg-danger text-light";
@@ -146,7 +157,7 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
 
                     const isReservedSeat = currentSeatNum === 11;
                     const isBooked = bookedSeats.includes(currentSeatNum);
-                    const isSelected = selectedSeat === currentSeatNum;
+                    const isSelected = selectedSeats.includes(currentSeatNum);
 
                     let bgClass = "bg-success text-light";
                     if (isReservedSeat) bgClass = "bg-secondary text-white";
@@ -195,7 +206,7 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
           </span>
           <span>
             <span className="badge bg-warning p-1 me-1 text-dark"> </span>{" "}
-            Selected
+            Selected ({selectedSeats.length}/6)
           </span>
           <span>
             <span className="badge bg-info p-1 me-1 text-dark">♿</span>{" "}
@@ -204,13 +215,13 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
         </div>
 
         <div>
-          {selectedSeat && (
+          {selectedSeats.length > 0 && (
             <button
               className="btn btn-warning fw-bold px-4"
               onClick={confirmBooking}
             >
-              Confirm & Buy Seat #
-              {selectedSeat <= 10 ? `♿${selectedSeat}` : selectedSeat}
+              Confirm & Book ({selectedSeats.length} Seat
+              {selectedSeats.length > 1 ? "s" : ""})
             </button>
           )}
         </div>

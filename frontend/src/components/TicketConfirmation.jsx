@@ -121,7 +121,7 @@ export default function TicketConfirmation({
             }`}
             disabled={!isEmailValid}
           >
-            Pay €{Number(showtime.price || 0).toFixed(2)} (Inactive for now)
+            Pay €{Number(showtime.price || 0).toFixed(2)} & Proceed to Checkout
           </button>
         </div>
       </form>
