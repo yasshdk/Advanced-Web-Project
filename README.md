@@ -105,3 +105,11 @@ VITE_API_URL=http://localhost:5000
 STRIPE_KEY=your-stripe-key
 CLIENT_URL=http://localhost:3000
 ```
+
+Backend API documentation swaggers
+http://localhost:5000/api-docs/
+
+email mocking
+http://localhost:8025/
+
+TODO update the readme!!
