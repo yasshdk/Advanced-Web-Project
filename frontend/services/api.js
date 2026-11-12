@@ -352,6 +352,17 @@ export async function fetchAdminShowtimeCalendar() {
   return readApiResponse(response, "Failed to fetch showtime calendar");
 }
 
+export async function fetchAdminMasterSchedule() {
+  const response = await fetch(
+    `${API_BASE_URL}/api/masterSchedule/admin/master-schedule`,
+    {
+      credentials: "include",
+    },
+  );
+
+  return readApiResponse(response, "Failed to fetch master schedule data");
+}
+
 export async function createAdminShowtime({
   movieId,
   auditoriumId,
@@ -396,4 +407,38 @@ export async function fetchUserBookings() {
     console.error("User bookings API error:", error);
     return [];
   }
+}
+
+// --------------------------------------------------
+// ADMIN PRIVATE SCREENINGS
+// --------------------------------------------------
+
+export async function fetchAdminPrivateScreenings() {
+  const response = await fetch(
+    `${API_BASE_URL}/api/private-screenings/admin/requests`,
+    {
+      credentials: "include",
+    },
+  );
+
+  return readApiResponse(
+    response,
+    "Failed to fetch private screening requests",
+  );
+}
+
+export async function updatePrivateScreeningStatus(id, updateData) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/private-screenings/admin/requests/${id}/status`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify(updateData),
+    },
+  );
+
+  return readApiResponse(response, "Failed to update private screening status");
 }
