@@ -68,7 +68,7 @@ export default function Header() {
             </Link>
           </div>
         </details>
-        <Link to="/booking" className="gold-nav-link">
+        <Link to="/rio" className="gold-nav-link">
           Rio
         </Link>
         <Link to="/status" className="gold-nav-link">

@@ -1,46 +1,73 @@
-// backend/routes/auth.js
+// backend/auth/auth.js
 const express = require("express");
 const bcrypt = require("bcrypt");
 const { rateLimit } = require("express-rate-limit");
+const createAuthModel = require("../models/authModel");
 
 function authRouter(pool) {
   const router = express.Router();
+  const db = createAuthModel(pool);
+
+  // --- REGISTER ROUTE ---
+  router.post("/register", async (req, res) => {
+    const { email, phone, password } = req.body;
+
+    if (
+      !email ||
+      !/^(?=.*[a-z])(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}$/.test(password || "")
+    ) {
+      return res.status(400).json({
+        message:
+          "Enter an email and a password with 8+ characters, uppercase, lowercase, and a special character.",
+      });
+    }
+
+    try {
+      const hash = await bcrypt.hash(password, 12);
+      await db.createUser(email, hash);
+
+      return res
+        .status(201)
+        .json({ success: true, message: "Registration complete." });
+    } catch (err) {
+      return res.status(err.code === "23505" ? 409 : 500).json({
+        message:
+          err.code === "23505"
+            ? "Email is already registered."
+            : "Registration failed.",
+      });
+    }
+  });
 
   // --- LOGIN RATE LIMITER ---
-  // Limits each IP address to 5 failed/total login attempts per 15 minutes
   const loginLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 5, // Limit each IP to 5 requests per windowMs
+    windowMs: 15 * 60 * 1000,
+    max: 5,
     message: {
       message:
         "Too many login attempts from this IP, please try again after 15 minutes.",
     },
-    standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-    legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+    standardHeaders: true,
+    legacyHeaders: false,
   });
 
-  // --- LOGIN ROUTE (Protected by loginLimiter & Session Regeneration) ---
+  // --- LOGIN ROUTE ---
   router.post("/login", loginLimiter, async (req, res) => {
     const { email, password } = req.body;
 
     try {
-      const result = await pool.query("SELECT * FROM users WHERE email = $1", [
-        email,
-      ]);
-      const user = result.rows[0];
+      const user = await db.findByEmail(email);
 
       if (!user || !(await bcrypt.compare(password, user.password_hash))) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
-      // SECURITY UPGRADE: Regenerate session to prevent session fixation attacks
       req.session.regenerate((err) => {
         if (err) {
           console.error("Session regeneration error:", err);
           return res.status(500).json({ message: "Server error during login" });
         }
 
-        // Assign user data to the fresh, secure session
         req.session.userId = user.id;
         req.session.email = user.email;
         req.session.role = user.role;

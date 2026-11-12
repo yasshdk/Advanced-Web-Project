@@ -17,6 +17,7 @@ import AdminShowtimeScheduler from "./components/pages/AdminShowtimeScheduler";
 import CashierDashboard from "./components/pages/CashierDashboard";
 import UserProfile from "./components/pages/UserProfile";
 import Ticketing from "./components/Ticketing";
+import RioDetails from "./components/RioDetails";
 
 export default function App() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
           />
 
           <Route path="status" element={<StatusPage />} />
+          <Route path="rio" element={<RioDetails />} />
           <Route path="movies/:id" element={<MovieDetails />} />
           <Route path="success" element={<Success />} />
           <Route path="login" element={<LoginPage />} />
