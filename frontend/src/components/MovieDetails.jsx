@@ -5,6 +5,7 @@ import {
   fetchMovieDetails,
   fetchMovieShowtimes,
   createStripeCheckoutSession,
+  checkAuthStatus, // auth call
 } from "../../services/api";
 
 import ShowtimeSelector from "../components/ShowtimeSelector";
@@ -24,6 +25,7 @@ export default function MovieDetails() {
   const [selectedShowtime, setSelectedShowtime] = useState(null);
   const [selectedSeat, setSelectedSeat] = useState(null);
   const [checkoutStep, setCheckoutStep] = useState("showtimes");
+  const [user, setUser] = useState(null); // <--- ADD THIS STATE
 
   useEffect(() => {
     let isMounted = true;
@@ -61,6 +63,20 @@ export default function MovieDetails() {
       isMounted = false;
     };
   }, [id, selectedAuditorium]);
+
+  useEffect(() => {
+    async function loadUser() {
+      try {
+        const authData = await checkAuthStatus();
+        if (authData && (authData.email || authData.user)) {
+          setUser(authData.user || authData);
+        }
+      } catch (err) {
+        console.error("User not logged in", err);
+      }
+    }
+    loadUser();
+  }, []);
 
   const handleTheaterChange = (event) => {
     const value = event.target.value;
@@ -231,6 +247,7 @@ export default function MovieDetails() {
           seatNumber={selectedSeat}
           onPay={handlePayment}
           onBack={() => setCheckoutStep("seats")}
+          user={user}
         />
       )}
 

@@ -1,9 +1,22 @@
 const express = require("express");
-
-const { createPrivateScreeningRequest } = require("../models/privateScreening");
+const {
+  createPrivateScreeningRequest,
+  getAllPrivateScreeningRequests,
+  updatePrivateScreeningStatus,
+} = require("../models/privateScreening");
 
 module.exports = function (pool) {
   const router = express.Router();
+
+  // --- ADMIN-ONLY MIDDLEWARE ---
+  const requireAdmin = (req, res, next) => {
+    if (req.session && req.session.userId && req.session.role === "admin") {
+      return next();
+    }
+    return res
+      .status(403)
+      .json({ message: "Forbidden: Admin access required" });
+  };
 
   /**
    * @openapi
@@ -196,6 +209,110 @@ module.exports = function (pool) {
         message: error.status
           ? error.message
           : "An error occurred while submitting your request.",
+      });
+    }
+  });
+
+  /**
+   * @openapi
+   * /api/private-screenings/admin/requests:
+   *   get:
+   *     summary: Get all private screening requests (Admin)
+   *     description: Retrieves a full list of all submitted corporate and group private screening requests for admin review. Requires administrator authentication.
+   *     tags:
+   *       - Private Screenings
+   *     responses:
+   *       200:
+   *         description: Successfully retrieved list of private screening requests.
+   *       401:
+   *         description: Unauthorized - User is not logged in.
+   *       403:
+   *         description: Forbidden - User does not have administrator privileges.
+   *       500:
+   *         description: Server error while fetching private screening requests.
+   */
+  router.get("/admin/requests", requireAdmin, async (req, res) => {
+    try {
+      const requests = await getAllPrivateScreeningRequests(pool);
+      return res.json(requests);
+    } catch (error) {
+      console.error("Error fetching admin private screenings:", error);
+      return res
+        .status(500)
+        .json({ message: "Failed to fetch private screening requests." });
+    }
+  });
+
+  /**
+   * @openapi
+   * /api/private-screenings/admin/requests/{id}/status:
+   *   patch:
+   *     summary: Update private screening request status (Admin)
+   *     description: Updates the status (pending, approved, rejected, cancelled) and optional admin notes for a specific private screening request. Requires administrator authentication.
+   *     tags:
+   *       - Private Screenings
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema:
+   *           type: integer
+   *         description: ID of the private screening request.
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - status
+   *             properties:
+   *               status:
+   *                 type: string
+   *                 enum: [pending, approved, rejected, cancelled]
+   *                 description: New status for the screening request.
+   *               adminNotes:
+   *                 type: string
+   *                 description: Optional administrative notes regarding the decision.
+   *     responses:
+   *       200:
+   *         description: Request status updated successfully.
+   *       400:
+   *         description: Invalid status value provided.
+   *       401:
+   *         description: Unauthorized - User is not logged in.
+   *       403:
+   *         description: Forbidden - User does not have administrator privileges.
+   *       404:
+   *         description: Private screening request not found.
+   *       500:
+   *         description: Server error while updating the status.
+   */
+  router.patch("/admin/requests/:id/status", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status, adminNotes } = req.body;
+
+      const validStatuses = ["pending", "approved", "rejected", "cancelled"];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ message: "Invalid status value." });
+      }
+
+      const updatedRequest = await updatePrivateScreeningStatus(
+        pool,
+        id,
+        status,
+        adminNotes,
+      );
+
+      return res.json({
+        message: "Request status updated successfully.",
+        request: updatedRequest,
+      });
+    } catch (error) {
+      console.error("Error updating screening request status:", error);
+      return res.status(error.status || 500).json({
+        message: error.message || "Failed to update request status.",
       });
     }
   });

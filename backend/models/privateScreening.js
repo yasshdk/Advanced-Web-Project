@@ -72,6 +72,36 @@ async function createPrivateScreeningRequest(pool, requestData) {
   return result.rows[0];
 }
 
+async function getAllPrivateScreeningRequests(pool) {
+  const result = await pool.query(
+    `SELECT r.*, a.name AS auditorium_name 
+     FROM public.private_screening_requests r
+     LEFT JOIN public.auditoriums a ON r.auditorium_id = a.id
+     ORDER BY r.created_at DESC`,
+  );
+  return result.rows;
+}
+
+async function updatePrivateScreeningStatus(pool, id, status, adminNotes) {
+  const result = await pool.query(
+    `UPDATE public.private_screening_requests 
+     SET status = $1, admin_notes = $2, reviewed_at = CURRENT_TIMESTAMP 
+     WHERE id = $3 
+     RETURNING *`,
+    [status, adminNotes || null, id],
+  );
+
+  if (result.rows.length === 0) {
+    const error = new Error("Private screening request not found.");
+    error.status = 404;
+    throw error;
+  }
+
+  return result.rows[0];
+}
+
 module.exports = {
   createPrivateScreeningRequest,
+  getAllPrivateScreeningRequests,
+  updatePrivateScreeningStatus,
 };

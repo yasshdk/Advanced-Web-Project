@@ -16,6 +16,7 @@ const adminRouter = require("./admin/admin");
 const cashierRouter = require("./cashier/cashier");
 const userRouter = require("./user/user");
 const privateScreeningsRouter = require("./routes/privateScreening");
+const masterScheduleRoutes = require("./routes/masterSchedule");
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -128,6 +129,7 @@ app.use("/api/admin", adminRouter(pool));
 app.use("/api/cashier", cashierRouter(pool));
 app.use("/api/user", userRouter(pool));
 app.use("/api/private-screenings", privateScreeningsRouter(pool));
+app.use("/api/masterSchedule", masterScheduleRoutes(pool));
 
 // Only listen if run directly (node server.js), not when imported by Jest
 if (require.main === module) {

@@ -6,6 +6,8 @@ const links = [
   { to: "/admin/movies/import", label: "Import Movies" },
   { to: "/admin/movies/manage", label: "Manage Movies" },
   { to: "/admin/showtimes", label: "Schedule Showtimes" },
+  { to: "/admin/private-screenings", label: "Private Screenings" },
+  { to: "/admin/master-schedule", label: "Master Time Line" }, // <-- Added here
 ];
 
 export default function AdminNavigation() {

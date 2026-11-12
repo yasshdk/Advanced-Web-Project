@@ -1,4 +1,3 @@
-// src/components/TicketConfirmation.jsx
 import React, { useState } from "react";
 
 export default function TicketConfirmation({
@@ -7,14 +6,16 @@ export default function TicketConfirmation({
   seatNumber,
   onPay,
   onBack,
+  user = null,
 }) {
-  const [email, setEmail] = useState("");
+  const isLoggedIn = Boolean(user && user.email);
+  const [email, setEmail] = useState(user?.email || "");
 
   const validateEmail = (emailStr) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr);
   };
 
-  const isEmailValid = validateEmail(email);
+  const isEmailValid = isLoggedIn || validateEmail(email);
 
   const formatReadableDate = (dateString) => {
     if (!dateString) return "";
@@ -39,12 +40,12 @@ export default function TicketConfirmation({
 
   const handlePayClick = (e) => {
     e.preventDefault();
-    if (isEmailValid && onPay) {
-      onPay(email);
+    const finalEmail = isLoggedIn ? user.email : email;
+    if (validateEmail(finalEmail) && onPay) {
+      onPay(finalEmail);
     }
   };
 
-  // Safe poster resolution (supports both TMDB poster_path and custom poster_url)
   const posterSrc =
     movie.poster_url ||
     (movie.poster_path
@@ -81,28 +82,37 @@ export default function TicketConfirmation({
       </div>
 
       <form onSubmit={handlePayClick}>
-        <div className="mb-3">
-          <label
-            htmlFor="customerEmail"
-            className="form-label text-light fw-bold"
-          >
-            Email Address <span className="text-danger">*</span>
-          </label>
-          <input
-            type="email"
-            id="customerEmail"
-            className="form-control bg-secondary text-light border-0 shadow-none"
-            placeholder="Enter your email for the ticket receipt..."
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          {!isEmailValid && email.length > 0 && (
-            <div className="text-danger small mt-1">
-              Please enter a valid email format (e.g. name@domain.com).
+        {isLoggedIn ? (
+          <div className="mb-3 p-3 bg-secondary bg-opacity-25 rounded border border-secondary">
+            <div className="small text-light opacity-75">
+              Booking as logged-in user:
             </div>
-          )}
-        </div>
+            <div className="text-warning fw-bold">📧 {user.email}</div>
+          </div>
+        ) : (
+          <div className="mb-3">
+            <label
+              htmlFor="customerEmail"
+              className="form-label text-light fw-bold"
+            >
+              Email Address <span className="text-danger">*</span>
+            </label>
+            <input
+              type="email"
+              id="customerEmail"
+              className="form-control bg-secondary text-light border-0 shadow-none"
+              placeholder="Enter your email for the ticket receipt..."
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            {!isEmailValid && email.length > 0 && (
+              <div className="text-danger small mt-1">
+                Please enter a valid email format (e.g. name@domain.com).
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="d-flex gap-2">
           {onBack && (

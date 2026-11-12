@@ -55,15 +55,35 @@ async function sendViaBrevoApi({ to, subject, htmlContent }) {
 /**
  * Sends a movie ticket booking confirmation email.
  */
+
 async function sendBookingConfirmationEmail(customerEmail, bookingDetails) {
+  // Normalize to an array in case a single booking object or an array of bookings is passed
+  const bookings = Array.isArray(bookingDetails)
+    ? bookingDetails
+    : [bookingDetails];
+  const firstBooking = bookings[0] || {};
+
+  // Extract all seat numbers (supports seat_number, seatNumber, or an existing seat_numbers array)
+  const seatsList = firstBooking.seat_numbers
+    ? firstBooking.seat_numbers.join(", #")
+    : bookings
+        .map((b) => b.seat_number ?? b.seatNumber)
+        .filter(Boolean)
+        .join(", #");
+
+  const bookingIds = bookings
+    .map((b) => b.id)
+    .filter(Boolean)
+    .join(", #");
+
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; color: #333; padding: 20px;">
       <h2 style="color: #f0ad4e;">Booking Confirmed! 🎉</h2>
       <p>Thank you for booking with Rio Cinema. Here are your ticket details:</p>
       <ul>
-        <li><strong>Showtime ID:</strong> ${bookingDetails.showtime_id}</li>
-        <li><strong>Seat Number:</strong> #${bookingDetails.seat_number}</li>
-        <li><strong>Booking ID:</strong> #${bookingDetails.id}</li>
+        <li><strong>Showtime ID:</strong> ${firstBooking.showtime_id ?? firstBooking.showtimeId ?? "N/A"}</li>
+        <li><strong>Seat Number(s):</strong> #${seatsList || "N/A"}</li>
+        <li><strong>Booking ID(s):</strong> #${bookingIds || "N/A"}</li>
       </ul>
       <p>Enjoy your movie experience!</p>
     </div>
