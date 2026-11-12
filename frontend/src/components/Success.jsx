@@ -48,6 +48,7 @@ export default function Success() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sessionId }),
+          credentials: "include",
         });
 
         // Parse JSON response from the server
