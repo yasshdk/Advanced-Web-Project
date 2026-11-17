@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import MainContent from "./components/MainContent";
 import StatusPage from "./components/StatusPage";
+import Pricing from "./components/Pricing";
 import MovieDetails from "./components/MovieDetails";
 import Success from "./components/Success";
 import LoginPage from "./components/auth/LoginPage";
@@ -39,6 +40,7 @@ export default function App() {
           />
 
           <Route path="status" element={<StatusPage />} />
+          <Route path="pricing" element={<Pricing />} />
           <Route path="rio" element={<RioDetails />} />
           <Route path="movies/:id" element={<MovieDetails />} />
           <Route path="success" element={<Success />} />

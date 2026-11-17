@@ -71,7 +71,7 @@ export default function Header() {
         <Link to="/rio" className="gold-nav-link">
           Rio
         </Link>
-        <Link to="/status" className="gold-nav-link">
+        <Link to="/pricing" className="gold-nav-link">
           Pricing
         </Link>
         <Link to="/tickets" className="gold-nav-link">
