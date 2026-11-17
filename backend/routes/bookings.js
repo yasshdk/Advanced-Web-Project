@@ -12,6 +12,7 @@ const {
   getBookedSeatsByShowtimeId,
   checkSeatBooking,
   createBooking,
+  validateSeatsForShowtime,
 } = require("../models/bookingModel");
 
 // Import email notification service functions for confirmations and refunds
@@ -31,7 +32,7 @@ const {
  * and returns a fully configured Express Router instance.
  */
 module.exports = function (pool) {
-  // Initialize a new Express Router instance
+  // Initialize a new Express Router instance INSIDE the wrapper function
   const router = express.Router();
 
   /**
@@ -57,19 +58,11 @@ module.exports = function (pool) {
    */
   router.get("/showtime/:showtimeId", async (req, res) => {
     try {
-      // Extract the showtimeId parameter from the request URL path
       const { showtimeId } = req.params;
-
-      // Query the database and apply business rules to fetch all occupied seats
       const bookedSeats = await getBookedSeatsByShowtimeId(pool, showtimeId);
-
-      // Respond with the array of booked seat numbers in JSON format
       res.json(bookedSeats);
     } catch (err) {
-      // Log any unexpected database errors to the server console
       console.error("Error fetching booked seats:", err);
-
-      // Return a 500 Internal Server Error response to the client
       res.status(500).json({ error: "Failed to fetch bookings" });
     }
   });
@@ -105,36 +98,29 @@ module.exports = function (pool) {
    *         description: Internal server error during confirmation processing.
    */
   router.post("/confirm", async (req, res) => {
-    // Declare session variable in outer scope so the catch block can reference it for refunds
     let session;
 
     try {
-      // Extract the Stripe Checkout Session ID from the incoming HTTP request body
       const { sessionId } = req.body;
 
-      // Reject the request immediately if no session ID was provided
       if (!sessionId) {
         return res.status(400).json({ error: "Session ID is required." });
       }
 
-      // Retrieve real-time payment status and metadata directly from Stripe's servers
       session = await stripe.checkout.sessions.retrieve(sessionId);
 
-      // Ensure that the customer actually completed the payment flow
       if (session.payment_status !== "paid") {
         return res
           .status(400)
           .json({ error: "Payment has not been completed." });
       }
 
-      // Extract showtime ID and raw seat numbers from Stripe session metadata
       const {
         showtimeId,
         seatNumbers: rawSeatNumbers,
         seatNumber: legacySeat,
       } = session.metadata || {};
 
-      // Safely parse seat numbers (supports JSON array string, comma-separated, or single legacy seat)
       let seatNumbers = [];
       try {
         seatNumbers = rawSeatNumbers
@@ -148,37 +134,30 @@ module.exports = function (pool) {
           : [legacySeat];
       }
 
-      // Filter out null/undefined entries and ensure clean numeric formatting
       seatNumbers = seatNumbers.filter(Boolean).map(Number);
 
-      // Validate that seat count is strictly between 1 and 6 seats per transaction
       if (seatNumbers.length === 0 || seatNumbers.length > 6) {
         if (session.payment_intent) {
           await stripe.refunds.create({
             payment_intent: session.payment_intent,
           });
         }
-        return res
-          .status(400)
-          .json({
-            error: "You can book between 1 and 6 seats per transaction.",
-          });
+        return res.status(400).json({
+          error: "You can book between 1 and 6 seats per transaction.",
+        });
       }
 
-      // Retrieve customer email from Stripe details or fall back to default cinema address
       const customerEmail =
         session.customer_email ||
         session.customer_details?.email ||
         "user@riocinema.fi";
 
-      // Ensure required metadata attributes are present
       if (!showtimeId || seatNumbers.length === 0) {
         return res
           .status(400)
           .json({ error: "Missing booking details in session metadata." });
       }
 
-      // IDEMPOTENCY CHECK: Check if this payment intent was already recorded in the database
       const existingPayment = await pool.query(
         `SELECT id, status FROM public.payments WHERE stripe_payment_intent_id = $1`,
         [session.payment_intent],
@@ -200,7 +179,6 @@ module.exports = function (pool) {
         }
       }
 
-      // Pre-check availability for EVERY requested seat before touching the write transaction
       for (const seat of seatNumbers) {
         const isAlreadyBooked = await checkSeatBooking(pool, showtimeId, seat);
 
@@ -235,7 +213,6 @@ module.exports = function (pool) {
         }
       }
 
-      // Record the successful payment transaction in the database
       const paymentRecord = await createPaymentRecord(pool, {
         stripePaymentIntentId: session.payment_intent,
         customerEmail,
@@ -246,7 +223,6 @@ module.exports = function (pool) {
 
       const paymentId = paymentRecord.id;
 
-      // Acquire a dedicated client from the pool to execute atomic database transactions
       const client = await pool.connect();
       const savedBookings = [];
 
@@ -272,7 +248,6 @@ module.exports = function (pool) {
         client.release();
       }
 
-      // Send the booking confirmation email listing all booked seats (non-blocking)
       try {
         await sendBookingConfirmationEmail(customerEmail, {
           showtime_id: showtimeId,
@@ -329,12 +304,14 @@ module.exports = function (pool) {
     }
   });
 
+  // TODO this function must be secured for cashier or admin only
+
   /**
    * @openapi
    * /api/bookings:
    *   post:
-   *     summary: Create manual bookings (1 to 6 seats)
-   *     description: Creates direct seat bookings for a showtime manually (restricted from booking seat #1 which is permanently reserved for staff, and enforces a 1-6 seat limit).
+   *     summary: Create manual/direct bookings (1 to 6 seats)  //TODO  secure this endpoint for admin and cashier only
+   *     description: Creates direct seat bookings for a showtime manually. Enforces all business rules including seat availability, staff-reserved seat #1, 1-6 seat limit, and orphan-seat validation. Uses null for payment_id.
    *     tags:
    *       - Bookings
    *     requestBody:
@@ -361,9 +338,9 @@ module.exports = function (pool) {
    *                 description: Email address of the customer
    *     responses:
    *       201:
-   *         description: Bookings created successfully.
+   *         description: Manual bookings created successfully.
    *       400:
-   *         description: Missing parameters, invalid seat count, or seat already booked.
+   *         description: Missing parameters, invalid seat count, orphan-seat violation, or seat already booked.
    *       403:
    *         description: Forbidden - Seat #1 is permanently reserved for staff.
    *       500:
@@ -371,7 +348,6 @@ module.exports = function (pool) {
    */
   router.post("/", async (req, res) => {
     try {
-      // Extract showtimeId, seatNumbers (or legacy single seatNumber), and customer email from body
       const {
         showtimeId,
         seatNumbers: rawSeatNumbers,
@@ -379,7 +355,6 @@ module.exports = function (pool) {
         customeremail,
       } = req.body;
 
-      // Normalize seat numbers into an array
       let seatNumbers = [];
       try {
         seatNumbers = rawSeatNumbers
@@ -397,44 +372,17 @@ module.exports = function (pool) {
 
       seatNumbers = seatNumbers.filter(Boolean).map(Number);
 
-      // Validate basic presence of required fields
       if (!showtimeId || seatNumbers.length === 0) {
-        return res
-          .status(400)
-          .json({
-            error: "Showtime ID and at least one seat number are required.",
-          });
+        return res.status(400).json({
+          error: "Showtime ID and at least one seat number are required.",
+        });
       }
 
-      // Enforce 1 to 6 seat limit
-      if (seatNumbers.length > 6) {
-        return res
-          .status(400)
-          .json({
-            error: "You can book a maximum of 6 seats per transaction.",
-          });
-      }
+      const emailToUse = customeremail || "user@riocinema.fi";
 
-      // Check if any requested seat is staff-reserved seat #1
-      for (const seat of seatNumbers) {
-        if (seat === 1 || seat === "1") {
-          return res
-            .status(403)
-            .json({ error: "Seat #1 is permanently reserved for staff." });
-        }
-      }
+      // Enforce ALL business rules (including orphan check, limits, and staff seat #1)
+      await validateSeatsForShowtime(pool, showtimeId, seatNumbers, emailToUse);
 
-      // Check availability for all requested seats
-      for (const seat of seatNumbers) {
-        const isAlreadyBooked = await checkSeatBooking(pool, showtimeId, seat);
-        if (isAlreadyBooked) {
-          return res
-            .status(400)
-            .json({ error: `Seat #${seat} is already booked.` });
-        }
-      }
-
-      // Use a database transaction client to save all bookings atomically
       const client = await pool.connect();
       const savedBookings = [];
 
@@ -446,8 +394,8 @@ module.exports = function (pool) {
             client,
             showtimeId,
             seat,
-            customeremail || "user@riocinema.fi",
-            null, // no Stripe payment ID for manual/direct admin bookings
+            emailToUse,
+            null,
           );
           savedBookings.push(newBooking);
         }
@@ -460,7 +408,6 @@ module.exports = function (pool) {
         client.release();
       }
 
-      // Respond with a 201 Created success status and saved bookings
       res.status(201).json({
         message: "Manual bookings created successfully!",
         bookings: savedBookings,
@@ -468,19 +415,21 @@ module.exports = function (pool) {
     } catch (err) {
       console.error("Error creating manual bookings:", err);
 
-      // Handle PostgreSQL Unique Constraint Violation fallback
+      const statusCode = err.statusCode || 500;
+
       if (err.code === "23505") {
-        return res
-          .status(400)
-          .json({
-            error:
-              "One or more of these seats have just been booked by someone else.",
-          });
+        return res.status(400).json({
+          error:
+            "One or more of these seats have just been booked by someone else.",
+        });
       }
 
-      res.status(500).json({ error: "Failed to create bookings" });
+      res
+        .status(statusCode)
+        .json({ error: err.message || "Failed to create bookings" });
     }
   });
 
+  // RETURN THE ROUTER SO EXPRESS CAN USE IT IN server.js
   return router;
 };
