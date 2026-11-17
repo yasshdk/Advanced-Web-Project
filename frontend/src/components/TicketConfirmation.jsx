@@ -10,6 +10,8 @@ export default function TicketConfirmation({
 }) {
   const isLoggedIn = Boolean(user && user.email);
   const [email, setEmail] = useState(user?.email || "");
+  const [bookingError, setBookingError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const validateEmail = (emailStr) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr);
@@ -38,11 +40,22 @@ export default function TicketConfirmation({
     return dateObj.toLocaleDateString("en-US", options);
   };
 
-  const handlePayClick = (e) => {
+  const handlePayClick = async (e) => {
     e.preventDefault();
+    setBookingError("");
     const finalEmail = isLoggedIn ? user.email : email;
+
     if (validateEmail(finalEmail) && onPay) {
-      onPay(finalEmail);
+      try {
+        setIsSubmitting(true);
+        await onPay(finalEmail);
+      } catch (err) {
+        setBookingError(
+          err.message || "Failed to process booking. Please try again.",
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -52,9 +65,20 @@ export default function TicketConfirmation({
       ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
       : null);
 
+  const formattedPrice = Number(showtime.price || 0).toFixed(2);
+  const buttonText = isSubmitting
+    ? "Processing..."
+    : `Pay €${formattedPrice} & Proceed to Checkout`;
+
   return (
     <div className="mb-5 p-4 bg-dark rounded shadow border border-secondary text-light">
       <h3 className="mb-3 text-light">Confirm Your Ticket</h3>
+
+      {bookingError && (
+        <div className="alert alert-danger py-2 small fw-bold text-center mb-4">
+          ⚠️ {bookingError}
+        </div>
+      )}
 
       <div className="d-flex align-items-center gap-3 p-3 mb-4 rounded bg-black border border-secondary">
         {posterSrc && (
@@ -76,7 +100,7 @@ export default function TicketConfirmation({
             📍 {showtime.auditorium_name} | 💺 Seat: {seatNumber}
           </div>
           <div className="small text-info fw-bold mt-1">
-            💶 Price: €{Number(showtime.price || 0).toFixed(2)}
+            💶 Price: €{formattedPrice}
           </div>
         </div>
       </div>
@@ -120,6 +144,7 @@ export default function TicketConfirmation({
               type="button"
               className="btn btn-outline-secondary px-4"
               onClick={onBack}
+              disabled={isSubmitting}
             >
               Back
             </button>
@@ -127,11 +152,13 @@ export default function TicketConfirmation({
           <button
             type="submit"
             className={`btn w-100 fw-bold py-2 text-light shadow-sm ${
-              isEmailValid ? "ticket-pay-btn-active" : "ticket-pay-btn-disabled"
+              isEmailValid && !isSubmitting
+                ? "ticket-pay-btn-active"
+                : "ticket-pay-btn-disabled"
             }`}
-            disabled={!isEmailValid}
+            disabled={!isEmailValid || isSubmitting}
           >
-            Pay €{Number(showtime.price || 0).toFixed(2)} & Proceed to Checkout
+            {buttonText}
           </button>
         </div>
       </form>
