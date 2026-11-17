@@ -1093,3 +1093,163 @@ a.gold-nav-link:hover {
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
+
+/* --- Cinema Seat Component Styles --- */
+.cinema-seat-wrapper {
+  width: 38px;
+  height: 38px;
+  transition: transform 0.15s ease;
+}
+
+.cinema-seat-wrapper.is-selected {
+  transform: scale(1.1);
+}
+
+.cinema-seat-label-text {
+  position: absolute;
+  bottom: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.row-label-num {
+  width: 28px;
+}
+
+.seat-action-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* --- Cinema Booking UI & Seat Selection Styles --- */
+
+.seat-selection-container {
+  background-color: #121212 !important;
+  border-radius: 12px;
+  max-width: 750px;
+  margin: 0 auto;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6) !important;
+}
+
+.screen-banner-box {
+  width: 70% !important;
+  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+  color: #0f172a !important;
+  letter-spacing: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  border-bottom: 5px solid #3b82f6;
+  border-radius: 4px 4px 12px 12px;
+  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+  text-align: center;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Fade-in animation for component mount */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.25s ease-out forwards;
+}
+
+/* Seat icon wrapper and states */
+.cinema-seat-wrapper {
+  width: 38px;
+  height: 38px;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.cinema-seat-wrapper.is-selected {
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 4px rgba(255, 193, 7, 0.6));
+}
+
+.cinema-seat-label-text {
+  position: absolute;
+  bottom: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.row-label-num {
+  width: 28px;
+  text-align: right;
+  font-size: 14px;
+}
+
+.seat-action-btn {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.seat-action-btn:focus {
+  outline: none;
+  box-shadow: none;
+}
+/* Custom ultra-tight seat row gap */
+.seat-row-tight {
+  gap: 1.5px !important;
+}
+
+/* Force zero padding and tight bounds on the seat buttons */
+/* --- Updated Cinema Seat Spacing & Sizing --- */
+
+/* --- Fine-Tuned Cinema Seat Spacing --- */
+
+/* --- Ultra-Compact Cinema Seat Spacing --- */
+
+/* --- Perfect Cinema Seat Spacing --- */
+
+.seat-action-btn {
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  line-height: 1 !important;
+}
+
+/* Full-sized 40px comfortable seats with zero margins */
+.cinema-seat-wrapper {
+  width: 40px !important;
+  height: 40px !important;
+  margin: 0 !important;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.cinema-seat-wrapper.is-selected {
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 4px rgba(255, 193, 7, 0.6));
+  z-index: 2;
+}
+
+.cinema-seat-label-text {
+  position: absolute;
+  bottom: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* Precise controlled row gap (3px gives a tiny, perfect hair-line space) */
+.cinema-seat-row {
+  display: flex !important;
+  gap: 3px !important;
+  align-items: center !important;
+}

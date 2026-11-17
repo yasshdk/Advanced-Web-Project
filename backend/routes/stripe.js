@@ -7,6 +7,9 @@ const router = express.Router();
 // Initialize the Stripe library using the secret API key stored in environment variables
 const stripe = require("stripe")(process.env.STRIPE_KEY);
 
+// Import database model helper that validates seats against live DB state and business rules
+const { validateSeatsForShowtime } = require("../models/bookingModel");
+
 // Export a function that accepts the database connection pool and returns the configured router
 module.exports = (pool) => {
   /**
@@ -14,7 +17,7 @@ module.exports = (pool) => {
    * /api/stripe/create-checkout-session:
    *   post:
    *     summary: Create a Stripe Checkout Session for multi-seat bookings
-   *     description: Generates a secure Stripe checkout session for purchasing 1 to 6 movie tickets, parsing seat arrays/objects, and passing metadata.
+   *     description: Generates a secure Stripe checkout session for purchasing 1 to 6 movie tickets, validating seat availability and business rules before passing metadata.
    *     tags:
    *       - Stripe Payments
    *     requestBody:
@@ -54,14 +57,18 @@ module.exports = (pool) => {
    *       200:
    *         description: Checkout session created successfully. Returns the Stripe URL and session ID.
    *       400:
-   *         description: Missing parameters, invalid email format, empty seat array, or exceeded 6-seat limit.
+   *         description: Missing parameters, invalid email format, empty seat array, exceeded 6-seat limit, or orphan-seat violation.
    *       403:
    *         description: Forbidden - Seat #11 is permanently reserved for staff.
+   *       404:
+   *         description: Showtime not found.
+   *       409:
+   *         description: Conflict - One or more selected seats have already been booked.
    *       500:
    *         description: Failed to create checkout session due to a Stripe or server error.
    */
   router.post("/create-checkout-session", async (req, res) => {
-    // Wrap the route logic inside a try/catch block to gracefully handle unexpected exceptions
+    // Wrap the route logic inside a try/catch block to gracefully handle validation and Stripe errors
     try {
       // Extract movieTitle, price, customerEmail, seat array/objects, legacy single seat, and showtimeId from request body
       const {
@@ -104,6 +111,9 @@ module.exports = (pool) => {
         })
         .filter((n) => !isNaN(n) && n !== 0 && n !== null && n !== undefined);
 
+      // Deduplicate seat numbers to prevent duplicate entries in the request payload
+      seatNumbers = [...new Set(seatNumbers)];
+
       // Validate that all required booking payload fields are present and at least one valid seat exists
       if (
         !movieTitle ||
@@ -117,13 +127,6 @@ module.exports = (pool) => {
           .json({ error: "Missing required booking details or valid seats." });
       }
 
-      // Enforce business rule: Limit bookings to a maximum of 6 seats per single transaction
-      if (seatNumbers.length > 6) {
-        return res.status(400).json({
-          error: "You can book a maximum of 6 seats per transaction.",
-        });
-      }
-
       // Define standard regex pattern for validating email address formats
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -134,14 +137,13 @@ module.exports = (pool) => {
           .json({ error: "Please provide a valid email address." });
       }
 
-      // Loop through each requested seat number to enforce staff reservation restrictions (Seat #1 is allowed, Seat #11 is blocked)
-      for (const seat of seatNumbers) {
-        if (seat === 11 || String(seat) === "11") {
-          return res.status(403).json({
-            error: `Seat #11 is permanently reserved for staff.`,
-          });
-        }
-      }
+      // Step 3: Validate seat availability, email booking cap ,capacity, and business rules via the booking model
+      await validateSeatsForShowtime(
+        pool,
+        showtimeId,
+        seatNumbers,
+        customerEmail,
+      );
 
       // Convert ticket price from standard currency units to smallest currency units (cents) for Stripe
       const pricePerTicketCents = Math.round(Number(price) * 100);
@@ -187,12 +189,15 @@ module.exports = (pool) => {
       // Respond with a 200 OK status containing the hosted Stripe checkout URL and session ID
       res.status(200).json({ url: session.url, sessionId: session.id });
     } catch (err) {
-      // Log any unexpected Stripe or server errors to the console
-      console.error("Stripe error:", err);
+      // Log any validation or Stripe errors to the console
+      console.error("Stripe checkout error:", err);
 
-      // Return a 500 Internal Server Error response with the error message
+      // Use custom HTTP status code from model/service errors (400, 403, 404, 409) if set, otherwise 500
+      const statusCode = err.statusCode || 500;
+
+      // Return the appropriate HTTP status and error message to the frontend
       res
-        .status(500)
+        .status(statusCode)
         .json({ error: err.message || "Failed to create checkout session" });
     }
   });

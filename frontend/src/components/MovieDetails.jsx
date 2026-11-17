@@ -108,7 +108,8 @@ export default function MovieDetails() {
         window.location.href = data.url;
       }
     } catch (err) {
-      alert(err.message || "Failed to start checkout session.");
+      // Throw the error so TicketConfirmation catches it and shows it inline!
+      throw new Error(err.message || "Failed to start checkout session.");
     }
   };
 
