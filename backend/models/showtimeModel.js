@@ -1,6 +1,6 @@
 // backend/models/showtimeModel.js
 
-// Fetch existing showtimes for a movie,
+// Fetch existing future showtimes for a movie (according to Finnish time),
 // with an optional auditorium filter.
 async function getShowtimesByMovieId(pool, movieId, auditoriumId) {
   let query = `
@@ -16,6 +16,13 @@ async function getShowtimesByMovieId(pool, movieId, auditoriumId) {
     FROM showtimes s
     JOIN auditoriums a ON s.auditorium_id = a.id
     WHERE s.movie_id = $1
+      AND (
+        s.show_date > (NOW() AT TIME ZONE 'Europe/Helsinki')::date
+        OR (
+          s.show_date = (NOW() AT TIME ZONE 'Europe/Helsinki')::date
+          AND s.start_time > (NOW() AT TIME ZONE 'Europe/Helsinki')::time
+        )
+      )
   `;
 
   const params = [movieId];

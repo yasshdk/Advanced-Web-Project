@@ -117,14 +117,16 @@ export async function fetchMovieDetails(tmdbId) {
   }
 }
 
-export async function fetchMovieShowtimes(
-  tmdbId,
-  auditoriumId = "oulu-pohjola",
-) {
+//-----------------------------------------------------------------
+//Showtime endpoint
+//-----------------------------------------------------------------
+
+export async function fetchMovieShowtimes(tmdbId, auditoriumId) {
   try {
     let url = `${API_BASE_URL}/api/showtimes/movie/${tmdbId}`;
 
-    if (auditoriumId) {
+    // Only append if auditoriumId has a valid value (not null or empty string)
+    if (auditoriumId && auditoriumId !== "") {
       url += `?auditorium=${encodeURIComponent(auditoriumId)}`;
     }
 
@@ -441,4 +443,32 @@ export async function updatePrivateScreeningStatus(id, updateData) {
   );
 
   return readApiResponse(response, "Failed to update private screening status");
+}
+
+// --------------------------------------------------
+// BOOKINGS & SEAT MANAGEMENT
+// --------------------------------------------------
+
+export async function fetchBookedSeats(showtimeId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/bookings/showtime/${showtimeId}`,
+  );
+  return readApiResponse(response, "Failed to fetch booked seats");
+}
+
+export async function createManualBooking({
+  showtimeId,
+  seatNumbers,
+  customeremail,
+}) {
+  const response = await fetch(`${API_BASE_URL}/api/bookings`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify({ showtimeId, seatNumbers, customeremail }),
+  });
+
+  return readApiResponse(response, "Failed to create booking");
 }

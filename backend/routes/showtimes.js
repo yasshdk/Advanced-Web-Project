@@ -46,7 +46,7 @@ module.exports = function (pool) {
    * /api/showtimes/movie/{movieId}:
    *   get:
    *     summary: Get showtimes for a specific movie (Public)
-   *     description: Retrieves active showtimes for a given movie ID and optional auditorium filter.
+   *     description: Retrieves active showtimes for a given movie ID. If the auditorium query parameter is omitted or empty, showtimes for all theaters are returned.
    *     tags:
    *       - Showtimes (Public)
    *     parameters:
@@ -61,8 +61,7 @@ module.exports = function (pool) {
    *         required: false
    *         schema:
    *           type: string
-   *           default: oulu-pohjola
-   *         description: Auditorium identifier filter
+   *         description: Auditorium identifier filter (e.g., oulu-pohjola). Omit or leave empty to fetch all theaters.
    *     responses:
    *       200:
    *         description: List of showtimes retrieved successfully.
@@ -73,28 +72,24 @@ module.exports = function (pool) {
    */
   router.get("/movie/:movieId", async (req, res) => {
     const { movieId } = req.params;
-    const auditoriumId = req.query.auditorium || "oulu-pohjola";
+    // If query param is omitted or empty, set to null (or handle all theaters in model)
+    const auditoriumId = req.query.auditorium ? req.query.auditorium : null;
 
     try {
       if (!/^\d+$/.test(movieId)) {
-        return res.status(400).json({
-          error: "Invalid movie ID.",
-        });
+        return res.status(400).json({ error: "Invalid movie ID." });
       }
 
       const showtimes = await getShowtimesByMovieId(
         pool,
         movieId,
-        auditoriumId,
+        auditoriumId, // passes null when fetching all theaters
       );
 
       return res.json(showtimes);
     } catch (error) {
       console.error("Error fetching showtimes:", error);
-
-      return res.status(500).json({
-        error: "Failed to fetch showtimes.",
-      });
+      return res.status(500).json({ error: "Failed to fetch showtimes." });
     }
   });
 
