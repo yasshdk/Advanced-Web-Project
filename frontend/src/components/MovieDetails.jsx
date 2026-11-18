@@ -5,7 +5,7 @@ import {
   fetchMovieDetails,
   fetchMovieShowtimes,
   createStripeCheckoutSession,
-  checkAuthStatus, // auth call
+  checkAuthStatus,
 } from "../../services/api";
 
 import ShowtimeSelector from "../components/ShowtimeSelector";
@@ -25,7 +25,7 @@ export default function MovieDetails() {
   const [selectedShowtime, setSelectedShowtime] = useState(null);
   const [selectedSeat, setSelectedSeat] = useState(null);
   const [checkoutStep, setCheckoutStep] = useState("showtimes");
-  const [user, setUser] = useState(null); // <--- ADD THIS STATE
+  const [user, setUser] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -108,7 +108,6 @@ export default function MovieDetails() {
         window.location.href = data.url;
       }
     } catch (err) {
-      // Throw the error so TicketConfirmation catches it and shows it inline!
       throw new Error(err.message || "Failed to start checkout session.");
     }
   };
@@ -128,6 +127,9 @@ export default function MovieDetails() {
   }
 
   const { details, cast, trailer } = movieData;
+
+  // Extract user email reliably for SeatSelection
+  const userEmail = user?.email || user?.user?.email || "";
 
   return (
     <div className="container py-4 text-light">
@@ -231,6 +233,7 @@ export default function MovieDetails() {
       {checkoutStep === "seats" && selectedShowtime && (
         <SeatSelection
           showtime={selectedShowtime}
+          currentUserEmail={userEmail}
           onSelectSeat={handleSeatSelected}
           onBack={() => {
             setCheckoutStep("showtimes");

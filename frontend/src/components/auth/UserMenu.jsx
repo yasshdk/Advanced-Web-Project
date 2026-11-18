@@ -29,9 +29,11 @@ export default function UserMenu() {
     try {
       await logoutUser();
       setUser(null);
-      navigate("/login");
+      // Use hard browser navigation to avoid router/guard traps
+      window.location.href = "/";
     } catch (err) {
       console.error("Logout failed", err);
+      window.location.href = "/";
     }
   };
 
@@ -105,7 +107,15 @@ export default function UserMenu() {
           <button
             type="button"
             className="user-menu-icon-btn"
-            onClick={() => navigate("/login")}
+            onClick={() => {
+              // 1. Save the current page before heading to login
+              sessionStorage.setItem(
+                "redirectAfterLogin",
+                window.location.pathname + window.location.search,
+              );
+              // 2. Navigate to login
+              navigate("/login");
+            }}
             title="Login"
             style={{
               background: "transparent",
