@@ -39,7 +39,7 @@ export default function UserMenu() {
 
   if (loading) return null;
 
-  const username = user?.email ? user.email.split("@")[0] : "";
+  const username = user?.email ? user.email.split("@")[0].slice(0, 8) : "";
 
   return (
     <div className="user-menu-container">

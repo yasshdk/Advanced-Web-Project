@@ -7,6 +7,7 @@ const swaggerJSDoc = require("swagger-jsdoc");
 const swaggerUi = require("swagger-ui-express");
 
 // Import route factories
+const stripeWebhookRouter = require("./routes/stripeWebhook");
 const tmdbRouter = require("./routes/tmdb");
 const stripeRouter = require("./routes/stripe");
 const auditoriumsRouter = require("./routes/auditoriums");
@@ -25,11 +26,26 @@ const port = process.env.PORT || 5000;
 // Environment detection
 const isProduction = process.env.NODE_ENV === "production";
 
+// Create the PostgreSQL connection pool BEFORE mounting routes.
+// The webhook and all other route factories need this pool.
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
 // 1. CORS setup with credentials enabled (Required for cookies)
 const allowedOrigins = [
   "http://localhost:3000",
   process.env.FRONTEND_URL,
 ].filter(Boolean);
+
+// Stripe webhook must receive the original, unparsed request body.
+// IMPORTANT: This must be registered BEFORE express.json().
+// Stripe uses the raw body to verify the webhook signature.
+app.use(
+  "/api/stripe/webhook",
+  express.raw({ type: "application/json" }),
+  stripeWebhookRouter(pool),
+);
 
 app.use(
   cors({
@@ -38,6 +54,8 @@ app.use(
   }),
 );
 
+// Parse JSON request bodies for normal API routes.
+// This comes AFTER the Stripe webhook raw-body middleware.
 app.use(express.json());
 
 // Trust reverse proxy in production (Required for secure cookies behind HTTPS proxies)
@@ -86,7 +104,7 @@ const swaggerOptions = {
       },
     ],
 
-    // ADD COOKIE AUTHENTICATION HERE
+    // Cookie authentication for Swagger UI
     components: {
       securitySchemes: {
         cookieAuth: {
@@ -112,11 +130,6 @@ console.log("Admin endpoint:", swaggerDocs.paths?.["/api/admin/dashboard"]);
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocs));
 
-// Postgres Connection Pool setup
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
-
 // Health check endpoint
 app.get("/", async (req, res) => {
   let dbStatus = "Database not connected yet";
@@ -134,7 +147,7 @@ app.get("/", async (req, res) => {
   });
 });
 
-// Mount Routes and inject database pool
+// Mount routes and inject the database pool
 app.use("/api/movies", tmdbRouter(pool));
 app.use("/api/stripe", stripeRouter(pool));
 app.use("/api/auditoriums", auditoriumsRouter(pool));
@@ -155,7 +168,7 @@ if (require.main === module) {
     console.log(
       `Swagger documentation available at http://localhost:${port}/api-docs`,
     );
-    console.log(`Debugger active on port 9229`);
+    console.log("Debugger active on port 9229");
   });
 }
 

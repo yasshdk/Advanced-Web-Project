@@ -35,6 +35,7 @@ services:
       - DATABASE_URL=postgres://theater_user:theater_password@postgres:5432/movie_theater_db
       - TMDB_KEY=${TMDB_KEY}
       - STRIPE_KEY=${STRIPE_KEY}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
       - SESSION_SECRET=my-super-secret-key-change-this
       #- CLIENT_URL=${CLIENT_URL}
     command: node --inspect=0.0.0.0:9229 server.js
@@ -53,7 +54,6 @@ services:
     environment:
       - CHOKIDAR_USEPOLLING=true
       - VITE_API_URL=${VITE_API_URL}
-
     depends_on:
       - backend
 
@@ -64,6 +64,21 @@ services:
     ports:
       - "8025:8025"
       - "1025:1025"
+
+  # Stripe CLI - Local webhook forwarding
+  stripe-cli:
+    image: stripe/stripe-cli:latest
+    container_name: rio-stripe-cli
+    command:
+      - listen
+      - --forward-to
+      - http://backend:5000/api/stripe/webhook
+      - --events
+      - checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed
+    environment:
+      STRIPE_API_KEY: ${STRIPE_KEY}
+    depends_on:
+      - backend
 
 volumes:
   pgdata:
