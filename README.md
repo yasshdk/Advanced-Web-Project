@@ -113,3 +113,5 @@ email mocking
 http://localhost:8025/
 
 TODO update the readme!!
+
+get stripe webhook key : docker compose logs --tail 50 stripe-cli
