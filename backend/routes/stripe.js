@@ -1,25 +1,34 @@
-// Import the Express framework library to handle routing and HTTP requests
 const express = require("express");
+const Stripe = require("stripe");
+const stripe = Stripe(process.env.STRIPE_KEY);
 
-// Create a new Express Router instance to mount modular routes
-const router = express.Router();
+const { calculateTicketPricing } = require("../services/BookingRules");
 
-// Initialize the Stripe library using the secret API key stored in environment variables
-const stripe = require("stripe")(process.env.STRIPE_KEY);
+const {
+  getShowtimeCapacity,
+  getBookedSeatsByShowtimeId,
+  getBookingCountByEmail,
+  validateSeatsForShowtime,
+} = require("../models/bookingModel");
 
-// Import database model helper that validates seats against live DB state and business rules
-const { validateSeatsForShowtime } = require("../models/bookingModel");
+/**
+ * Export a function that accepts the shared database connection pool
+ * and returns an Express Router for handling Stripe checkouts.
+ */
+module.exports = function (pool) {
+  const router = express.Router();
 
-// Export a function that accepts the database connection pool and returns the configured router
-module.exports = (pool) => {
   /**
-   * @openapi
+   * @swagger
    * /api/stripe/create-checkout-session:
    *   post:
-   *     summary: Create a Stripe Checkout Session for multi-seat bookings
-   *     description: Generates a secure Stripe checkout session for purchasing 1 to 6 movie tickets, validating seat availability and business rules before passing metadata.
    *     tags:
-   *       - Stripe Payments
+   *       - Stripe
+   *     summary: Create a Stripe Checkout Session
+   *     description: >
+   *       Validates the requested showtime and seats, calculates ticket pricing
+   *       including child discounts, and creates a Stripe Checkout Session.
+   *
    *     requestBody:
    *       required: true
    *       content:
@@ -27,117 +36,159 @@ module.exports = (pool) => {
    *           schema:
    *             type: object
    *             required:
-   *               - movieTitle
-   *               - price
-   *               - customerEmail
-   *               - seatNumbers
    *               - showtimeId
    *             properties:
-   *               movieTitle:
-   *                 type: string
-   *                 description: The title of the movie being booked.
-   *               price:
-   *                 type: number
-   *                 description: Ticket price per seat in currency units (e.g., EUR).
-   *               customerEmail:
-   *                 type: string
-   *                 format: email
-   *                 description: Email of the customer making the purchase.
+   *               showtimeId:
+   *                 type: integer
+   *                 example: 12
+   *                 description: ID of the selected showtime.
    *               seatNumbers:
    *                 type: array
    *                 items:
-   *                   oneOf:
-   *                     - type: integer
-   *                     - type: object
-   *                 description: Array of selected seat numbers or seat objects (1 to 6 seats).
-   *               showtimeId:
+   *                   type: integer
+   *                 example: [1, 2, 3]
+   *                 description: Array of selected seat numbers.
+   *               seatNumber:
    *                 type: integer
-   *                 description: The unique identifier for the showtime.
+   *                 example: 1
+   *                 description: Alternative single-seat input.
+   *               seats:
+   *                 type: array
+   *                 items:
+   *                   type: integer
+   *                 example: [1, 2]
+   *                 description: Alternative seat input.
+   *               basePrice:
+   *                 type: number
+   *                 format: float
+   *                 default: 12.0
+   *                 example: 12.0
+   *                 description: Base price per ticket.
+   *               childCount:
+   *                 type: integer
+   *                 default: 0
+   *                 example: 1
+   *                 description: Number of child tickets.
+   *               email:
+   *                 type: string
+   *                 format: email
+   *                 example: customer@example.com
+   *                 description: Customer email address.
+   *               customerEmail:
+   *                 description: Customer email or an object containing customer details.
+   *                 oneOf:
+   *                   - type: string
+   *                     format: email
+   *                     example: customer@example.com
+   *                   - type: object
+   *                     properties:
+   *                       email:
+   *                         type: string
+   *                         format: email
+   *                         example: customer@example.com
+   *                       seats:
+   *                         type: array
+   *                         items:
+   *                           type: integer
+   *                         example: [1, 2]
+   *
    *     responses:
    *       200:
-   *         description: Checkout session created successfully. Returns the Stripe URL and session ID.
+   *         description: Stripe Checkout Session created successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 url:
+   *                   type: string
+   *                   format: uri
+   *                   example: https://checkout.stripe.com/c/pay/example
+   *                   description: Stripe Checkout URL.
+   *                 sessionId:
+   *                   type: string
+   *                   example: cs_test_a1b2c3d4
+   *                   description: Stripe Checkout Session ID.
+   *
    *       400:
-   *         description: Missing parameters, invalid email format, empty seat array, exceeded 6-seat limit, or orphan-seat violation.
-   *       403:
-   *         description: Forbidden - Seat #11 is permanently reserved for staff.
-   *       404:
-   *         description: Showtime not found.
-   *       409:
-   *         description: Conflict - One or more selected seats have already been booked.
+   *         description: Missing showtime ID or seat numbers, or invalid booking request.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 error:
+   *                   type: string
+   *                   example: "Showtime ID and at least one seat number are required."
+   *
    *       500:
-   *         description: Failed to create checkout session due to a Stripe or server error.
+   *         description: Server or Stripe error while creating the checkout session.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 error:
+   *                   type: string
+   *                   example: Failed to create checkout session.
    */
   router.post("/create-checkout-session", async (req, res) => {
-    // Wrap the route logic inside a try/catch block to gracefully handle validation and Stripe errors
     try {
-      // Extract movieTitle, price, customerEmail, seat array/objects, legacy single seat, and showtimeId from request body
       const {
-        movieTitle,
-        price,
-        customerEmail,
-        seatNumbers: rawSeatNumbers,
-        seatNumber: legacySeat,
         showtimeId,
+        seatNumbers: rawSeatNumbers,
+        seatNumber: altRawSeatNumber,
+        seats: altRawSeats,
+        basePrice = 12.0,
+        childCount = 0,
       } = req.body;
 
-      // Initialize an empty array to safely store normalized seat numbers
+      // Check all possible locations where the frontend might pass the seats
+      const inputSeats =
+        rawSeatNumbers !== undefined
+          ? rawSeatNumbers
+          : altRawSeatNumber !== undefined
+            ? altRawSeatNumber
+            : altRawSeats !== undefined
+              ? altRawSeats
+              : req.body.customerEmail?.seats;
+
+      // Bulletproof seat normalizer
       let seatNumbers = [];
-
-      // Determine the source of incoming seat data (preferring multi-seat payload over legacy single seat)
-      const incomingSeats =
-        rawSeatNumbers !== undefined ? rawSeatNumbers : legacySeat;
-
-      // Step 1: Safely parse incoming seat data (supports arrays, JSON strings, comma-separated lists, or single values)
-      if (Array.isArray(incomingSeats)) {
-        seatNumbers = incomingSeats;
-      } else if (typeof incomingSeats === "string") {
-        try {
-          seatNumbers = JSON.parse(incomingSeats);
-        } catch {
-          seatNumbers = incomingSeats.split(",");
-        }
-      } else if (incomingSeats !== undefined && incomingSeats !== null) {
-        seatNumbers = [incomingSeats];
-      }
-
-      // Step 2: Robust Object & Number Extractor
-      // Handles plain numbers, strings, and frontend seat objects (e.g., { id: 63 }, { number: 64 })
-      seatNumbers = seatNumbers
-        .map((s) => {
-          if (typeof s === "object" && s !== null) {
-            return Number(s.seatNumber || s.number || s.id || s.value);
+      if (inputSeats) {
+        if (Array.isArray(inputSeats)) {
+          seatNumbers = inputSeats;
+        } else if (typeof inputSeats === "string") {
+          try {
+            const parsed = JSON.parse(inputSeats);
+            seatNumbers = Array.isArray(parsed) ? parsed : [parsed];
+          } catch (e) {
+            seatNumbers = inputSeats.split(",").map((s) => s.trim());
           }
-          return Number(s);
-        })
-        .filter((n) => !isNaN(n) && n !== 0 && n !== null && n !== undefined);
-
-      // Deduplicate seat numbers to prevent duplicate entries in the request payload
-      seatNumbers = [...new Set(seatNumbers)];
-
-      // Validate that all required booking payload fields are present and at least one valid seat exists
-      if (
-        !movieTitle ||
-        !price ||
-        !customerEmail ||
-        seatNumbers.length === 0 ||
-        !showtimeId
-      ) {
-        return res
-          .status(400)
-          .json({ error: "Missing required booking details or valid seats." });
+        } else {
+          seatNumbers = [inputSeats];
+        }
       }
 
-      // Define standard regex pattern for validating email address formats
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      seatNumbers = seatNumbers.filter(Boolean).map(Number);
 
-      // Test provided customer email against the regex pattern
-      if (!emailRegex.test(String(customerEmail).trim())) {
-        return res
-          .status(400)
-          .json({ error: "Please provide a valid email address." });
+      if (!showtimeId || seatNumbers.length === 0) {
+        return res.status(400).json({
+          error: "Showtime ID and at least one seat number are required.",
+        });
       }
 
-      // Step 3: Validate seat availability, email booking cap ,capacity, and business rules via the booking model
+      // Safely extract string email whether it's sent as a direct string or nested inside an object
+      const customerEmail =
+        req.session?.email ||
+        req.body.email ||
+        (typeof req.body.customerEmail === "string"
+          ? req.body.customerEmail
+          : null) ||
+        req.body.customerEmail?.email ||
+        "user@riocinema.fi";
+
+      // 1. Enforce business rule validations before opening checkout
       await validateSeatsForShowtime(
         pool,
         showtimeId,
@@ -145,63 +196,53 @@ module.exports = (pool) => {
         customerEmail,
       );
 
-      // Convert ticket price from standard currency units to smallest currency units (cents) for Stripe
-      const pricePerTicketCents = Math.round(Number(price) * 100);
+      // 2. Calculate pricing with child discount logic using BookingRules
+      const pricing = calculateTicketPricing(
+        Number(basePrice),
+        seatNumbers.length,
+        Number(childCount),
+      );
 
-      // Dynamically resolve frontend URL (checks production FRONTEND_URL, local CLIENT_URL, or falls back to localhost)
-      const frontendUrl =
-        process.env.FRONTEND_URL ||
-        process.env.CLIENT_URL ||
-        "http://localhost:3000";
+      const frontendUrl = process.env.CLIENT_URL || "http://localhost:3000";
 
-      // Call Stripe's API to create a new hosted Checkout Session object
+      // 3. Create Stripe Checkout Session with full metadata and original URL paths
       const session = await stripe.checkout.sessions.create({
-        // Specify allowed payment method types (e.g., credit/debit cards)
         payment_method_types: ["card"],
-        // Pre-fill the customer's email address on the Stripe checkout page
-        customer_email: String(customerEmail).trim(),
-        // Define line items representing the products being purchased
         line_items: [
           {
             price_data: {
-              currency: "eur", // Set currency to Euros
+              currency: "eur",
               product_data: {
-                name: `Movie Ticket: ${movieTitle}`, // Set display name of product
-                description: `Seats: ${seatNumbers.join(", #")} (Showtime ID: ${showtimeId})`, // Describe selected seats in description
+                name: `Movie Showtime #${showtimeId} Tickets`,
+                description: `${seatNumbers.length} seat(s): ${pricing.adultCount} Adult, ${pricing.childCount} Child`,
               },
-              unit_amount: pricePerTicketCents, // Price per individual ticket in cents
+              unit_amount: Math.round(pricing.totalPrice * 100),
             },
-            quantity: seatNumbers.length, // Automatically multiplies ticket price by the number of seats selected (1 to 6)
+            quantity: 1,
           },
         ],
-        mode: "payment", // Set checkout mode to a one-time payment
-        // Attach metadata as a JSON string so downstream confirmation routes can retrieve the clean seat array and showtime info
+        mode: "payment",
+        success_url: `${frontendUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${frontendUrl}/cancel`,
+        customer_email: customerEmail,
         metadata: {
           showtimeId: String(showtimeId),
           seatNumbers: JSON.stringify(seatNumbers),
+          adultCount: String(pricing.adultCount),
+          childCount: String(pricing.childCount),
+          totalPrice: String(pricing.totalPrice),
         },
-        // Set success redirect URL including checkout session token placeholder
-        success_url: `${frontendUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
-        // Set cancel redirect URL if customer cancels payment
-        cancel_url: `${frontendUrl}/cancel`,
       });
 
-      // Respond with a 200 OK status containing the hosted Stripe checkout URL and session ID
       res.status(200).json({ url: session.url, sessionId: session.id });
     } catch (err) {
-      // Log any validation or Stripe errors to the console
-      console.error("Stripe checkout error:", err);
-
-      // Use custom HTTP status code from model/service errors (400, 403, 404, 409) if set, otherwise 500
+      console.error("Error creating Stripe checkout session:", err);
       const statusCode = err.statusCode || 500;
-
-      // Return the appropriate HTTP status and error message to the frontend
       res
         .status(statusCode)
         .json({ error: err.message || "Failed to create checkout session" });
     }
   });
 
-  // Export the configured Express router instance
   return router;
 };
