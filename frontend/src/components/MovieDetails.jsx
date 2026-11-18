@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 
 import {
   fetchMovieDetails,
@@ -13,6 +13,7 @@ import TicketConfirmation from "../components/TicketConfirmation";
 
 export default function MovieDetails() {
   const { id } = useParams();
+  const location = useLocation();
 
   const [movieData, setMovieData] = useState(null);
   const [showtimes, setShowtimes] = useState([]);
@@ -210,6 +211,26 @@ export default function MovieDetails() {
         />
       )}
 
+      {location.state?.fromUpcoming && (
+        <div className="card bg-dark border-secondary p-3 mb-4">
+          <label
+            htmlFor="upcoming-notify-email"
+            className="form-label fw-bold text-warning mb-2"
+          >
+            Be the first to know when tickets go on sale
+          </label>
+          <input
+            id="upcoming-notify-email"
+            type="email"
+            className="form-control bg-dark text-light border-secondary"
+            placeholder="Email address"
+            aria-label="Email address"
+          />
+          <small className="form-text text-muted mt-2">
+            Email notifications coming soon.
+          </small>
+        </div>
+      )}
       {/* STEP 2: Seat Selection */}
       {checkoutStep === "seats" && selectedShowtime && (
         <SeatSelection

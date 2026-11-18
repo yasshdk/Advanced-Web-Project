@@ -91,10 +91,6 @@ export default function MovieCarousel({ category }) {
     : "";
   const moveTo = (index) =>
     setActiveIndex((index + movies.length) % movies.length);
-  const moviePath =
-    movie.carouselCategory === "upcoming"
-      ? "/movies/upcoming"
-      : "/movies/on-screen";
 
   return (
     <section className="home-movie-carousel" aria-label="Featured movies">
@@ -111,8 +107,8 @@ export default function MovieCarousel({ category }) {
         <p className="home-carousel-overview">
           {movie.overview || "Discover this movie at Rio Cinema."}
         </p>
-        <Link className="home-carousel-details" to={moviePath}>
-          View Details
+        <Link className="home-carousel-details" to={`/movies/${movie.id}`} state={movie.carouselCategory === "upcoming" ? { fromUpcoming: true } : undefined}>
+          {movie.carouselCategory === "on-screen" ? "Buy Ticket" : "Notify Me"}
         </Link>
       </div>
       {movies.length > 1 && (
