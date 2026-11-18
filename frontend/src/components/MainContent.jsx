@@ -8,23 +8,48 @@ import logo2 from "../assets/logo2.png";
 export default function MainContent({ category }) {
   const [movies, setMovies] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
+
     async function loadMovies() {
       setLoading(true);
+      setError(false);
+      setMovies([]);
+
       try {
         const data =
           category === "upcoming"
             ? await fetchUpcomingMovies()
             : await fetchNowPlayingMovies();
-        setMovies(data);
+
+        if (!Array.isArray(data)) {
+          throw new Error("Invalid movie data received");
+        }
+
+        if (isMounted) {
+          setMovies(data);
+        }
       } catch (error) {
         console.error("Failed to load movies:", error);
+
+        if (isMounted) {
+          setError(true);
+          setMovies([]);
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     }
+
     loadMovies();
+
+    return () => {
+      isMounted = false;
+    };
   }, [category]);
 
   const titleText =
@@ -43,6 +68,7 @@ export default function MainContent({ category }) {
                 : "Explore the latest movies on screen today."}
             </p>
           </div>
+
           <img
             src={logo2}
             alt="Family Owned & Operated"
@@ -56,7 +82,56 @@ export default function MainContent({ category }) {
 
       {/* 3. Movie grid container */}
       <div className="container py-4">
-        <MovieList movies={movies} loading={loading} category={category} />
+        {error ? (
+          <div className="cinema-curtain-banner text-center" role="alert">
+            <h4 className="fw-bold text-white">
+              We're experiencing technical difficulties
+            </h4>
+
+            <p className="fw-bold text-white">
+              Sorry, we couldn't load the movies at the moment. Please try again
+              later or contact your nearest Rio Cinema.
+            </p>
+
+            <hr className="border-light" />
+
+            <div className="row">
+              <div className="col-md-6 mb-3">
+                <h5 className="fw-bold text-white">Rio Cinema Oulu</h5>
+
+                <p className="fw-bold text-white mb-1">
+                  Kauppurienkatu 45, 90100 Oulu, Finland
+                </p>
+
+                <a href="tel:+358855423890" className="fw-bold text-white">
+                  +358 8 5542 3890
+                </a>
+              </div>
+
+              <div className="col-md-6 mb-3">
+                <h5 className="fw-bold text-white">Rio Cinema Tampere</h5>
+
+                <p className="fw-bold text-white mb-1">
+                  Hämeenkatu 27, 33100 Tampere, Finland
+                </p>
+
+                <a href="tel:+358226417520" className="fw-bold text-white">
+                  +358 2 2641 7520
+                </a>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-warning fw-bold mt-3"
+              onClick={() => window.location.reload()}
+            >
+              Try Again
+            </button>
+          </div>
+        ) : (
+          <MovieList movies={movies} loading={loading} category={category} />
+        )}
       </div>
     </main>
   );

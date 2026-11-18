@@ -19,7 +19,6 @@ export default function MovieDetails() {
   const [showtimes, setShowtimes] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Empty string means all theaters.
   const [selectedAuditorium, setSelectedAuditorium] = useState("");
 
   const [selectedShowtime, setSelectedShowtime] = useState(null);
@@ -68,6 +67,7 @@ export default function MovieDetails() {
     async function loadUser() {
       try {
         const authData = await checkAuthStatus();
+
         if (authData && (authData.email || authData.user)) {
           setUser(authData.user || authData);
         }
@@ -75,6 +75,7 @@ export default function MovieDetails() {
         console.error("User not logged in", err);
       }
     }
+
     loadUser();
   }, []);
 
@@ -82,8 +83,6 @@ export default function MovieDetails() {
     const value = event.target.value;
 
     setSelectedAuditorium(value);
-
-    // Reset booking selections when the theater changes.
     setSelectedShowtime(null);
     setSelectedSeat(null);
     setCheckoutStep("showtimes");
@@ -94,20 +93,59 @@ export default function MovieDetails() {
     setCheckoutStep("confirmation");
   };
 
-  const handlePayment = async (customerEmail) => {
+  // Pay Now: receive the complete booking details from TicketConfirmation.
+  const handlePayment = async (paymentData) => {
     try {
+      const { email, seats, adultCount, childrenCount } = paymentData || {};
+
+      const seatNumbers = (
+        Array.isArray(seats) ? seats : seats ? Object.values(seats) : []
+      ).map(Number);
+
+      if (!email || !email.trim()) {
+        throw new Error("A valid customer email is required.");
+      }
+
+      if (
+        seatNumbers.length === 0 ||
+        seatNumbers.some((seat) => !Number.isInteger(seat) || seat <= 0)
+      ) {
+        throw new Error("Please select valid seats.");
+      }
+
+      if (!selectedShowtime) {
+        throw new Error("Please select a showtime.");
+      }
+
+      const showtimeId = selectedShowtime.id || selectedShowtime.showtime_id;
+
+      if (!showtimeId) {
+        throw new Error("Showtime information is missing.");
+      }
+
+      const basePrice = Number(selectedShowtime.price);
+
+      if (!Number.isFinite(basePrice) || basePrice <= 0) {
+        throw new Error("Invalid ticket price.");
+      }
+
       const data = await createStripeCheckoutSession({
         movieTitle: movieData?.details?.title || "Movie",
-        price: selectedShowtime.price,
-        customerEmail,
-        seatNumber: selectedSeat,
-        showtimeId: selectedShowtime.id,
+        showtimeId,
+        seatNumbers,
+        customerEmail: email.trim(),
+        basePrice,
+        adultCount: Number(adultCount),
+        childCount: Number(childrenCount),
       });
 
-      if (data.url) {
-        window.location.href = data.url;
+      if (!data.url) {
+        throw new Error("Stripe did not return a checkout URL.");
       }
+
+      window.location.href = data.url;
     } catch (err) {
+      console.error("Payment initialization error:", err);
       throw new Error(err.message || "Failed to start checkout session.");
     }
   };
@@ -128,7 +166,6 @@ export default function MovieDetails() {
 
   const { details, cast, trailer } = movieData;
 
-  // Extract user email reliably for SeatSelection
   const userEmail = user?.email || user?.user?.email || "";
 
   return (
@@ -203,13 +240,9 @@ export default function MovieDetails() {
               onChange={handleTheaterChange}
             >
               <option value="">All Theaters</option>
-
               <option value="oulu-pohjola">Oulu: Pohjola Sali</option>
-
               <option value="oulu-revontuli">Oulu: Revontuli Studio</option>
-
               <option value="tampere-hervanta">Tampere: Hervanta Arena</option>
-
               <option value="tampere-koski">Tampere: Koski Studio</option>
             </select>
           </div>

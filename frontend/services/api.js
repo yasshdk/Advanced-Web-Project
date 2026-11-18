@@ -57,33 +57,15 @@ async function readApiResponse(response, fallbackMessage) {
 // --------------------------------------------------
 
 export async function fetchNowPlayingMovies() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/movies/now-playing`);
+  const response = await fetch(`${API_BASE_URL}/api/movies/now-playing`);
 
-    if (!response.ok) {
-      throw new Error("Failed to fetch now playing movies");
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error("API error:", error);
-    return [];
-  }
+  return readApiResponse(response, "Failed to fetch now playing movies");
 }
 
 export async function fetchUpcomingMovies() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/movies/upcoming`);
+  const response = await fetch(`${API_BASE_URL}/api/movies/upcoming`);
 
-    if (!response.ok) {
-      throw new Error("Failed to fetch upcoming movies");
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error("API error:", error);
-    return [];
-  }
+  return readApiResponse(response, "Failed to fetch upcoming movies");
 }
 
 export async function fetchCarouselMovies() {
