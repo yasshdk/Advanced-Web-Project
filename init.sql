@@ -24,10 +24,10 @@ CREATE TABLE "public"."auditoriums" (
 );
 
 INSERT INTO "public"."auditoriums" ("id", "name", "capacity") VALUES
-('oulu-pohjola',	'Oulu: Pohjola Sali',	200),
-('oulu-revontuli',	'Oulu: Revontuli Studio',	100),
-('tampere-hervanta',	'Tampere: Hervanta Arena',	200),
-('tampere-koski',	'Tampere: Koski Studio',	100);
+('oulu-pohjola',    'Oulu: Pohjola Sali',   200),
+('oulu-revontuli',  'Oulu: Revontuli Studio',   100),
+('tampere-hervanta',    'Tampere: Hervanta Arena',  200),
+('tampere-koski',   'Tampere: Koski Studio',    100);
 
 
 -- ============================================================
@@ -123,8 +123,8 @@ BEGIN
     IF NEW.show_date IS NULL
        OR NEW.start_time IS NULL
        OR NEW.movie_id IS NULL THEN
-        NEW.ends_at := NULL;
-        RETURN NEW;
+         NEW.ends_at := NULL;
+         RETURN NEW;
     END IF;
 
     SELECT COALESCE(runtime_minutes, 120)
@@ -160,20 +160,29 @@ CREATE INDEX showtimes_no_auditorium_overlap ON "public"."showtimes" USING gist 
 
 
 -- ============================================================
--- 9. BOOKINGS
+-- 9. BOOKINGS (Includes user_id, reservation_group_id, counts, and total_price)
 -- ============================================================
 
 CREATE TABLE "public"."bookings" (
     "id" serial NOT NULL,
+    "user_id" integer,
+    "reservation_group_id" character varying(100),
     "showtime_id" integer,
     "payment_id" integer,
     "seat_number" integer NOT NULL,
     "customer_email" character varying(255) NOT NULL,
+    "status" character varying(30) DEFAULT 'confirmed' NOT NULL,
+    "expires_at" timestamp,
+    "adult_count" integer DEFAULT 0 NOT NULL,
+    "child_count" integer DEFAULT 0 NOT NULL,
+    "total_price" numeric(10,2) DEFAULT 0.00 NOT NULL,
     "created_at" timestamp DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "bookings_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "bookings_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "bookings_status_check" CHECK ((((status)::text = ANY ((ARRAY['reserved'::character varying, 'confirmed'::character varying, 'cancelled'::character varying])::text[]))))
 );
 
 CREATE UNIQUE INDEX unique_seat_per_showtime ON "public"."bookings" USING btree (showtime_id, seat_number);
+CREATE INDEX idx_bookings_reservation_group ON "public"."bookings" USING btree (reservation_group_id);
 
 
 -- ============================================================
@@ -217,6 +226,7 @@ CREATE INDEX private_screening_date_idx ON "public"."private_screening_requests"
 -- 11. FOREIGN KEY CONSTRAINTS
 -- ============================================================
 
+ALTER TABLE ONLY "public"."bookings" ADD CONSTRAINT "bookings_user_id_fkey" FOREIGN KEY (user_id) REFERENCES "public"."users"(id) ON DELETE SET NULL;
 ALTER TABLE ONLY "public"."bookings" ADD CONSTRAINT "bookings_payment_id_fkey" FOREIGN KEY (payment_id) REFERENCES "public"."payments"(id) ON DELETE CASCADE;
 ALTER TABLE ONLY "public"."bookings" ADD CONSTRAINT "bookings_showtime_id_fkey" FOREIGN KEY (showtime_id) REFERENCES "public"."showtimes"(id) ON DELETE CASCADE;
 

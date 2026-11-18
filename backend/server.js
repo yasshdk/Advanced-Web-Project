@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const session = require("express-session");
 const { Pool } = require("pg");
+const path = require("path");
 const swaggerJSDoc = require("swagger-jsdoc");
 const swaggerUi = require("swagger-ui-express");
 
@@ -70,30 +71,45 @@ app.use(
 const swaggerOptions = {
   definition: {
     openapi: "3.0.0",
+
     info: {
       title: "Movie Theater Booking API",
       version: "1.0.0",
       description:
         "API documentation for cinema showtimes, bookings, and authentication",
     },
+
     servers: [
       {
-        url: `http://localhost:${port}`,
-        description: "Local Development Server",
+        url: process.env.API_URL || `http://localhost:${port}`,
+        description: "API Server",
       },
     ],
+
+    // ADD COOKIE AUTHENTICATION HERE
+    components: {
+      securitySchemes: {
+        cookieAuth: {
+          type: "apiKey",
+          in: "cookie",
+          name: "connect.sid",
+        },
+      },
+    },
   },
-  // Scans all your route and auth files for JSDoc annotations
+
   apis: [
-    "./routes/*.js",
-    "./auth/*.js",
-    "./admin/*.js",
-    "./cashier/*.js",
-    "./user/*.js",
+    path.join(__dirname, "routes/*.js"),
+    path.join(__dirname, "auth/*.js"),
+    path.join(__dirname, "admin/*.js"),
+    path.join(__dirname, "cashier/*.js"),
+    path.join(__dirname, "user/*.js"),
   ],
 };
 
 const swaggerDocs = swaggerJSDoc(swaggerOptions);
+console.log("Admin endpoint:", swaggerDocs.paths?.["/api/admin/dashboard"]);
+
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocs));
 
 // Postgres Connection Pool setup

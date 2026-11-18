@@ -472,3 +472,62 @@ export async function createManualBooking({
 
   return readApiResponse(response, "Failed to create booking");
 }
+
+// Reservation helper function
+export async function createSeatReservation(reservationData) {
+  console.log("im here");
+  const response = await fetch(`${API_BASE_URL}/api/bookings/reservations`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include", // Ensures the user session cookie is sent to the backend
+    body: JSON.stringify(reservationData),
+  });
+
+  return readApiResponse(response, "Failed to create reservation");
+}
+
+// --------------------------------------------------
+// USER PROFILE & BOOKING MANAGEMENT
+// --------------------------------------------------
+
+export async function fetchUserProfileBookings() {
+  const response = await fetch(`${API_BASE_URL}/api/user/bookings`, {
+    credentials: "include",
+  });
+  return readApiResponse(response, "Failed to fetch user profile bookings");
+}
+
+export const cancelBookingGroup = async (reservationGroupId) => {
+  const response = await fetch(
+    `${API_BASE_URL}/api/user/reservations/${reservationGroupId}`,
+    {
+      method: "DELETE",
+      credentials: "include",
+    },
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to cancel reservation group");
+  }
+
+  return data;
+};
+
+// --------------------------------------------------
+// USER BOOKINGS & CANCELLATIONS
+// --------------------------------------------------
+
+export async function cancelIndividualBooking(bookingId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/user/bookings/${bookingId}`,
+    {
+      method: "DELETE",
+      credentials: "include",
+    },
+  );
+  return readApiResponse(response, "Failed to cancel individual booking");
+}
