@@ -1,7 +1,7 @@
 /**
  * Applies permanent business rules to booked seats (e.g., staff reservations).
  *
- * @param {Array<number|string>} bookedSeats - Array of seat numbers currently booked in the database.
+ * @param {Array<number|string>} bookedSeats - Array of seat numbers currently booked.
  * @returns {Array<number|string>} The updated array including permanently reserved seats.
  */
 function applyBookingRules(bookedSeats) {
@@ -30,11 +30,58 @@ function validateSeatSelection(seatNumber) {
 }
 
 /**
+ * Calculates ticket pricing enforcing a 50% discount for children.
+ *
+ * @param {number} basePrice - Normal ticket price.
+ * @param {number} totalSeats - Total number of seats selected.
+ * @param {number} childCount - Number of child tickets (age 12 and under).
+ * @returns {Object} Breakdown of adult count, child count, and calculated total price.
+ */
+function calculateTicketPricing(basePrice, totalSeats, childCount = 0) {
+  const normalizedTotalSeats = Math.max(1, totalSeats);
+  const normalizedChildCount = Math.max(
+    0,
+    Math.min(childCount, normalizedTotalSeats),
+  );
+  const adultCount = normalizedTotalSeats - normalizedChildCount;
+
+  const adultTotal = adultCount * basePrice;
+  const childTotal = normalizedChildCount * (basePrice * 0.5); // 50% off normal price
+  const totalPrice = Number((adultTotal + childTotal).toFixed(2));
+
+  return {
+    adultCount,
+    childCount: normalizedChildCount,
+    totalPrice,
+  };
+}
+
+/**
+ * Validates whether a reservation can be made based on the time remaining until showtime.
+ * Enforces the rule that reservations close 4 hours before showtime.
+ *
+ * @param {Date} showtimeDateTime - JavaScript Date object of the movie start time.
+ * @throws {Error} Throws a 400 error if it is less than 4 hours before showtime.
+ */
+function validateReservationTiming(showtimeDateTime) {
+  const now = new Date();
+  const hoursUntilShowtime = (showtimeDateTime - now) / (1000 * 60 * 60);
+
+  if (hoursUntilShowtime < 4) {
+    const error = new Error(
+      "Reservations are closed less than 4 hours before showtime. Please proceed with direct payment.",
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
+/**
  * Builds an ordered array of valid seat numbers belonging to a specific row index
  * (matching the frontend layout: Handicap 1-10, skipped Seat #13).
  *
  * @param {number} rowIdx - Row index (-1 for Handicap row, 0+ for regular rows).
- * @param {number} capacity - Regular seat capacity of the auditorium (e.g., 100 or 200).
+ * @param {number} capacity - Regular seat capacity of the auditorium.
  * @param {number} [seatsPerRow=10] - Fixed number of seats per horizontal row.
  * @returns {number[]} Ordered array of seat numbers from left aisle to right aisle.
  */
@@ -120,13 +167,14 @@ function hasOrphanSeatViolation(capacity, bookedSeats, candidateSelectedSeats) {
 }
 
 /**
- * Master validation entry point for multi-seat bookings.
+ * Master validation entry point for multi-seat bookings/reservations.
  *
  * @param {Object} params
  * @param {number[]} params.seatNumbers - Normalized array of requested seat integers.
  * @param {number[]} params.bookedSeats - Array of seat integers already booked for the showtime.
  * @param {number} params.capacity - Regular seat capacity of the auditorium.
  * @param {number} [params.existingEmailBookingsCount=0] - Number of seats already booked by this email for this showtime.
+ * @param {number} [params.childCount=0] - Number of child tickets requested.
  * @throws {Error} Throws an Error with `statusCode` (400, 403, or 409) if any rule is violated.
  */
 function validateBookingRequest({
@@ -134,6 +182,7 @@ function validateBookingRequest({
   bookedSeats,
   capacity,
   existingEmailBookingsCount = 0,
+  childCount = 0,
 }) {
   // 1. Enforce cumulative 6-seat maximum limit per email/account for this showtime
   const totalSeatsForEmail = existingEmailBookingsCount + seatNumbers.length;
@@ -148,12 +197,21 @@ function validateBookingRequest({
     throw error;
   }
 
-  // 2. Enforce staff reservation on Seat #11 (throws 403)
+  // 2. Validate child count logic (cannot exceed total selected seats)
+  if (childCount < 0 || childCount > seatNumbers.length) {
+    const error = new Error(
+      `Number of child tickets cannot exceed total selected seats (${seatNumbers.length}).`,
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  // 3. Enforce staff reservation on Seat #11 (throws 403)
   for (const seat of seatNumbers) {
     validateSeatSelection(seat);
   }
 
-  // 3. Enforce no double-booking against live DB seats (excluding staff seat #11)
+  // 4. Enforce no double-booking against live DB seats (excluding staff seat #11)
   const numericBooked = bookedSeats.map(Number);
   const alreadyTaken = seatNumbers.filter(
     (seat) => Number(seat) !== 11 && numericBooked.includes(Number(seat)),
@@ -166,7 +224,7 @@ function validateBookingRequest({
     throw error;
   }
 
-  // 4. Enforce orphan-seat prevention below 85% occupancy
+  // 5. Enforce orphan-seat prevention below 85% occupancy
   if (hasOrphanSeatViolation(capacity, numericBooked, seatNumbers)) {
     const error = new Error(
       "Please do not leave a single empty seat between your selection and another seat or the aisle.",
@@ -179,6 +237,8 @@ function validateBookingRequest({
 module.exports = {
   applyBookingRules,
   validateSeatSelection,
+  calculateTicketPricing,
+  validateReservationTiming,
   getRowSeats,
   hasOrphanSeatViolation,
   validateBookingRequest,

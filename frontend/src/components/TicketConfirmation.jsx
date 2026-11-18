@@ -1,17 +1,30 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { createSeatReservation } from "../../services/api";
 
 export default function TicketConfirmation({
   movie = {},
   showtime = {},
-  seatNumber,
+  seatNumber, // Can be a single seat number or an array of selected seats
   onPay,
   onBack,
   user = null,
 }) {
   const isLoggedIn = Boolean(user && user.email);
   const [email, setEmail] = useState(user?.email || "");
+  const [childrenCount, setChildrenCount] = useState(0);
   const [bookingError, setBookingError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const navigate = useNavigate();
+
+  // Normalize selected seats to compute exact total ticket count
+  const seatsArray = Array.isArray(seatNumber)
+    ? seatNumber
+    : seatNumber
+      ? [seatNumber]
+      : [];
+  const totalTickets = seatsArray.length || 1;
+  const displaySeats = seatsArray.join(", ");
 
   const validateEmail = (emailStr) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr);
@@ -21,7 +34,7 @@ export default function TicketConfirmation({
 
   const formatReadableDate = (dateString) => {
     if (!dateString) return "";
-    const parts = dateString.split("-");
+    const parts = String(dateString).slice(0, 10).split("-");
     if (parts.length !== 3) return dateString;
 
     const year = parseInt(parts[0], 10);
@@ -31,14 +44,31 @@ export default function TicketConfirmation({
     const dateObj = new Date(year, month, day);
     if (isNaN(dateObj.getTime())) return dateString;
 
-    const options = {
+    return dateObj.toLocaleDateString("en-US", {
       weekday: "long",
       year: "numeric",
       month: "long",
       day: "numeric",
-    };
-    return dateObj.toLocaleDateString("en-US", options);
+    });
   };
+
+  const handleChildrenChange = (e) => {
+    const val = parseInt(e.target.value, 10);
+    if (isNaN(val) || val < 0) {
+      setChildrenCount(0);
+    } else if (val > totalTickets) {
+      setChildrenCount(totalTickets);
+    } else {
+      setChildrenCount(val);
+    }
+  };
+
+  // Price Calculation: Adult = full price, Child = half price (50% off)
+  const unitPrice = Number(showtime.price || 0);
+  const adultCount = totalTickets - childrenCount;
+  const adultTotal = adultCount * unitPrice;
+  const childTotal = childrenCount * (unitPrice * 0.5);
+  const calculatedTotalPrice = (adultTotal + childTotal).toFixed(2);
 
   const handlePayClick = async (e) => {
     e.preventDefault();
@@ -48,7 +78,14 @@ export default function TicketConfirmation({
     if (validateEmail(finalEmail) && onPay) {
       try {
         setIsSubmitting(true);
-        await onPay(finalEmail);
+        // PASS DATA AS AN OBJECT PAYLOAD SO SEATS ARE NEVER LOST
+        await onPay({
+          email: finalEmail,
+          seats: seatsArray,
+          adultCount,
+          childrenCount,
+          totalPrice: calculatedTotalPrice,
+        });
       } catch (err) {
         setBookingError(
           err.message || "Failed to process booking. Please try again.",
@@ -59,16 +96,42 @@ export default function TicketConfirmation({
     }
   };
 
+  const handleReserveClick = async () => {
+    if (!isLoggedIn) return;
+    setBookingError("");
+
+    try {
+      setIsSubmitting(true);
+
+      // Call the API helper function directly for reserve & pay later flow
+      await createSeatReservation({
+        showtimeId: showtime.id || showtime.showtime_id,
+        seatNumbers: seatsArray,
+        adultCount,
+        childCount: childrenCount,
+        totalPrice: Number(calculatedTotalPrice),
+      });
+
+      // Redirect user to their profile / bookings page to see the active reservation
+      navigate("/profile");
+    } catch (err) {
+      setBookingError(
+        err.message || "Failed to reserve seat(s). Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const posterSrc =
     movie.poster_url ||
     (movie.poster_path
       ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
       : null);
 
-  const formattedPrice = Number(showtime.price || 0).toFixed(2);
-  const buttonText = isSubmitting
+  const payButtonText = isSubmitting
     ? "Processing..."
-    : `Pay €${formattedPrice} & Proceed to Checkout`;
+    : `Pay €${calculatedTotalPrice} & Proceed to Checkout`;
 
   return (
     <div className="mb-5 p-4 bg-dark rounded shadow border border-secondary text-light">
@@ -97,23 +160,23 @@ export default function TicketConfirmation({
             {showtime.start_time?.slice(0, 5)}
           </div>
           <div className="small text-light opacity-75">
-            📍 {showtime.auditorium_name} | 💺 Seat: {seatNumber}
+            📍 {showtime.auditorium_name} | 💺 Seat(s): {displaySeats} (
+            {totalTickets} {totalTickets === 1 ? "Ticket" : "Tickets"})
           </div>
           <div className="small text-info fw-bold mt-1">
-            💶 Price: €{formattedPrice}
+            💶 Total Price: €{calculatedTotalPrice}
+            {childrenCount > 0 && (
+              <span className="ms-2 text-warning fw-normal">
+                (Includes 50% child discount)
+              </span>
+            )}
           </div>
         </div>
       </div>
 
       <form onSubmit={handlePayClick}>
-        {isLoggedIn ? (
-          <div className="mb-3 p-3 bg-secondary bg-opacity-25 rounded border border-secondary">
-            <div className="small text-light opacity-75">
-              Booking as logged-in user:
-            </div>
-            <div className="text-warning fw-bold">📧 {user.email}</div>
-          </div>
-        ) : (
+        {/* Guest Users Only: Show Email Input */}
+        {!isLoggedIn && (
           <div className="mb-3">
             <label
               htmlFor="customerEmail"
@@ -138,7 +201,38 @@ export default function TicketConfirmation({
           </div>
         )}
 
-        <div className="d-flex gap-2">
+        {/* Both Registered & Non-Registered Users: Compact Children Ticket Selector */}
+        <div className="mb-4">
+          <div className="d-inline-block" style={{ maxWidth: "260px" }}>
+            <label
+              htmlFor="childrenCount"
+              className="form-label text-light fw-bold"
+            >
+              Number of children (MAX {totalTickets})
+            </label>
+            <input
+              type="number"
+              id="childrenCount"
+              min="0"
+              max={totalTickets}
+              className="form-control bg-secondary text-light border-0 shadow-none"
+              value={childrenCount}
+              onChange={handleChildrenChange}
+            />
+          </div>
+          <div className="small text-light opacity-75 mt-1 d-flex flex-wrap align-items-center gap-2">
+            <span>
+              Adults: <strong>{adultCount}</strong> | Children:{" "}
+              <strong>{childrenCount}</strong>
+            </span>
+            <span className="text-warning fst-italic">
+              *(Children means 12 and younger — 50% off)*
+            </span>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="d-flex flex-wrap gap-2">
           {onBack && (
             <button
               type="button"
@@ -149,17 +243,30 @@ export default function TicketConfirmation({
               Back
             </button>
           )}
+
           <button
             type="submit"
-            className={`btn w-100 fw-bold py-2 text-light shadow-sm ${
+            className={`btn flex-grow-1 fw-bold py-2 text-light shadow-sm ${
               isEmailValid && !isSubmitting
                 ? "ticket-pay-btn-active"
                 : "ticket-pay-btn-disabled"
             }`}
             disabled={!isEmailValid || isSubmitting}
           >
-            {buttonText}
+            {payButtonText}
           </button>
+
+          {/* Registered Users Only: Yellow-Gold Reserve Seat Button with Bold Black Text */}
+          {isLoggedIn && (
+            <button
+              type="button"
+              className="btn btn-warning text-dark fw-bold px-4 py-2 shadow-sm"
+              onClick={handleReserveClick}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "Reserving..." : `Reserve Seat (${totalTickets})`}
+            </button>
+          )}
         </div>
       </form>
     </div>

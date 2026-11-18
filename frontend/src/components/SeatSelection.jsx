@@ -11,12 +11,14 @@ function CinemaSeatIcon({
   colorHex,
   textColorHex = "#ffffff",
   isSelected = false,
+  isUserOwned = false,
+  isConfirmed = false,
 }) {
   return (
     <div
       className={`d-flex flex-column align-items-center justify-content-center position-relative cinema-seat-wrapper ${
         isSelected ? "is-selected" : ""
-      }`}
+      } ${isUserOwned ? "user-owned-seat" : ""}`}
     >
       <svg
         viewBox="0 0 40 40"
@@ -25,6 +27,7 @@ function CinemaSeatIcon({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
+        {/* Seat Backrest */}
         <rect
           x="7"
           y="6"
@@ -32,9 +35,10 @@ function CinemaSeatIcon({
           height="11"
           rx="3"
           fill={colorHex}
-          stroke={isSelected ? "#ffffff" : "rgba(0,0,0,0.4)"}
-          strokeWidth={isSelected ? "2" : "1"}
+          stroke={isSelected || isUserOwned ? "#ffffff" : "rgba(0,0,0,0.4)"}
+          strokeWidth={isSelected || isUserOwned ? "2" : "1"}
         />
+        {/* Left Armrest */}
         <rect
           x="3"
           y="8"
@@ -45,6 +49,7 @@ function CinemaSeatIcon({
           stroke="rgba(0,0,0,0.4)"
           strokeWidth="1"
         />
+        {/* Right Armrest */}
         <rect
           x="32"
           y="8"
@@ -55,6 +60,7 @@ function CinemaSeatIcon({
           stroke="rgba(0,0,0,0.4)"
           strokeWidth="1"
         />
+        {/* Seat Cushion */}
         <rect
           x="7"
           y="16"
@@ -62,14 +68,45 @@ function CinemaSeatIcon({
           height="20"
           rx="5"
           fill={colorHex}
-          stroke={isSelected ? "#ffffff" : "rgba(0,0,0,0.35)"}
-          strokeWidth={isSelected ? "2" : "1"}
+          stroke={isSelected || isUserOwned ? "#ffffff" : "rgba(0,0,0,0.35)"}
+          strokeWidth={isSelected || isUserOwned ? "2" : "1"}
         />
+
+        {/* If confirmed/sold, render the bold white X across the seat */}
+        {isConfirmed && (
+          <>
+            <line
+              x1="10"
+              y1="10"
+              x2="30"
+              y2="32"
+              stroke="#ffffff"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+            <line
+              x1="30"
+              y1="10"
+              x2="10"
+              y2="32"
+              stroke="#ffffff"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+          </>
+        )}
       </svg>
 
-      <span className="cinema-seat-label-text" style={{ color: textColorHex }}>
-        {label}
-      </span>
+      {/* Show label (like seat number or YOU) underneath if not a confirmed X, 
+          OR show a small badge if it's both your seat and confirmed */}
+      {!isConfirmed || isUserOwned ? (
+        <span
+          className="cinema-seat-label-text"
+          style={{ color: textColorHex }}
+        >
+          {label}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -95,10 +132,17 @@ function formatShowtimeDateTime(showDate, startTime) {
   return formattedTime ? `${formattedDate} at ${formattedTime}` : formattedDate;
 }
 
-export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
+export default function SeatSelection({
+  showtime,
+  onBack,
+  onSelectSeat,
+  currentUserEmail,
+}) {
   if (!showtime) return null;
 
-  const [bookedSeats, setBookedSeats] = useState([]);
+  const [confirmedSeats, setConfirmedSeats] = useState([]);
+  const [reservedSeats, setReservedSeats] = useState([]);
+  const [userOwnedSeats, setUserOwnedSeats] = useState([]);
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [validationError, setValidationError] = useState("");
@@ -109,10 +153,66 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
   const totalRows = Math.ceil(capacity / seatsPerRow);
 
   useEffect(() => {
+    console.log("Current Logged-in User Email:", currentUserEmail);
+
     async function loadBookings() {
       try {
-        const data = await fetchBookedSeats(showtime.id);
-        setBookedSeats(Array.isArray(data) ? data : []);
+        const response = await fetchBookedSeats(showtime.id);
+        console.log("Bookings fetched from API:", response);
+
+        const data = Array.isArray(response)
+          ? response
+          : response?.seats || response?.bookedSeats || response?.data || [];
+
+        const confirmed = [];
+        const reserved = [];
+        const mine = [];
+
+        const normalizedUserEmail = currentUserEmail
+          ? String(currentUserEmail).trim().toLowerCase()
+          : "";
+
+        if (Array.isArray(data) && data.length > 0) {
+          data.forEach((item) => {
+            if (!item) return;
+            const seatNum = Number(item.seat_number || item.seatNumber || item);
+            if (isNaN(seatNum)) return;
+
+            const status = String(item.status || "").toLowerCase();
+            const email = String(
+              item.customer_email || item.customerEmail || "",
+            )
+              .trim()
+              .toLowerCase();
+
+            const isMine =
+              normalizedUserEmail && email && email === normalizedUserEmail;
+
+            // If it belongs to you, track it as user owned
+            if (isMine) {
+              mine.push(seatNum);
+            }
+
+            // Categorize confirmed vs reserved
+            if (
+              seatNum === 11 ||
+              status === "confirmed" ||
+              status === "booked" ||
+              status === "paid" ||
+              !item.status
+            ) {
+              confirmed.push(seatNum);
+            } else if (status === "reserved") {
+              reserved.push(seatNum);
+            } else {
+              reserved.push(seatNum);
+            }
+          });
+        }
+
+        setConfirmedSeats(confirmed);
+        setReservedSeats(reserved);
+        setUserOwnedSeats(mine);
       } catch (err) {
         console.error("Failed to load booked seats", err);
       } finally {
@@ -120,7 +220,7 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
       }
     }
     loadBookings();
-  }, [showtime.id]);
+  }, [showtime.id, currentUserEmail]);
 
   const getRowSeats = (rowIdx) => {
     if (rowIdx === -1) {
@@ -135,10 +235,19 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
     return rowSeats;
   };
 
+  const isSeatTaken = (seatNum) => {
+    return (
+      confirmedSeats.includes(seatNum) ||
+      reservedSeats.includes(seatNum) ||
+      userOwnedSeats.includes(seatNum)
+    );
+  };
+
   const hasOrphanSeatViolation = (candidateSelectedSeats) => {
     const totalTheaterSeats = capacity + 10;
-    const totalOccupied =
-      bookedSeats.length + 1 + candidateSelectedSeats.length;
+    const allTakenCount =
+      confirmedSeats.length + reservedSeats.length + userOwnedSeats.length;
+    const totalOccupied = allTakenCount + candidateSelectedSeats.length;
     const occupancyRatio = totalOccupied / totalTheaterSeats;
 
     if (occupancyRatio >= 0.85) {
@@ -156,7 +265,7 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
 
       const occupancyMap = rowSeats.map(
         (seatNum) =>
-          bookedSeats.includes(seatNum) ||
+          isSeatTaken(seatNum) ||
           seatNum === 11 ||
           candidateSelectedSeats.includes(seatNum),
       );
@@ -180,8 +289,8 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
     return false;
   };
 
-  const handleSeatClick = (seatNumber, isBooked) => {
-    if (isBooked || seatNumber === 11) return;
+  const handleSeatClick = (seatNumber, isDisabled) => {
+    if (isDisabled || seatNumber === 11) return;
 
     setValidationError("");
     setSuccessMessage("");
@@ -202,7 +311,6 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
   const confirmBooking = async () => {
     if (selectedSeats.length === 0) return;
 
-    // 1. Enforce local orphan seat validation
     if (hasOrphanSeatViolation(selectedSeats)) {
       setValidationError(
         "Please do not leave a single empty seat between your selection and another seat or the aisle.",
@@ -214,23 +322,35 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
     setSuccessMessage("");
 
     try {
-      // 2. Fetch live database booked seats to prevent race conditions / double booking
-      const latestBookedSeats = await fetchBookedSeats(showtime.id);
-      const numericBooked = latestBookedSeats.map(Number);
+      const latestResponse = await fetchBookedSeats(showtime.id);
+      const data = Array.isArray(latestResponse)
+        ? latestResponse
+        : latestResponse?.seats ||
+          latestResponse?.bookedSeats ||
+          latestResponse?.data ||
+          [];
+
+      const allTaken = Array.isArray(data)
+        ? data
+            .map((b) =>
+              typeof b === "object" && b !== null
+                ? Number(b.seat_number || b.seatNumber)
+                : Number(b),
+            )
+            .filter((n) => !isNaN(n))
+        : [];
 
       const alreadyTaken = selectedSeats.filter(
-        (seat) => Number(seat) !== 11 && numericBooked.includes(Number(seat)),
+        (seat) => Number(seat) !== 11 && allTaken.includes(Number(seat)),
       );
 
       if (alreadyTaken.length > 0) {
         setValidationError(
           `Seat(s) ${alreadyTaken.join(", ")} were just booked by someone else. Please select different seats.`,
         );
-        setBookedSeats(latestBookedSeats);
         return;
       }
 
-      // 3. Validation passed! Hand selected seats up to the parent checkout flow
       if (onSelectSeat) {
         onSelectSeat(selectedSeats);
       }
@@ -241,9 +361,13 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
     }
   };
 
-  const getSeatLabel = (seatNum) => {
+  const getSeatLabel = (seatNum, isUserOwned, isConfirmed, isReserved) => {
+    if (isUserOwned && isConfirmed) return `Your Paid Seat ${seatNum} (YOU)`;
+    if (isUserOwned) return `Your Reservation ${seatNum} (YOU)`;
+    if (isConfirmed || seatNum === 11)
+      return `Sold / Confirmed Seat ${seatNum}`;
+    if (isReserved) return `Reserved Seat ${seatNum}`;
     if (seatNum <= 10) return `Handicap Seat ♿${seatNum}`;
-    if (seatNum === 11) return "Reserved Staff Seat (#11)";
     return `Seat ${seatNum}`;
   };
 
@@ -300,35 +424,76 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
               <div className="d-flex">
                 {Array.from({ length: 10 }).map((_, hIndex) => {
                   const handicapSeatNum = hIndex + 1;
-                  const isBooked = bookedSeats.includes(handicapSeatNum);
+                  const isConfirmed = confirmedSeats.includes(handicapSeatNum);
+                  const isReserved = reservedSeats.includes(handicapSeatNum);
+                  const isUserOwned = userOwnedSeats.includes(handicapSeatNum);
                   const isSelected = selectedSeats.includes(handicapSeatNum);
 
                   let seatColor = "#0dcaf0";
                   let textColor = "#000000";
-                  if (isBooked) {
-                    seatColor = "#dc3545";
+
+                  // Priority: Confirmed seats are bright red, user owned pay-later are slate gray
+                  if (isConfirmed) {
+                    seatColor = "#dc3545"; // Bright Red for Confirmed/Sold
+                    textColor = "#ffffff";
+                  } else if (isUserOwned) {
+                    seatColor = "#495057"; // Dark slate gray for "YOU" pay-later
+                    textColor = "#ffffff";
+                  } else if (isReserved) {
+                    seatColor = "#6c757d"; // Gray for other reserved seats
                     textColor = "#ffffff";
                   } else if (isSelected) {
                     seatColor = "#ffc107";
                     textColor = "#000000";
                   }
 
+                  const isDisabled = isConfirmed || isReserved || isUserOwned;
+
                   return (
-                    <button
+                    <div
                       key={`handicap-${handicapSeatNum}`}
-                      disabled={isBooked}
-                      onClick={() => handleSeatClick(handicapSeatNum, isBooked)}
-                      className="btn seat-action-btn"
-                      style={{ cursor: isBooked ? "not-allowed" : "pointer" }}
-                      title={getSeatLabel(handicapSeatNum)}
+                      className="d-flex flex-column align-items-center position-relative mx-1"
                     >
-                      <CinemaSeatIcon
-                        label={handicapSeatNum}
-                        colorHex={seatColor}
-                        textColorHex={textColor}
-                        isSelected={isSelected}
-                      />
-                    </button>
+                      <button
+                        disabled={isDisabled}
+                        onClick={() =>
+                          handleSeatClick(handicapSeatNum, isDisabled)
+                        }
+                        className="btn seat-action-btn p-0 border-0"
+                        style={{
+                          cursor: isDisabled ? "not-allowed" : "pointer",
+                        }}
+                        title={getSeatLabel(
+                          handicapSeatNum,
+                          isUserOwned,
+                          isConfirmed,
+                          isReserved,
+                        )}
+                      >
+                        <CinemaSeatIcon
+                          label={handicapSeatNum}
+                          colorHex={seatColor}
+                          textColorHex={textColor}
+                          isSelected={isSelected}
+                          isUserOwned={isUserOwned}
+                          isConfirmed={isConfirmed}
+                        />
+                      </button>
+                      {/* Small floating "YOU" badge for your seats (paid or reserved) */}
+                      {isUserOwned && (
+                        <span
+                          className="badge bg-dark text-warning border border-warning position-absolute"
+                          style={{
+                            fontSize: "9px",
+                            bottom: "-6px",
+                            padding: "1px 4px",
+                            zIndex: 2,
+                          }}
+                        >
+                          YOU
+                        </span>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -356,45 +521,80 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
                     if (currentSeatNum > capacity + 10 + 1) return null;
 
                     const isReservedSeat = currentSeatNum === 11;
-                    const isBooked = bookedSeats.includes(currentSeatNum);
+                    const isConfirmed =
+                      confirmedSeats.includes(currentSeatNum) || isReservedSeat;
+                    const isReserved = reservedSeats.includes(currentSeatNum);
+                    const isUserOwned = userOwnedSeats.includes(currentSeatNum);
                     const isSelected = selectedSeats.includes(currentSeatNum);
 
                     let seatColor = "#198754";
                     let textColor = "#ffffff";
-                    if (isReservedSeat) {
-                      seatColor = "#6c757d";
+
+                    if (isConfirmed) {
+                      seatColor = "#dc3545"; // Bright Red for Confirmed/Sold & Staff #11
                       textColor = "#ffffff";
-                    } else if (isBooked) {
-                      seatColor = "#dc3545";
+                    } else if (isUserOwned) {
+                      seatColor = "#495057"; // Dark slate gray if only reserved
+                      textColor = "#ffffff";
+                    } else if (isReserved) {
+                      seatColor = "#6c757d"; // Gray for other reserved seats
                       textColor = "#ffffff";
                     } else if (isSelected) {
                       seatColor = "#ffc107";
                       textColor = "#000000";
                     }
 
+                    const isDisabled =
+                      isConfirmed ||
+                      isReserved ||
+                      isUserOwned ||
+                      isReservedSeat;
+
                     return (
-                      <button
+                      <div
                         key={`seat-${currentSeatNum}`}
-                        disabled={isBooked || isReservedSeat}
-                        onClick={() =>
-                          handleSeatClick(currentSeatNum, isBooked)
-                        }
-                        className="btn seat-action-btn"
-                        style={{
-                          cursor:
-                            isBooked || isReservedSeat
-                              ? "not-allowed"
-                              : "pointer",
-                        }}
-                        title={getSeatLabel(currentSeatNum)}
+                        className="d-flex flex-column align-items-center position-relative mx-1"
                       >
-                        <CinemaSeatIcon
-                          label={isReservedSeat ? "RES" : currentSeatNum}
-                          colorHex={seatColor}
-                          textColorHex={textColor}
-                          isSelected={isSelected}
-                        />
-                      </button>
+                        <button
+                          disabled={isDisabled}
+                          onClick={() =>
+                            handleSeatClick(currentSeatNum, isDisabled)
+                          }
+                          className="btn seat-action-btn p-0 border-0"
+                          style={{
+                            cursor: isDisabled ? "not-allowed" : "pointer",
+                          }}
+                          title={getSeatLabel(
+                            currentSeatNum,
+                            isUserOwned,
+                            isConfirmed,
+                            isReserved,
+                          )}
+                        >
+                          <CinemaSeatIcon
+                            label={currentSeatNum}
+                            colorHex={seatColor}
+                            textColorHex={textColor}
+                            isSelected={isSelected}
+                            isUserOwned={isUserOwned}
+                            isConfirmed={isConfirmed}
+                          />
+                        </button>
+                        {/* Small floating "YOU" badge for your seats (paid red X or pay-later) */}
+                        {isUserOwned && (
+                          <span
+                            className="badge bg-dark text-warning border border-warning position-absolute"
+                            style={{
+                              fontSize: "9px",
+                              bottom: "-6px",
+                              padding: "1px 4px",
+                              zIndex: 2,
+                            }}
+                          >
+                            YOU
+                          </span>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -419,10 +619,17 @@ export default function SeatSelection({ showtime, onBack, onSelectSeat }) {
             <CinemaSeatIcon label="" colorHex="#198754" /> Available
           </span>
           <span className="d-flex align-items-center gap-1">
-            <CinemaSeatIcon label="" colorHex="#6c757d" /> Reserved (#11)
+            <CinemaSeatIcon label="" colorHex="#dc3545" isConfirmed={true} />{" "}
+            Sold (Confirmed)
           </span>
           <span className="d-flex align-items-center gap-1">
-            <CinemaSeatIcon label="" colorHex="#dc3545" /> Booked
+            <CinemaSeatIcon label="" colorHex="#6c757d" /> Reserved
+          </span>
+          <span className="d-flex align-items-center gap-1">
+            <span className="badge bg-dark text-warning border border-warning px-1">
+              YOU
+            </span>{" "}
+            Your Seat (Paid / Reserved)
           </span>
           <span className="d-flex align-items-center gap-1">
             <CinemaSeatIcon label="" colorHex="#ffc107" /> Selected (
