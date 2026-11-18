@@ -5,26 +5,39 @@ const {
 } = require("../services/BookingRules");
 
 /**
- * Fetch all booked seat numbers as an array of numbers (Required for backend validation rules).
+ * Fetch all currently occupied seat numbers for a showtime.
+ * Expired temporary reservations do not block seats.
  */
 async function getBookedSeatsByShowtimeId(pool, showtimeId) {
   const result = await pool.query(
-    "SELECT seat_number FROM bookings WHERE showtime_id = $1 AND status != 'cancelled'",
+    `SELECT seat_number
+     FROM bookings
+     WHERE showtime_id = $1
+       AND (
+         status = 'confirmed'
+         OR (status = 'reserved' AND expires_at > NOW())
+       )`,
     [showtimeId],
   );
 
   const bookedSeats = result.rows.map((row) => Number(row.seat_number));
 
-  // Apply business rules (injects seat #11 as reserved)
+  // Apply business rules (injects staff seat #11 as reserved).
   return applyBookingRules(bookedSeats);
 }
 
 /**
- * Fetch detailed booking objects for the frontend seat map (seat_number, status, customer_email).
+ * Fetch detailed booking objects for the frontend seat map.
  */
 async function getDetailedBookingsByShowtimeId(pool, showtimeId) {
   const result = await pool.query(
-    "SELECT seat_number, status, customer_email FROM bookings WHERE showtime_id = $1 AND status != 'cancelled'",
+    `SELECT seat_number, status, customer_email
+     FROM bookings
+     WHERE showtime_id = $1
+       AND (
+         status = 'confirmed'
+         OR (status = 'reserved' AND expires_at > NOW())
+       )`,
     [showtimeId],
   );
 
@@ -34,8 +47,9 @@ async function getDetailedBookingsByShowtimeId(pool, showtimeId) {
     customer_email: row.customer_email,
   }));
 
-  // Ensure staff seat #11 is always included as reserved if not already booked
+  // Ensure staff seat #11 is always included as reserved.
   const hasSeat11 = bookings.some((b) => b.seat_number === 11);
+
   if (!hasSeat11) {
     bookings.push({
       seat_number: 11,
@@ -73,7 +87,9 @@ async function getShowtimeCapacity(pool, showtimeId) {
  */
 async function getShowtimeDateTime(pool, showtimeId) {
   const result = await pool.query(
-    `SELECT show_date, start_time FROM public.showtimes WHERE id = $1`,
+    `SELECT show_date, start_time
+     FROM public.showtimes
+     WHERE id = $1`,
     [showtimeId],
   );
 
@@ -90,7 +106,7 @@ async function getShowtimeDateTime(pool, showtimeId) {
       ? show_date.toISOString().slice(0, 10)
       : String(show_date).slice(0, 10);
 
-  const timePart = String(start_time).slice(0, 8); // e.g., "19:30:00"
+  const timePart = String(start_time).slice(0, 8);
 
   const showtimeDateTime = new Date(`${datePart}T${timePart}`);
 
@@ -106,7 +122,8 @@ async function getShowtimeDateTime(pool, showtimeId) {
 }
 
 /**
- * Count how many seats a specific customer email has already booked for a given showtime.
+ * Count a customer's active bookings for a showtime.
+ * Expired temporary reservations are excluded.
  */
 async function getBookingCountByEmail(pool, showtimeId, customerEmail) {
   if (!customerEmail) return 0;
@@ -116,7 +133,10 @@ async function getBookingCountByEmail(pool, showtimeId, customerEmail) {
      FROM bookings
      WHERE showtime_id = $1
        AND LOWER(TRIM(customer_email)) = LOWER(TRIM($2))
-       AND status != 'cancelled'`,
+       AND (
+         status = 'confirmed'
+         OR (status = 'reserved' AND expires_at > NOW())
+       )`,
     [showtimeId, String(customerEmail)],
   );
 
@@ -124,7 +144,7 @@ async function getBookingCountByEmail(pool, showtimeId, customerEmail) {
 }
 
 /**
- * Validates a multi-seat booking request against live database state and business rules.
+ * Validate a multi-seat booking request against live database state.
  */
 async function validateSeatsForShowtime(
   pool,
@@ -134,6 +154,7 @@ async function validateSeatsForShowtime(
 ) {
   const capacity = await getShowtimeCapacity(pool, showtimeId);
   const bookedSeats = await getBookedSeatsByShowtimeId(pool, showtimeId);
+
   const existingEmailBookingsCount = await getBookingCountByEmail(
     pool,
     showtimeId,
@@ -149,15 +170,23 @@ async function validateSeatsForShowtime(
 }
 
 /**
- * Check if a specific seat is already booked for a showtime.
+ * Check whether a specific seat is currently booked.
  */
 async function checkSeatBooking(pool, showtimeId, seatNumber) {
   validateSeatSelection(seatNumber);
 
   const result = await pool.query(
-    "SELECT id FROM bookings WHERE showtime_id = $1 AND seat_number = $2 AND status != 'cancelled'",
+    `SELECT id
+     FROM bookings
+     WHERE showtime_id = $1
+       AND seat_number = $2
+       AND (
+         status = 'confirmed'
+         OR (status = 'reserved' AND expires_at > NOW())
+       )`,
     [showtimeId, String(seatNumber)],
   );
+
   return result.rows.length > 0;
 }
 
@@ -166,9 +195,12 @@ async function checkSeatBooking(pool, showtimeId, seatNumber) {
  */
 async function getPaymentByIntentId(pool, paymentIntentId) {
   const result = await pool.query(
-    `SELECT id, status FROM public.payments WHERE stripe_payment_intent_id = $1`,
+    `SELECT id, status
+     FROM public.payments
+     WHERE stripe_payment_intent_id = $1`,
     [paymentIntentId],
   );
+
   return result.rows[0] || null;
 }
 
@@ -177,14 +209,17 @@ async function getPaymentByIntentId(pool, paymentIntentId) {
  */
 async function getBookingsByPaymentId(pool, paymentId) {
   const result = await pool.query(
-    `SELECT * FROM public.bookings WHERE payment_id = $1`,
+    `SELECT *
+     FROM public.bookings
+     WHERE payment_id = $1`,
     [paymentId],
   );
+
   return result.rows;
 }
 
 /**
- * Insert a confirmed seat booking into the database.
+ * Insert a confirmed seat booking.
  */
 async function createBooking(
   dbOrClient,
@@ -201,17 +236,18 @@ async function createBooking(
 
   const result = await dbOrClient.query(
     `INSERT INTO bookings (
-       showtime_id, 
-       seat_number, 
-       customer_email, 
-       payment_id, 
-       status, 
-       adult_count, 
-       child_count, 
+       showtime_id,
+       seat_number,
+       customer_email,
+       payment_id,
+       status,
+       adult_count,
+       child_count,
        total_price,
        reservation_group_id
-     ) 
-     VALUES ($1, $2, $3, $4, 'confirmed', $5, $6, $7, $8) RETURNING *`,
+     )
+     VALUES ($1, $2, $3, $4, 'confirmed', $5, $6, $7, $8)
+     RETURNING *`,
     [
       showtimeId,
       Number(seatNumber),
@@ -223,15 +259,13 @@ async function createBooking(
       reservationGroupId || null,
     ],
   );
+
   return result.rows[0];
 }
 
 /**
- * Insert a temporary seat reservation into the database (Pay Later flow).
- */
-
-/**
- * Insert a temporary seat reservation into the database (Pay Later flow).
+ * Insert a temporary seat reservation.
+ * Used by both Pay Later and the temporary Pay Now hold.
  */
 async function createReservation(
   dbOrClient,
@@ -279,24 +313,48 @@ async function createReservation(
     totalPrice,
   ];
 
-  // Debug: check values being sent to PostgreSQL
-  console.log("createReservation values:", {
-    userId,
-    reservationGroupId,
-    showtimeId,
-    seatNumber,
-  });
-
-  // Execute INSERT query
   const result = await dbOrClient.query(query, values);
 
-  // Debug: check values returned by PostgreSQL
-  console.log("Saved reservation:", {
-    id: result.rows[0]?.id,
-    reservation_group_id: result.rows[0]?.reservation_group_id,
-  });
-
   return result.rows[0];
+}
+
+/**
+ * Confirm all temporary reservations belonging to a reservation group.
+ * Link them to the successful payment and remove their expiry.
+ */
+async function confirmReservationsByGroup(
+  dbOrClient,
+  reservationGroupId,
+  paymentId,
+) {
+  const result = await dbOrClient.query(
+    `UPDATE public.bookings
+     SET status = 'confirmed',
+         payment_id = $1,
+         expires_at = NULL
+     WHERE reservation_group_id = $2
+       AND status = 'reserved'
+     RETURNING *`,
+    [paymentId, reservationGroupId],
+  );
+
+  return result.rows;
+}
+
+/**
+ * Release temporary reservations belonging to a reservation group.
+ * Confirmed bookings are never deleted by this function.
+ */
+async function deleteReservationsByGroup(dbOrClient, reservationGroupId) {
+  const result = await dbOrClient.query(
+    `DELETE FROM public.bookings
+     WHERE reservation_group_id = $1
+       AND status = 'reserved'
+     RETURNING *`,
+    [reservationGroupId],
+  );
+
+  return result.rows;
 }
 
 module.exports = {
@@ -311,4 +369,6 @@ module.exports = {
   getBookingsByPaymentId,
   createBooking,
   createReservation,
+  confirmReservationsByGroup,
+  deleteReservationsByGroup,
 };

@@ -1,65 +1,87 @@
-// Import the Express framework to build routing endpoints
 const express = require("express");
-
-// Import the official Stripe library package
 const Stripe = require("stripe");
 
-// Initialize Stripe instance using the secret key from environment variables
 const stripe = Stripe(process.env.STRIPE_KEY);
-const { randomUUID } = require("crypto");
 
-// Import database query helper functions from the booking model
 const {
-  getBookedSeatsByShowtimeId,
   getDetailedBookingsByShowtimeId,
-  checkSeatBooking,
   createBooking,
   validateSeatsForShowtime,
   createReservation,
   getShowtimeDateTime,
-  getPaymentByIntentId,
-  getBookingsByPaymentId,
 } = require("../models/bookingModel");
 
-// Import reservation timing rule from BookingRules
 const { validateReservationTiming } = require("../services/BookingRules");
 
-// Import email notification service functions for confirmations and refunds
-const {
-  sendBookingConfirmationEmail,
-  sendRefundNoticeEmail,
-} = require("../services/emailService");
-
-// Import payment record tracking and status update functions from the stripe model
-const {
-  createPaymentRecord,
-  updatePaymentStatus,
-} = require("../models/stripeModel");
-
-/**
- * Export a function that accepts the shared database connection pool
- * and returns a fully configured Express Router instance.
- */
 module.exports = function (pool) {
-  // Initialize a new Express Router instance INSIDE the wrapper function
   const router = express.Router();
 
-  // --- AUTHENTICATION MIDDLEWARE FOR RESERVATIONS ---
+  // Authentication middleware for Pay Later reservations.
   const requireAuth = (req, res, next) => {
     if (req.session && req.session.userId) {
       return next();
     }
-    return res
-      .status(401)
-      .json({ error: "Unauthorized: Please log in to reserve seats." });
+
+    return res.status(401).json({
+      error: "Unauthorized: Please log in to reserve seats.",
+    });
+  };
+
+  // Normalize supported frontend seat input formats.
+  const normalizeSeatNumbers = (rawSeatNumbers, legacySeat) => {
+    let seatNumbers = [];
+
+    try {
+      seatNumbers = rawSeatNumbers
+        ? Array.isArray(rawSeatNumbers)
+          ? rawSeatNumbers
+          : JSON.parse(rawSeatNumbers)
+        : [legacySeat];
+    } catch {
+      seatNumbers = rawSeatNumbers
+        ? String(rawSeatNumbers)
+            .split(",")
+            .map((seat) => seat.trim())
+        : [legacySeat];
+    }
+
+    return seatNumbers
+      .filter((seat) => seat !== undefined && seat !== null && seat !== "")
+      .map(Number);
+  };
+
+  // Validate positive integer seats and reject duplicates.
+  const validateSeatNumbers = (seatNumbers) => {
+    return (
+      Array.isArray(seatNumbers) &&
+      seatNumbers.length > 0 &&
+      seatNumbers.every((seat) => Number.isInteger(seat) && seat > 0) &&
+      new Set(seatNumbers).size === seatNumbers.length
+    );
+  };
+
+  // Delete expired temporary reservations for the requested seats.
+  // Required because the database has a unique constraint on
+  // (showtime_id, seat_number).
+  const deleteExpiredReservations = async (client, showtimeId, seatNumbers) => {
+    await client.query(
+      `
+      DELETE FROM public.bookings
+      WHERE showtime_id = $1
+        AND seat_number = ANY($2::int[])
+        AND status = 'reserved'
+        AND expires_at <= NOW()
+      `,
+      [showtimeId, seatNumbers],
+    );
   };
 
   /**
    * @swagger
    * /api/bookings/showtime/{showtimeId}:
    *   get:
-   *     summary: Fetch booked and reserved seats for a specific showtime
-   *     description: Queries the database for all occupied seats for a given showtime ID, returning detailed objects including seat number, status (confirmed/reserved), and customer email.
+   *     summary: Fetch booked and reserved seats for a showtime
+   *     description: Returns active reservations and confirmed bookings for the selected showtime.
    *     tags:
    *       - Bookings
    *     parameters:
@@ -68,47 +90,37 @@ module.exports = function (pool) {
    *         required: true
    *         schema:
    *           type: integer
-   *         description: The unique identifier of the showtime
    *     responses:
    *       200:
-   *         description: Returns an array of detailed booking objects containing seat numbers, statuses, and customer emails.
-   *         content:
-   *           application/json:
-   *             schema:
-   *               type: array
-   *               items:
-   *                 type: object
-   *                 properties:
-   *                   seat_number:
-   *                     type: integer
-   *                   status:
-   *                     type: string
-   *                     description: "'confirmed' or 'reserved'"
-   *                   customer_email:
-   *                     type: string
+   *         description: Booked and reserved seats returned successfully.
    *       500:
-   *         description: Internal server error while retrieving booked seats.
+   *         description: Failed to retrieve bookings.
    */
   router.get("/showtime/:showtimeId", async (req, res) => {
     try {
       const { showtimeId } = req.params;
+
       const detailedBookings = await getDetailedBookingsByShowtimeId(
         pool,
         showtimeId,
       );
-      res.json(detailedBookings);
+
+      return res.json(detailedBookings);
     } catch (err) {
       console.error("Error fetching detailed booked seats:", err);
-      res.status(500).json({ error: "Failed to fetch bookings" });
+
+      return res.status(500).json({
+        error: "Failed to fetch bookings.",
+      });
     }
   });
 
   /**
    * @swagger
-   * /api/reservations:
+   * /api/bookings/reservations:
    *   post:
-   *     summary: Create a temporary seat reservation (Pay Later flow)
-   *     description: Validates seat availability, enforces 4-hour reservation cutoff, locks seats with status 'reserved' and expiration set to 2 hours before showtime for authenticated users.
+   *     summary: Create a Pay Later seat reservation
+   *     description: Creates temporary reservations for authenticated customers. Reservations expire two hours before showtime, subject to the existing four-hour reservation cutoff.
    *     tags:
    *       - Bookings
    *     requestBody:
@@ -135,11 +147,13 @@ module.exports = function (pool) {
    *                 type: number
    *     responses:
    *       201:
-   *         description: Reservation created successfully.
+   *         description: Reservations created successfully.
    *       400:
-   *         description: Seat conflict, invalid seat data, or attempted reservation within 4 hours of showtime.
+   *         description: Invalid seat data or reservation conflict.
    *       401:
-   *         description: Unauthorized.
+   *         description: Authentication required.
+   *       409:
+   *         description: One or more seats are unavailable.
    */
   router.post("/reservations", requireAuth, async (req, res) => {
     try {
@@ -149,41 +163,28 @@ module.exports = function (pool) {
         seatNumber: legacySeat,
         adultCount = 0,
         childCount = 0,
-        totalPrice = 0.0,
+        totalPrice = 0,
       } = req.body;
 
-      let seatNumbers = [];
-      try {
-        seatNumbers = rawSeatNumbers
-          ? Array.isArray(rawSeatNumbers)
-            ? rawSeatNumbers
-            : JSON.parse(rawSeatNumbers)
-          : [legacySeat];
-      } catch {
-        seatNumbers = rawSeatNumbers
-          ? String(rawSeatNumbers)
-              .split(",")
-              .map((s) => Number(s.trim()))
-          : [legacySeat];
-      }
+      const seatNumbers = normalizeSeatNumbers(rawSeatNumbers, legacySeat);
 
-      seatNumbers = seatNumbers.filter(Boolean).map(Number);
-
-      if (!showtimeId || seatNumbers.length === 0) {
+      if (!showtimeId || !validateSeatNumbers(seatNumbers)) {
         return res.status(400).json({
-          error: "Showtime ID and at least one seat number are required.",
+          error: "Please provide a valid showtime and seat selection.",
         });
       }
 
       const userId = req.session.userId;
       const customerEmail = req.session.email || "user@riocinema.fi";
+      const { randomUUID } = require("crypto");
       const reservationGroupId = randomUUID();
 
-      // 1. Fetch showtime start time and enforce 4-hour reservation cutoff rule
+      // Preserve the existing four-hour reservation cutoff.
       const showtimeDateTime = await getShowtimeDateTime(pool, showtimeId);
+
       validateReservationTiming(showtimeDateTime);
 
-      // 2. Validate seats against business rules (availability, limits, staff seat #11)
+      // Check seat availability and existing cinema booking rules.
       await validateSeatsForShowtime(
         pool,
         showtimeId,
@@ -191,7 +192,7 @@ module.exports = function (pool) {
         customerEmail,
       );
 
-      // 3. Set expiration timestamp to exactly 2 hours before showtime
+      // Pay Later reservations expire two hours before showtime.
       const expiresAt = new Date(
         showtimeDateTime.getTime() - 2 * 60 * 60 * 1000,
       );
@@ -202,8 +203,11 @@ module.exports = function (pool) {
       try {
         await client.query("BEGIN");
 
+        // Remove expired rows before inserting new reservations.
+        await deleteExpiredReservations(client, showtimeId, seatNumbers);
+
         for (const seat of seatNumbers) {
-          const newReservation = await createReservation(client, {
+          const reservation = await createReservation(client, {
             userId,
             reservationGroupId,
             showtimeId,
@@ -215,7 +219,7 @@ module.exports = function (pool) {
             totalPrice,
           });
 
-          savedReservations.push(newReservation);
+          savedReservations.push(reservation);
         }
 
         await client.query("COMMIT");
@@ -226,25 +230,24 @@ module.exports = function (pool) {
         client.release();
       }
 
-      res.status(201).json({
+      return res.status(201).json({
         message:
           "Seats reserved successfully! Complete payment up to 2 hours before showtime.",
         reservations: savedReservations,
       });
     } catch (err) {
       console.error("Error creating reservation:", err);
-      const statusCode = err.statusCode || 500;
 
       if (err.code === "23505") {
-        return res.status(400).json({
+        return res.status(409).json({
           error:
             "One or more of these seats have just been reserved or booked by someone else.",
         });
       }
 
-      res
-        .status(statusCode)
-        .json({ error: err.message || "Failed to create reservation" });
+      return res.status(err.statusCode || 500).json({
+        error: err.message || "Failed to create reservation.",
+      });
     }
   });
 
@@ -252,8 +255,8 @@ module.exports = function (pool) {
    * @swagger
    * /api/bookings/confirm:
    *   post:
-   *     summary: Confirm Stripe payment and save multi-seat booking atomically (1 to 6 seats)
-   *     description: Verifies payment with Stripe, enforces 1-6 seat limits, checks seat availability, performs idempotency checks, wraps multi-seat saves in a PostgreSQL transaction, and automatically refunds if a concurrency race condition occurs.
+   *     summary: Verify an existing Stripe booking
+   *     description: Verifies Stripe payment and checks the existing reservation group. This endpoint never inserts or updates bookings. The Stripe webhook is responsible for confirming reservations.
    *     tags:
    *       - Bookings
    *     requestBody:
@@ -267,224 +270,198 @@ module.exports = function (pool) {
    *             properties:
    *               sessionId:
    *                 type: string
-   *                 description: The Stripe Checkout Session ID returned after payment completion.
+   *                 description: Stripe Checkout Session ID.
    *     responses:
    *       200:
-   *         description: Booking was already confirmed (Idempotent safe return).
-   *       201:
-   *         description: Payment verified, seats locked atomically, and confirmation email sent.
+   *         description: All reservations have been confirmed by the webhook.
+   *       202:
+   *         description: Payment succeeded but the webhook has not confirmed the reservations yet.
    *       400:
-   *         description: Invalid session, exceeded 6 seat limit, or seat conflict triggered automatic refund.
+   *         description: Invalid session or payment not completed.
+   *       404:
+   *         description: Reservation group not found.
+   *       409:
+   *         description: Reservation data does not match Stripe metadata.
    *       500:
-   *         description: Internal server error during confirmation processing.
+   *         description: Verification failed.
    */
   router.post("/confirm", async (req, res) => {
-    let session;
-
     try {
       const { sessionId } = req.body;
 
       if (!sessionId) {
-        return res.status(400).json({ error: "Session ID is required." });
-      }
-
-      session = await stripe.checkout.sessions.retrieve(sessionId);
-
-      if (session.payment_status !== "paid") {
-        return res
-          .status(400)
-          .json({ error: "Payment has not been completed." });
-      }
-
-      const {
-        showtimeId,
-        seatNumbers: rawSeatNumbers,
-        seatNumber: legacySeat,
-        adultCount = 0,
-        childCount = 0,
-        totalPrice = 0.0,
-      } = session.metadata || {};
-
-      let seatNumbers = [];
-      if (rawSeatNumbers) {
-        try {
-          const parsed = JSON.parse(rawSeatNumbers);
-          seatNumbers = Array.isArray(parsed) ? parsed : [parsed];
-        } catch (e) {
-          seatNumbers = String(rawSeatNumbers)
-            .split(",")
-            .map((s) => s.trim().replace(/[\[\]"]/g, ""));
-        }
-      } else {
-        seatNumbers = [legacySeat];
-      }
-
-      seatNumbers = seatNumbers.filter(Boolean).map(Number);
-
-      if (seatNumbers.length === 0 || seatNumbers.length > 6) {
-        if (session.payment_intent) {
-          await stripe.refunds.create({
-            payment_intent: session.payment_intent,
-          });
-        }
         return res.status(400).json({
-          error: "You can book between 1 and 6 seats per transaction.",
+          error: "Session ID is required.",
         });
       }
 
-      const customerEmail =
-        session.customer_email ||
-        session.customer_details?.email ||
-        "user@riocinema.fi";
+      // Verify payment directly with Stripe.
+      // This endpoint does not use the browser redirect as proof of payment.
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
 
-      if (!showtimeId || seatNumbers.length === 0) {
-        return res
-          .status(400)
-          .json({ error: "Missing booking details in session metadata." });
-      }
-
-      const paymentRecord = await getPaymentByIntentId(
-        pool,
-        session.payment_intent,
-      );
-
-      if (paymentRecord && paymentRecord.status === "succeeded") {
-        const existingBookings = await getBookingsByPaymentId(
-          pool,
-          paymentRecord.id,
-        );
-
-        return res.status(200).json({
-          message: "Booking already confirmed!",
-          bookings: existingBookings,
+      if (session.mode !== "payment" || session.payment_status !== "paid") {
+        return res.status(400).json({
+          error: "Payment has not been completed.",
         });
       }
 
-      for (const seat of seatNumbers) {
-        const isAlreadyBooked = await checkSeatBooking(pool, showtimeId, seat);
+      const metadata = session.metadata || {};
+      const showtimeId = metadata.showtimeId;
+      const reservationGroupId = metadata.reservationGroupId;
 
-        if (isAlreadyBooked) {
-          try {
-            await createPaymentRecord(pool, {
-              stripePaymentIntentId: session.payment_intent,
-              customerEmail,
-              amount: session.amount_total ? session.amount_total / 100 : 0.0,
-              currency: session.currency || "eur",
-              status: "refunded",
-            });
-          } catch (dbLogErr) {
-            console.error("Failed to log refunded payment to DB:", dbLogErr);
-          }
-
-          if (session.payment_intent) {
-            await stripe.refunds.create({
-              payment_intent: session.payment_intent,
-            });
-          }
-
-          try {
-            await sendRefundNoticeEmail(customerEmail);
-          } catch (emailErr) {
-            console.error("Failed to send refund notice email:", emailErr);
-          }
-
-          return res.status(400).json({
-            error: `Seat ${seat} was just booked by someone else. Your payment has been automatically refunded.`,
-          });
-        }
-      }
-
-      const newPayment = await createPaymentRecord(pool, {
-        stripePaymentIntentId: session.payment_intent,
-        customerEmail,
-        amount: session.amount_total ? session.amount_total / 100 : 0.0,
-        currency: session.currency || "eur",
-        status: "succeeded",
-      });
-
-      const paymentId = newPayment.id;
-
-      const client = await pool.connect();
-      const savedBookings = [];
-
-      try {
-        await client.query("BEGIN");
-
-        for (const seat of seatNumbers) {
-          const newBooking = await createBooking(
-            client,
-            showtimeId,
-            seat,
-            customerEmail,
-            paymentId,
-            parseInt(adultCount, 10) || 0,
-            parseInt(childCount, 10) || 0,
-            parseFloat(totalPrice) || 0.0,
-          );
-          savedBookings.push(newBooking);
-        }
-
-        await client.query("COMMIT");
-      } catch (txErr) {
-        await client.query("ROLLBACK");
-        throw txErr;
-      } finally {
-        client.release();
-      }
-
-      try {
-        await sendBookingConfirmationEmail(customerEmail, {
-          showtime_id: showtimeId,
-          seat_numbers: seatNumbers.join(", #"),
-          id: paymentId,
-        });
-      } catch (emailErr) {
-        console.error("Failed to send booking confirmation email:", emailErr);
-      }
-
-      res.status(201).json({
-        message: "Payment verified and multi-seat bookings saved successfully!",
-        bookings: savedBookings,
-      });
-    } catch (err) {
-      console.error("Error confirming multi-seat booking from Stripe:", err);
-
-      if (err.code === "23505") {
-        try {
-          if (session && session.payment_intent) {
-            await updatePaymentStatus(pool, session.payment_intent, "refunded");
-
-            await stripe.refunds.create({
-              payment_intent: session.payment_intent,
-            });
-
-            try {
-              const customerEmail =
-                session.customer_email ||
-                session.customer_details?.email ||
-                "user@riocinema.fi";
-              await sendRefundNoticeEmail(customerEmail);
-            } catch (emailErr) {
-              console.error(
-                "Failed to send refund notice email on DB conflict:",
-                emailErr,
-              );
-            }
-          }
-        } catch (refundErr) {
-          console.error(
-            "Failed to process automatic refund or update DB status:",
-            refundErr,
-          );
-        }
-
+      if (!showtimeId || !reservationGroupId) {
         return res.status(400).json({
           error:
-            "One or more of your selected seats were just booked by someone else. Your payment has been automatically refunded.",
+            "Missing showtime or reservation group information in Stripe metadata.",
         });
       }
 
-      res.status(500).json({ error: "Failed to confirm and save booking." });
+      const paymentIntentId =
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.payment_intent?.id;
+
+      if (!paymentIntentId) {
+        return res.status(400).json({
+          error: "Stripe PaymentIntent ID is missing.",
+        });
+      }
+
+      // Read and validate the seats stored in Stripe metadata.
+      let seatNumbers;
+
+      try {
+        const parsedSeats = JSON.parse(metadata.seatNumbers || "[]");
+
+        seatNumbers = Array.isArray(parsedSeats)
+          ? parsedSeats.map(Number)
+          : [Number(parsedSeats)];
+      } catch {
+        seatNumbers = String(metadata.seatNumbers || "")
+          .split(",")
+          .map((seat) => Number(seat.trim()));
+      }
+
+      if (!validateSeatNumbers(seatNumbers) || seatNumbers.length > 6) {
+        return res.status(400).json({
+          error: "Invalid seat numbers. You can book between 1 and 6 seats.",
+        });
+      }
+
+      // Read the existing reservation group and its payment record.
+      // This query is READ-ONLY: it does not insert or update anything.
+      const groupResult = await pool.query(
+        `
+        SELECT
+          b.id,
+          b.reservation_group_id,
+          b.showtime_id,
+          b.seat_number,
+          b.status,
+          b.payment_id,
+          b.expires_at,
+          p.stripe_payment_intent_id
+        FROM public.bookings b
+        LEFT JOIN public.payments p
+          ON p.id = b.payment_id
+        WHERE b.reservation_group_id = $1
+        ORDER BY b.seat_number
+        `,
+        [reservationGroupId],
+      );
+
+      const groupRows = groupResult.rows;
+
+      if (groupRows.length === 0) {
+        return res.status(404).json({
+          paymentStatus: "paid",
+          bookingStatus: "not_found",
+          error:
+            "No reservations were found for this Stripe reservation group.",
+        });
+      }
+
+      // Verify that the database reservation group matches Stripe metadata.
+      const databaseShowtimeIds = new Set(
+        groupRows.map((row) => String(row.showtime_id)),
+      );
+
+      const databaseSeats = groupRows
+        .map((row) => Number(row.seat_number))
+        .sort((a, b) => a - b);
+
+      const metadataSeats = [...seatNumbers].sort((a, b) => a - b);
+
+      const seatsMatch =
+        databaseSeats.length === metadataSeats.length &&
+        databaseSeats.every((seat, index) => seat === metadataSeats[index]);
+
+      if (
+        databaseShowtimeIds.size !== 1 ||
+        !databaseShowtimeIds.has(String(showtimeId)) ||
+        !seatsMatch
+      ) {
+        return res.status(409).json({
+          paymentStatus: "paid",
+          bookingStatus: "mismatch",
+          error: "Stripe metadata does not match the saved reservation group.",
+        });
+      }
+
+      // Only the webhook is allowed to change reserved rows to confirmed.
+      const allConfirmed = groupRows.every(
+        (row) =>
+          row.status === "confirmed" &&
+          row.payment_id !== null &&
+          row.stripe_payment_intent_id === paymentIntentId,
+      );
+
+      if (!allConfirmed) {
+        const allStillReserved = groupRows.every(
+          (row) => row.status === "reserved" && row.payment_id === null,
+        );
+
+        if (allStillReserved) {
+          return res.status(202).json({
+            paymentStatus: "paid",
+            bookingStatus: "pending",
+            message:
+              "Payment received. Your booking is waiting for webhook confirmation.",
+            bookings: [],
+          });
+        }
+
+        return res.status(409).json({
+          paymentStatus: "paid",
+          bookingStatus: "invalid",
+          error:
+            "The reservation group is not fully confirmed or does not match this Stripe payment.",
+        });
+      }
+
+      // Return existing confirmed rows. No booking or payment writes occur here.
+      const confirmedBookings = groupRows.map((row) => ({
+        id: row.id,
+        reservation_group_id: row.reservation_group_id,
+        showtime_id: row.showtime_id,
+        seat_number: row.seat_number,
+        status: row.status,
+        payment_id: row.payment_id,
+        expires_at: row.expires_at,
+      }));
+
+      return res.status(200).json({
+        paymentStatus: "paid",
+        bookingStatus: "confirmed",
+        message: "Your payment and booking have been confirmed.",
+        bookings: confirmedBookings,
+      });
+    } catch (err) {
+      console.error("Error verifying Stripe booking:", err);
+
+      return res.status(500).json({
+        error: "Failed to verify booking status.",
+      });
     }
   });
 
@@ -492,8 +469,8 @@ module.exports = function (pool) {
    * @swagger
    * /api/bookings:
    *   post:
-   *     summary: Create manual/direct bookings (1 to 6 seats)
-   *     description: Creates direct seat bookings for a showtime manually. Enforces all business rules including seat availability, staff-reserved seat #11, 1-6 seat limit, and orphan-seat validation. Uses null for payment_id.
+   *     summary: Create manual or direct bookings
+   *     description: Creates direct confirmed bookings without a Stripe payment. Applies existing seat availability and cinema seat rules.
    *     tags:
    *       - Bookings
    *     requestBody:
@@ -508,25 +485,22 @@ module.exports = function (pool) {
    *             properties:
    *               showtimeId:
    *                 type: integer
-   *                 description: Unique identifier of the movie showtime
    *               seatNumbers:
    *                 type: array
    *                 items:
    *                   type: integer
-   *                 description: Array of seat numbers to book (1 to 6 seats)
    *               customeremail:
    *                 type: string
    *                 format: email
-   *                 description: Email address of the customer
    *     responses:
    *       201:
    *         description: Manual bookings created successfully.
    *       400:
-   *         description: Missing parameters, invalid seat count, orphan-seat violation, or seat already booked.
-   *       403:
-   *         description: Forbidden - Seat #11 is permanently reserved for staff.
+   *         description: Invalid seat data or seat conflict.
+   *       409:
+   *         description: One or more seats are unavailable.
    *       500:
-   *         description: Internal server error while creating bookings.
+   *         description: Failed to create manual bookings.
    */
   router.post("/", async (req, res) => {
     try {
@@ -537,26 +511,11 @@ module.exports = function (pool) {
         customeremail,
       } = req.body;
 
-      let seatNumbers = [];
-      try {
-        seatNumbers = rawSeatNumbers
-          ? Array.isArray(rawSeatNumbers)
-            ? rawSeatNumbers
-            : JSON.parse(rawSeatNumbers)
-          : [legacySeat];
-      } catch {
-        seatNumbers = rawSeatNumbers
-          ? String(rawSeatNumbers)
-              .split(",")
-              .map((s) => Number(s.trim()))
-          : [legacySeat];
-      }
+      const seatNumbers = normalizeSeatNumbers(rawSeatNumbers, legacySeat);
 
-      seatNumbers = seatNumbers.filter(Boolean).map(Number);
-
-      if (!showtimeId || seatNumbers.length === 0) {
+      if (!showtimeId || !validateSeatNumbers(seatNumbers)) {
         return res.status(400).json({
-          error: "Showtime ID and at least one seat number are required.",
+          error: "Please provide a valid showtime and seat selection.",
         });
       }
 
@@ -570,15 +529,19 @@ module.exports = function (pool) {
       try {
         await client.query("BEGIN");
 
+        // Remove expired temporary reservations before direct booking.
+        await deleteExpiredReservations(client, showtimeId, seatNumbers);
+
         for (const seat of seatNumbers) {
-          const newBooking = await createBooking(
+          const booking = await createBooking(
             client,
             showtimeId,
             seat,
             emailToUse,
             null,
           );
-          savedBookings.push(newBooking);
+
+          savedBookings.push(booking);
         }
 
         await client.query("COMMIT");
@@ -589,25 +552,23 @@ module.exports = function (pool) {
         client.release();
       }
 
-      res.status(201).json({
+      return res.status(201).json({
         message: "Manual bookings created successfully!",
         bookings: savedBookings,
       });
     } catch (err) {
       console.error("Error creating manual bookings:", err);
 
-      const statusCode = err.statusCode || 500;
-
       if (err.code === "23505") {
-        return res.status(400).json({
+        return res.status(409).json({
           error:
             "One or more of these seats have just been booked by someone else.",
         });
       }
 
-      res
-        .status(statusCode)
-        .json({ error: err.message || "Failed to create bookings" });
+      return res.status(err.statusCode || 500).json({
+        error: err.message || "Failed to create bookings.",
+      });
     }
   });
 
