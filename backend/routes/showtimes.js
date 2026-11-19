@@ -6,6 +6,7 @@ const {
   getAuditoriums,
   getAdminShowtimesByDateRange,
   createShowtime,
+  deleteShowtime,
 } = require("../models/showtimeModel");
 
 const {
@@ -128,6 +129,87 @@ module.exports = function (pool) {
 
       return res.status(500).json({
         error: "Failed to fetch movies for scheduling.",
+      });
+    }
+  });
+
+  // --------------------------------------------------
+  // ADMIN: Delete a showtime.
+  // DELETE /api/showtimes/admin/:showtimeId
+  // --------------------------------------------------
+
+  /**
+   * @openapi
+   * /api/showtimes/admin/{showtimeId}:
+   *   delete:
+   *     summary: Delete a showtime (Admin)
+   *     description: Deletes a showtime if it has no existing bookings. Showtimes with bookings cannot be deleted to prevent accidental deletion of booking records. Requires admin session.
+   *     tags:
+   *       - Showtimes (Admin)
+   *     parameters:
+   *       - in: path
+   *         name: showtimeId
+   *         required: true
+   *         schema:
+   *           type: integer
+   *         description: The ID of the showtime to delete.
+   *     responses:
+   *       200:
+   *         description: Showtime deleted successfully.
+   *       400:
+   *         description: Invalid showtime ID.
+   *       401:
+   *         description: Unauthorized (Not logged in).
+   *       403:
+   *         description: Forbidden (Admin access required).
+   *       404:
+   *         description: Showtime not found.
+   *       409:
+   *         description: Showtime cannot be deleted because it has existing bookings.
+   *       500:
+   *         description: Server error while deleting showtime.
+   */
+  router.delete("/admin/:showtimeId", requireAdmin, async (req, res) => {
+    const { showtimeId } = req.params;
+
+    try {
+      // Validate the showtime ID.
+      if (!/^\d+$/.test(showtimeId)) {
+        return res.status(400).json({
+          error: "Invalid showtime ID.",
+        });
+      }
+
+      const result = await deleteShowtime(pool, Number(showtimeId));
+
+      if (result.notFound) {
+        return res.status(404).json({
+          error: "Showtime not found.",
+        });
+      }
+
+      if (result.hasBookings) {
+        return res.status(409).json({
+          error:
+            "This showtime cannot be deleted because it has existing bookings.",
+        });
+      }
+
+      if (!result.deleted) {
+        return res.status(500).json({
+          error: "Failed to delete showtime.",
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Showtime deleted successfully.",
+      });
+    } catch (error) {
+      console.error("Error deleting showtime:", error);
+
+      return res.status(500).json({
+        error: "Failed to delete showtime.",
       });
     }
   });

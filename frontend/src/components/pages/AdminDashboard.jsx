@@ -45,37 +45,43 @@ export default function AdminDashboard() {
     };
   }, [navigate]);
 
-  if (loading) {
-    return <div className="state-message">Loading admin portal...</div>;
-  }
-
-  if (error) {
-    return <div className="state-message error">{error}</div>;
-  }
-
   return (
-    <div className="page-container">
-      <h1 className="page-title admin-title">Admin Management Dashboard</h1>
-
-      <p className="page-subtitle">
-        {adminData?.message || "Manage your cinema."}
-      </p>
-
+    <div className="admin-page">
       <AdminNavigation />
 
-      <div className="card-panel">
-        <h2>System Statistics</h2>
+      <main className="admin-page-content">
+        {loading ? (
+          <div className="state-message">Loading admin portal...</div>
+        ) : error ? (
+          <div className="state-message error" role="alert">
+            {error}
+          </div>
+        ) : (
+          <>
+            <h1 className="page-title admin-title">
+              Admin Management Dashboard
+            </h1>
 
-        <p>
-          <strong>Total Registered Users:</strong>{" "}
-          {adminData?.stats?.totalUsers ?? 0}
-        </p>
+            <p className="page-subtitle">
+              {adminData?.message || "Manage your cinema."}
+            </p>
 
-        <p>
-          <strong>Active Administrator:</strong>{" "}
-          {adminData?.stats?.activeAdmin ?? "Not available"}
-        </p>
-      </div>
+            <div className="card-panel">
+              <h2>System Statistics</h2>
+
+              <p>
+                <strong>Total Registered Users:</strong>{" "}
+                {adminData?.stats?.totalUsers ?? 0}
+              </p>
+
+              <p>
+                <strong>Active Administrator:</strong>{" "}
+                {adminData?.stats?.activeAdmin ?? "Not available"}
+              </p>
+            </div>
+          </>
+        )}
+      </main>
     </div>
   );
 }

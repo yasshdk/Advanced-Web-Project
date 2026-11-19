@@ -245,6 +245,15 @@ export async function fetchCashierDashboard() {
 // ADMIN MOVIE MANAGEMENT
 // --------------------------------------------------
 
+export async function deleteAdminMovie(tmdbId) {
+  const response = await fetch(`${API_BASE_URL}/api/movies/admin/${tmdbId}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+
+  return readApiResponse(response, "Failed to delete movie");
+}
+
 export async function fetchAdminMovieCandidates(category) {
   const endpoint = category === "upcoming" ? "upcoming" : "now-playing";
 
@@ -368,6 +377,25 @@ export async function createAdminShowtime({
   });
 
   return readApiResponse(response, "Failed to create showtime");
+}
+
+/**
+ * Delete an existing showtime (Admin).
+ *
+ * @param {number} showtimeId - ID of the showtime to delete.
+ * @returns {Promise<Object>} API response confirming deletion.
+ * @throws {Error} If the request fails.
+ */
+export async function deleteAdminShowtime(showtimeId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/showtimes/admin/${showtimeId}`,
+    {
+      method: "DELETE",
+      credentials: "include",
+    },
+  );
+
+  return readApiResponse(response, "Failed to delete showtime");
 }
 
 // --------------------------------------------------
