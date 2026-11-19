@@ -6,6 +6,7 @@ const {
   getApprovedMovieByTmdbId,
   getAllImportedMovies,
   updateMovieStatus,
+  deleteMovie,
 } = require("../models/movieModel");
 
 module.exports = function (pool) {
@@ -59,10 +60,95 @@ module.exports = function (pool) {
       overview: movie.overview || "Overview currently unavailable.",
       tagline: "",
       runtime: movie.runtime_minutes || 0,
-      vote_average: 0,
+      vote_average: Number(movie.tmdb_rating) || 0,
+      finnish_certification: movie.finnish_certification || null,
+      tmdb_rating: movie.tmdb_rating ?? null,
+      kavi_data: movie.kavi_data || null,
       genres: [],
       backdrop_path: movie.poster_path,
     };
+  }
+
+  // --------------------------------------------------
+  // KAVI HELPER
+  // --------------------------------------------------
+
+  async function fetchKaviFinnishCertification(movie) {
+    const searchTitle = movie.title || movie.original_title;
+
+    if (!searchTitle) return null;
+
+    const movieYear = movie.release_date
+      ? movie.release_date.substring(0, 4)
+      : null;
+
+    const url = `https://luokittelu.kavi.fi/agelimit/${encodeURIComponent(
+      searchTitle,
+    )}?type=movie`;
+
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`KAVI API returned HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    const results = Array.isArray(data)
+      ? data
+      : Array.isArray(data.results)
+        ? data.results
+        : [];
+
+    const normalizeTitle = (value) =>
+      String(value || "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim();
+
+    const tmdbTitles = [movie.title, movie.original_title]
+      .filter(Boolean)
+      .map(normalizeTitle);
+
+    const matchingMovie = results.find((result) => {
+      const kaviTitles = [result.name, result.nameFi]
+        .filter(Boolean)
+        .map(normalizeTitle);
+
+      const titleMatches = kaviTitles.some((title) =>
+        tmdbTitles.includes(title),
+      );
+
+      const yearMatches = !movieYear || String(result.year) === movieYear;
+
+      return titleMatches && yearMatches;
+    });
+
+    return matchingMovie || null;
+  }
+
+  function getKaviCertification(kaviData) {
+    if (kaviData?.agelimit == null) return null;
+
+    const certificationMap = {
+      0: "S",
+      S: "S",
+      7: "7",
+      12: "12",
+      16: "16",
+      18: "18",
+    };
+
+    const ageLimit = String(kaviData.agelimit).trim().toUpperCase();
+
+    return certificationMap[ageLimit] || null;
   }
 
   // ==================================================
@@ -70,18 +156,24 @@ module.exports = function (pool) {
   // ==================================================
 
   /**
-   * @openapi
+   * @swagger
    * /api/movies/now-playing:
    *   get:
-   *     summary: Get now-playing movies
-   *     description: Retrieves all approved movies currently on screen for the public catalogue.
+   *     summary: Get currently showing movies
+   *     description: Returns approved movies currently showing in the cinema.
    *     tags:
-   *       - Movies (Public)
+   *       - Movies
    *     responses:
    *       200:
-   *         description: List of on-screen movies successfully retrieved.
+   *         description: Currently showing movies retrieved successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: array
+   *               items:
+   *                 $ref: '#/components/schemas/ApprovedMovie'
    *       500:
-   *         description: Failed to fetch movies due to a server error.
+   *         description: Failed to fetch movies.
    */
   router.get("/now-playing", async (req, res) => {
     try {
@@ -97,18 +189,24 @@ module.exports = function (pool) {
   });
 
   /**
-   * @openapi
+   * @swagger
    * /api/movies/upcoming:
    *   get:
    *     summary: Get upcoming movies
-   *     description: Retrieves all approved upcoming movies for the public catalogue.
+   *     description: Returns approved movies in the upcoming category.
    *     tags:
-   *       - Movies (Public)
+   *       - Movies
    *     responses:
    *       200:
-   *         description: List of upcoming movies successfully retrieved.
+   *         description: Upcoming movies retrieved successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: array
+   *               items:
+   *                 $ref: '#/components/schemas/ApprovedMovie'
    *       500:
-   *         description: Failed to fetch upcoming movies due to a server error.
+   *         description: Failed to fetch upcoming movies.
    */
   router.get("/upcoming", async (req, res) => {
     try {
@@ -128,20 +226,28 @@ module.exports = function (pool) {
   // ==================================================
 
   /**
-   * @openapi
+   * @swagger
    * /api/movies/admin/candidates/now-playing:
    *   get:
-   *     summary: Fetch TMDB now-playing candidates (Admin)
-   *     description: Fetches raw now-playing movie candidates directly from the TMDB API for administrative review. Requires admin session.
+   *     summary: Get TMDB now-playing candidates
+   *     description: Retrieves current now-playing movie candidates directly from TMDB. Admin access required.
    *     tags:
-   *       - Movies (Admin)
+   *       - Movie Administration
+   *     security:
+   *       - cookieAuth: []
    *     responses:
    *       200:
-   *         description: List of TMDB candidates retrieved.
+   *         description: TMDB movie candidates retrieved successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: array
+   *               items:
+   *                 $ref: '#/components/schemas/TmdbMovieCandidate'
    *       403:
-   *         description: Forbidden (Admin access required).
+   *         description: Admin access required.
    *       502:
-   *         description: Could not fetch candidates from TMDB API.
+   *         description: TMDB service unavailable.
    */
   router.get(
     "/admin/candidates/now-playing",
@@ -165,20 +271,28 @@ module.exports = function (pool) {
   );
 
   /**
-   * @openapi
+   * @swagger
    * /api/movies/admin/candidates/upcoming:
    *   get:
-   *     summary: Fetch TMDB upcoming candidates (Admin)
-   *     description: Fetches raw upcoming movie candidates directly from TMDB for admin review. Requires admin session.
+   *     summary: Get TMDB upcoming candidates
+   *     description: Retrieves upcoming movie candidates directly from TMDB. Admin access required.
    *     tags:
-   *       - Movies (Admin)
+   *       - Movie Administration
+   *     security:
+   *       - cookieAuth: []
    *     responses:
    *       200:
-   *         description: List of upcoming TMDB candidates retrieved.
+   *         description: Upcoming TMDB candidates retrieved successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: array
+   *               items:
+   *                 $ref: '#/components/schemas/TmdbMovieCandidate'
    *       403:
-   *         description: Forbidden (Admin access required).
+   *         description: Admin access required.
    *       502:
-   *         description: Could not fetch candidates from TMDB API.
+   *         description: TMDB service unavailable.
    */
   router.get("/admin/candidates/upcoming", requireAdmin, async (req, res) => {
     try {
@@ -200,20 +314,28 @@ module.exports = function (pool) {
   // ==================================================
 
   /**
-   * @openapi
+   * @swagger
    * /api/movies/admin/imported:
    *   get:
-   *     summary: Get all imported movies (Admin)
-   *     description: Retrieves a list of all movies currently imported into the local database. Requires admin session.
+   *     summary: Get all imported movies
+   *     description: Returns all movies imported into the cinema database, including inactive movies. Admin access required.
    *     tags:
-   *       - Movies (Admin)
+   *       - Movie Administration
+   *     security:
+   *       - cookieAuth: []
    *     responses:
    *       200:
-   *         description: List of imported movies successfully retrieved.
+   *         description: Imported movies retrieved successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: array
+   *               items:
+   *                 $ref: '#/components/schemas/ApprovedMovie'
    *       403:
-   *         description: Forbidden (Admin access required).
+   *         description: Admin access required.
    *       500:
-   *         description: Server error while fetching imported movies.
+   *         description: Failed to fetch imported movies.
    */
   router.get("/admin/imported", requireAdmin, async (req, res) => {
     try {
@@ -233,20 +355,23 @@ module.exports = function (pool) {
   // ==================================================
 
   /**
-   * @openapi
+   * @swagger
    * /api/movies/admin/{id}/status:
    *   patch:
-   *     summary: Enable or disable a movie (Admin)
-   *     description: Updates the active status (enable/disable) of an imported movie. Requires admin session.
+   *     summary: Enable or disable an imported movie
+   *     description: Changes the active status of an imported movie. Admin access required.
    *     tags:
-   *       - Movies (Admin)
+   *       - Movie Administration
+   *     security:
+   *       - cookieAuth: []
    *     parameters:
    *       - in: path
    *         name: id
    *         required: true
+   *         description: TMDB movie ID.
    *         schema:
    *           type: integer
-   *         description: TMDB movie ID
+   *           example: 550
    *     requestBody:
    *       required: true
    *       content:
@@ -258,18 +383,18 @@ module.exports = function (pool) {
    *             properties:
    *               isActive:
    *                 type: boolean
-   *                 description: True to enable, false to disable the movie.
+   *                 example: true
    *     responses:
    *       200:
    *         description: Movie status updated successfully.
    *       400:
-   *         description: Invalid movie ID or incorrect body type.
+   *         description: Invalid movie ID or isActive value.
    *       403:
-   *         description: Forbidden (Admin access required).
+   *         description: Admin access required.
    *       404:
    *         description: Movie not found.
    *       500:
-   *         description: Server error while updating status.
+   *         description: Failed to update movie status.
    */
   router.patch("/admin/:id/status", requireAdmin, async (req, res) => {
     const tmdbId = Number(req.params.id);
@@ -317,13 +442,15 @@ module.exports = function (pool) {
   // ==================================================
 
   /**
-   * @openapi
+   * @swagger
    * /api/movies/admin/import:
    *   post:
-   *     summary: Import a movie from TMDB (Admin)
-   *     description: Fetches movie details from TMDB and saves them into the local cinema database with pricing/category settings. Requires admin session.
+   *     summary: Import a movie from TMDB
+   *     description: Imports a movie into the cinema database, retrieves Finnish age classification from KAVI when available, and uses TMDB as a fallback. Admin access required.
    *     tags:
-   *       - Movies (Admin)
+   *       - Movie Administration
+   *     security:
+   *       - cookieAuth: []
    *     requestBody:
    *       required: true
    *       content:
@@ -337,26 +464,30 @@ module.exports = function (pool) {
    *             properties:
    *               tmdbId:
    *                 type: integer
-   *                 description: The unique TMDB ID of the movie to import.
+   *                 description: TMDB movie ID.
+   *                 example: 550
    *               category:
    *                 type: string
-   *                 enum: [on-screen, upcoming]
-   *                 description: Catalogue category.
+   *                 enum:
+   *                   - on-screen
+   *                   - upcoming
+   *                 example: upcoming
    *               originalPrice:
    *                 type: number
-   *                 description: Optional baseline price for tickets.
+   *                 format: float
+   *                 nullable: true
+   *                 example: 14.38
    *               increaseEnabled:
    *                 type: boolean
-   *                 description: Whether dynamic price increases are enabled.
+   *                 description: Whether the configured price increase should be applied.
+   *                 example: false
    *     responses:
    *       201:
    *         description: Movie imported successfully.
    *       400:
-   *         description: Validation error or movie import failure.
+   *         description: Invalid input or movie import failed.
    *       403:
-   *         description: Forbidden (Admin access required).
-   *       404:
-   *         description: Movie not found on TMDB.
+   *         description: Admin access required.
    */
   router.post("/admin/import", requireAdmin, async (req, res) => {
     try {
@@ -382,6 +513,7 @@ module.exports = function (pool) {
         });
       }
 
+      // 1. Fetch movie details from TMDB.
       const movie = await fetchTmdb(`/movie/${parsedTmdbId}?language=en-US`);
 
       if (!movie.id || Number(movie.id) !== parsedTmdbId) {
@@ -389,6 +521,82 @@ module.exports = function (pool) {
           error: "Movie not found on TMDB.",
         });
       }
+
+      let kaviData = null;
+      let finnishCertification = null;
+
+      // 2. KAVI is the primary source.
+      try {
+        kaviData = await fetchKaviFinnishCertification(movie);
+        finnishCertification = getKaviCertification(kaviData);
+
+        if (kaviData) {
+          console.log(
+            `KAVI record found for ${movie.title}; age limit: ${
+              finnishCertification || "not provided"
+            }`,
+          );
+        } else {
+          console.log(`No matching KAVI record found for: ${movie.title}`);
+        }
+      } catch (error) {
+        console.warn(
+          "KAVI Finnish classification lookup failed:",
+          error.message,
+        );
+      }
+
+      // 3. TMDB is the fallback if KAVI has no usable age classification.
+      if (!finnishCertification) {
+        try {
+          const releaseData = await fetchTmdb(
+            `/movie/${parsedTmdbId}/release_dates`,
+          );
+
+          const finnishRelease = releaseData.results?.find(
+            (country) => country.iso_3166_1 === "FI",
+          );
+
+          const finnishReleaseDates = finnishRelease?.release_dates || [];
+
+          const certificationPriority = [3, 2, 1, 4, 5, 6];
+
+          for (const releaseType of certificationPriority) {
+            const matchingRelease = finnishReleaseDates.find(
+              (release) =>
+                release.type === releaseType &&
+                typeof release.certification === "string" &&
+                release.certification.trim() !== "",
+            );
+
+            if (matchingRelease) {
+              finnishCertification = matchingRelease.certification.trim();
+              break;
+            }
+          }
+
+          // Fallback to any available Finnish certification.
+          if (!finnishCertification) {
+            const anyCertification = finnishReleaseDates.find(
+              (release) =>
+                typeof release.certification === "string" &&
+                release.certification.trim() !== "",
+            );
+
+            finnishCertification =
+              anyCertification?.certification.trim() || null;
+          }
+        } catch (error) {
+          console.warn(
+            "TMDB Finnish certification lookup failed:",
+            error.message,
+          );
+        }
+      }
+
+      // 4. Pass both values to movieModel.js for storage.
+      movie.kavi_data = kaviData;
+      movie.finnish_certification = finnishCertification;
 
       const result = await importApprovedMovie(
         pool,
@@ -419,29 +627,34 @@ module.exports = function (pool) {
   // ==================================================
 
   /**
-   * @openapi
+   * @swagger
    * /api/movies/movie/{id}:
    *   get:
-   *     summary: Get detailed movie information
-   *     description: Fetches detailed metadata, cast list, and trailers for a specific approved movie by its TMDB ID (with fallback to local db if TMDB is down).
+   *     summary: Get movie details
+   *     description: Retrieves details, cast and trailer for an approved cinema movie. Uses local database information if TMDB is unavailable.
    *     tags:
-   *       - Movies (Public)
+   *       - Movies
    *     parameters:
    *       - in: path
    *         name: id
    *         required: true
+   *         description: TMDB movie ID.
    *         schema:
    *           type: integer
-   *         description: TMDB movie ID
+   *           example: 550
    *     responses:
    *       200:
-   *         description: Movie details, cast, and trailer information retrieved successfully.
+   *         description: Movie details retrieved successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/MovieDetailsResponse'
    *       400:
-   *         description: Invalid movie ID format.
+   *         description: Invalid movie ID.
    *       404:
-   *         description: Movie not found or not approved by the cinema.
+   *         description: Movie has not been approved by the cinema.
    *       500:
-   *         description: Server error while fetching details.
+   *         description: Failed to fetch movie details.
    */
   router.get("/movie/:id", async (req, res) => {
     const tmdbId = Number(req.params.id);
@@ -479,7 +692,13 @@ module.exports = function (pool) {
           ) || null;
 
         return res.json({
-          details,
+          details: {
+            ...details,
+            finnish_certification: approvedMovie.finnish_certification || null,
+            tmdb_rating:
+              approvedMovie.tmdb_rating ?? details.vote_average ?? null,
+            kavi_data: approvedMovie.kavi_data || null,
+          },
           cast: (credits.cast || []).slice(0, 10),
           trailer,
         });
@@ -504,5 +723,179 @@ module.exports = function (pool) {
     }
   });
 
+  // ==================================================
+  // ADMIN DELETE MOVIE
+  // ==================================================
+
+  /**
+   * @swagger
+   * /api/movies/admin/{tmdbId}:
+   *   delete:
+   *     summary: Delete an imported movie
+   *     description: Permanently deletes an imported movie if it has no ongoing or future showtimes. Past showtimes and their associated bookings are deleted automatically through database cascading.
+   *     tags:
+   *       - Admin Movies
+   *     security:
+   *       - cookieAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: tmdbId
+   *         required: true
+   *         description: The TMDB ID of the movie to delete
+   *         schema:
+   *           type: integer
+   *           example: 550
+   *     responses:
+   *       200:
+   *         description: Movie deleted successfully
+   *       400:
+   *         description: Invalid TMDB ID
+   *       403:
+   *         description: Administrator access required
+   *       404:
+   *         description: Movie not found
+   *       409:
+   *         description: Movie cannot be deleted because it has ongoing or future showtimes
+   *       500:
+   *         description: Internal server error
+   */
+  router.delete("/admin/:tmdbId", requireAdmin, async (req, res) => {
+    try {
+      const tmdbId = Number(req.params.tmdbId);
+
+      if (!Number.isInteger(tmdbId) || tmdbId <= 0) {
+        return res.status(400).json({
+          error: "Invalid TMDB ID.",
+        });
+      }
+
+      const result = await deleteMovie(pool, tmdbId);
+
+      if (!result) {
+        return res.status(404).json({
+          error: "Movie not found.",
+        });
+      }
+
+      if (!result.deleted) {
+        return res.status(409).json({
+          error:
+            "Cannot delete this movie because it has ongoing or scheduled showtimes.",
+        });
+      }
+
+      return res.json({
+        message: "Movie deleted successfully.",
+      });
+    } catch (error) {
+      console.error("Error deleting movie:", error);
+
+      return res.status(500).json({
+        error: "Could not delete movie.",
+      });
+    }
+  });
+
   return router;
 };
+
+/**
+ * @swagger
+ * components:
+ *   schemas:
+ *     ApprovedMovie:
+ *       type: object
+ *       description: Movie imported and approved by the cinema.
+ *       properties:
+ *         tmdb_id:
+ *           type: integer
+ *           example: 550
+ *         title:
+ *           type: string
+ *           example: Fight Club
+ *         category:
+ *           type: string
+ *           enum: [on-screen, upcoming]
+ *         poster_path:
+ *           type: string
+ *           nullable: true
+ *         release_date:
+ *           type: string
+ *           nullable: true
+ *           example: "1999-10-15"
+ *         runtime_minutes:
+ *           type: integer
+ *           nullable: true
+ *         original_price:
+ *           type: number
+ *           format: float
+ *           example: 14.38
+ *         finnish_certification:
+ *           type: string
+ *           nullable: true
+ *           enum: [S, "7", "12", "16", "18"]
+ *         tmdb_rating:
+ *           type: number
+ *           format: float
+ *           nullable: true
+ *         kavi_data:
+ *           type: object
+ *           nullable: true
+ *           additionalProperties: true
+ *
+ *     TmdbMovieCandidate:
+ *       type: object
+ *       description: Movie candidate returned by TMDB.
+ *       properties:
+ *         id:
+ *           type: integer
+ *           example: 550
+ *         title:
+ *           type: string
+ *           example: Fight Club
+ *         overview:
+ *           type: string
+ *         release_date:
+ *           type: string
+ *           nullable: true
+ *         poster_path:
+ *           type: string
+ *           nullable: true
+ *         vote_average:
+ *           type: number
+ *         genre_ids:
+ *           type: array
+ *           items:
+ *             type: integer
+ *
+ *     MovieDetailsResponse:
+ *       type: object
+ *       properties:
+ *         details:
+ *           type: object
+ *           additionalProperties: true
+ *           properties:
+ *             id:
+ *               type: integer
+ *             title:
+ *               type: string
+ *             finnish_certification:
+ *               type: string
+ *               nullable: true
+ *             tmdb_rating:
+ *               type: number
+ *               nullable: true
+ *             kavi_data:
+ *               type: object
+ *               nullable: true
+ *               additionalProperties: true
+ *         cast:
+ *           type: array
+ *           items:
+ *             type: object
+ *             additionalProperties: true
+ *         trailer:
+ *           type: object
+ *           nullable: true
+ *           additionalProperties: true
+ */
