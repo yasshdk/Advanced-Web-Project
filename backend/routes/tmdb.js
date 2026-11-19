@@ -724,6 +724,72 @@ module.exports = function (pool) {
   });
 
   // ==================================================
+  // PUBLIC MOVIE ARTWORK (TMDB)
+  // ==================================================
+
+  /**
+   * @swagger
+   * /api/movies/{id}/images:
+   *   get:
+   *     summary: Get movie posters, backdrops and logos
+   *     description: Retrieves available movie artwork from TMDB for an approved cinema movie.
+   *     tags:
+   *       - Movies
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema:
+   *           type: integer
+   *     responses:
+   *       200:
+   *         description: Movie artwork retrieved successfully.
+   *       404:
+   *         description: Movie not found.
+   *       502:
+   *         description: TMDB artwork service unavailable.
+   */
+  router.get("/:id/images", async (req, res) => {
+    const tmdbId = Number(req.params.id);
+
+    if (!Number.isInteger(tmdbId) || tmdbId <= 0) {
+      return res.status(400).json({
+        error: "Invalid movie ID.",
+      });
+    }
+
+    try {
+      // Only return artwork for movies approved by Rio Cinema.
+      const approvedMovie = await getApprovedMovieByTmdbId(pool, tmdbId);
+
+      if (!approvedMovie) {
+        return res.status(404).json({
+          error: "Movie not found.",
+          message: "This movie has not been approved by the cinema.",
+        });
+      }
+
+      const artwork = await fetchTmdb(
+        `/movie/${tmdbId}/images?include_image_language=en,null`,
+      );
+
+      return res.json({
+        tmdb_id: tmdbId,
+        title: approvedMovie.title,
+        backdrops: artwork.backdrops || [],
+        posters: artwork.posters || [],
+        logos: artwork.logos || [],
+      });
+    } catch (error) {
+      console.error(`Failed to fetch artwork for movie ${tmdbId}:`, error);
+
+      return res.status(502).json({
+        error: "Could not fetch movie artwork from TMDB.",
+      });
+    }
+  });
+
+  // ==================================================
   // ADMIN DELETE MOVIE
   // ==================================================
 
