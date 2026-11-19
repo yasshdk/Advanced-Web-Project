@@ -34,6 +34,9 @@ async function saveMovieToDB(pool, movie) {
 }
 
 // Import a movie explicitly selected by an admin.
+
+//
+// Import a movie explicitly selected by an admin.
 async function importApprovedMovie(
   pool,
   movie,
@@ -60,6 +63,31 @@ async function importApprovedMovie(
   const runtimeMinutes =
     Number.isInteger(movie.runtime) && movie.runtime > 0 ? movie.runtime : null;
 
+  // TMDB audience rating, between 0 and 10.
+  const tmdbRating =
+    Number.isFinite(Number(movie.vote_average)) &&
+    movie.vote_average !== null &&
+    movie.vote_average !== undefined &&
+    Number(movie.vote_average) >= 0 &&
+    Number(movie.vote_average) <= 10
+      ? Number(movie.vote_average)
+      : null;
+
+  // Finnish age classification.
+  const finnishCertification =
+    typeof movie.finnish_certification === "string" &&
+    movie.finnish_certification.trim() !== ""
+      ? movie.finnish_certification.trim()
+      : null;
+
+  // Complete KAVI classification record.
+  const kaviData =
+    movie.kavi_data &&
+    typeof movie.kavi_data === "object" &&
+    !Array.isArray(movie.kavi_data)
+      ? JSON.stringify(movie.kavi_data)
+      : null;
+
   const query = `
     INSERT INTO movies (
       tmdb_id,
@@ -70,9 +98,12 @@ async function importApprovedMovie(
       catalogue_category,
       runtime_minutes,
       original_price,
-      price_increase_enabled
+      price_increase_enabled,
+      finnish_certification,
+      tmdb_rating,
+      kavi_data
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
     ON CONFLICT (tmdb_id)
     DO UPDATE SET
       title = EXCLUDED.title,
@@ -82,7 +113,10 @@ async function importApprovedMovie(
       catalogue_category = EXCLUDED.catalogue_category,
       runtime_minutes = EXCLUDED.runtime_minutes,
       original_price = EXCLUDED.original_price,
-      price_increase_enabled = EXCLUDED.price_increase_enabled
+      price_increase_enabled = EXCLUDED.price_increase_enabled,
+      finnish_certification = EXCLUDED.finnish_certification,
+      tmdb_rating = EXCLUDED.tmdb_rating,
+      kavi_data = EXCLUDED.kavi_data
     RETURNING *;
   `;
 
@@ -96,6 +130,9 @@ async function importApprovedMovie(
     runtimeMinutes,
     pricing.originalPrice,
     increaseEnabled,
+    finnishCertification,
+    tmdbRating,
+    kaviData,
   ];
 
   const result = await pool.query(query, values);
@@ -116,6 +153,8 @@ async function getMovieByTmdbId(pool, tmdbId) {
 }
 
 // Get active, approved movies by category for public pages.
+
+// Get active, approved movies by category for public pages.
 async function getApprovedMoviesByCategory(pool, category) {
   if (!["on-screen", "upcoming"].includes(category)) {
     throw new Error("Invalid movie category.");
@@ -133,7 +172,10 @@ async function getApprovedMoviesByCategory(pool, category) {
         catalogue_category,
         runtime_minutes,
         original_price,
-        price_increase_enabled
+        price_increase_enabled,
+        finnish_certification,
+        tmdb_rating,
+        kavi_data
       FROM movies
       WHERE catalogue_category = $1
         AND is_active = TRUE
@@ -214,6 +256,45 @@ async function updateMovieStatus(pool, tmdbId, isActive) {
   return result.rows[0] || null;
 }
 
+// Delete an imported movie only if it has no future showtimes.
+async function deleteMovie(pool, tmdbId) {
+  const showtimesResult = await pool.query(
+    `
+      SELECT id
+      FROM showtimes
+      WHERE movie_id = $1
+        AND (show_date + start_time) > NOW()
+      LIMIT 1;
+    `,
+    [tmdbId],
+  );
+
+  if (showtimesResult.rowCount > 0) {
+    return {
+      deleted: false,
+      reason: "future_showtimes",
+    };
+  }
+
+  const result = await pool.query(
+    `
+      DELETE FROM movies
+      WHERE tmdb_id = $1
+      RETURNING tmdb_id;
+    `,
+    [tmdbId],
+  );
+
+  if (result.rowCount === 0) {
+    return null;
+  }
+
+  return {
+    deleted: true,
+    tmdbId: result.rows[0].tmdb_id,
+  };
+}
+
 module.exports = {
   saveMovieToDB,
   importApprovedMovie,
@@ -222,4 +303,5 @@ module.exports = {
   getApprovedMovieByTmdbId,
   getAllImportedMovies,
   updateMovieStatus,
+  deleteMovie,
 };

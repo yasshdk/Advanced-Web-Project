@@ -4,7 +4,7 @@ const {
   getUserEmail,
   getUserBookings,
   cancelReservationGroup,
-  cancelIndividualBooking,
+  cancelUserBooking,
 } = require("../models/userModel");
 
 function userRouter(pool) {
@@ -222,7 +222,7 @@ function userRouter(pool) {
       const { bookingId } = req.params;
       const userId = req.session.userId;
 
-      const deleted = await cancelIndividualBooking(pool, bookingId, userId);
+      const deleted = await cancelUserBooking(pool, bookingId, userId);
 
       if (!deleted) {
         return res.status(404).json({

@@ -7,39 +7,35 @@ const links = [
   { to: "/admin/movies/manage", label: "Manage Movies" },
   { to: "/admin/showtimes", label: "Schedule Showtimes" },
   { to: "/admin/private-screenings", label: "Private Screenings" },
-  { to: "/admin/master-schedule", label: "Master Time Line" }, // <-- Added here
+  { to: "/admin/master-schedule", label: "Master Time Line" },
 ];
 
 export default function AdminNavigation() {
   return (
-    <nav
-      aria-label="Admin navigation"
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        gap: "10px",
-        margin: "24px 0",
-        paddingBottom: "16px",
-        borderBottom: "1px solid #ddd",
-      }}
-    >
-      {links.map((link) => (
-        <NavLink
-          key={link.to}
-          to={link.to}
-          style={({ isActive }) => ({
-            display: "inline-block",
-            padding: "10px 16px",
-            borderRadius: "6px",
-            textDecoration: "none",
-            fontWeight: 600,
-            background: isActive ? "#222" : "#eee",
-            color: isActive ? "#fff" : "#222",
-          })}
-        >
-          {link.label}
-        </NavLink>
-      ))}
-    </nav>
+    <div className="admin-shared-header">
+      <div className="admin-shared-header-inner">
+        <div className="admin-brand">
+          <span className="admin-brand-icon" aria-hidden="true">
+            🎬
+          </span>
+          <h2>Cinema Administration</h2>
+        </div>
+
+        <nav className="admin-navigation" aria-label="Admin navigation">
+          {links.map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              end
+              className={({ isActive }) =>
+                `admin-navigation-link${isActive ? " active" : ""}`
+              }
+            >
+              {link.label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+    </div>
   );
 }

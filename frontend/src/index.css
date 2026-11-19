@@ -527,15 +527,19 @@ footer,
     border-bottom-width: 10px;
     border-radius: 8px;
   }
+
   .home-carousel-copy {
     width: 100%;
   }
+
   .home-carousel-overview {
     -webkit-line-clamp: 2;
   }
+
   .home-carousel-prev {
     left: 8px;
   }
+
   .home-carousel-next {
     right: 8px;
   }
@@ -584,9 +588,11 @@ a.gold-nav-link:hover {
     text-align: center;
     gap: 20px;
   }
+
   .banner-text {
     text-align: center;
   }
+
   .banner-family-badge {
     width: 120px;
     height: 120px;
@@ -966,9 +972,11 @@ a.gold-nav-link:hover {
   min-height: 70vh;
   padding-bottom: 56px;
 }
+
 .corporate-booking .cinema-curtain-banner {
   margin-bottom: 30px;
 }
+
 .corporate-booking-card {
   width: min(920px, calc(100% - 32px));
   margin: 0 auto;
@@ -977,22 +985,26 @@ a.gold-nav-link:hover {
   border: 1px solid #555d63;
   border-radius: 5px;
 }
+
 .corporate-booking-card h1 {
   color: #ffc700;
   font-size: 1.65rem;
   margin-bottom: 8px;
 }
+
 .booking-intro,
 .booking-notice {
   color: #d0d0d0;
   line-height: 1.5;
 }
+
 .corporate-booking-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   margin-top: 24px;
 }
+
 .corporate-booking-form > label {
   display: flex;
   flex-direction: column;
@@ -1001,6 +1013,7 @@ a.gold-nav-link:hover {
   font-size: 0.95rem;
   font-weight: 600;
 }
+
 .corporate-booking-form input,
 .corporate-booking-form select,
 .corporate-booking-form textarea {
@@ -1013,12 +1026,14 @@ a.gold-nav-link:hover {
   border-radius: 4px;
   font: inherit;
 }
+
 .corporate-booking-form input:focus,
 .corporate-booking-form select:focus,
 .corporate-booking-form textarea:focus {
   outline: 2px solid #ffc700;
   outline-offset: 1px;
 }
+
 .corporate-booking-form fieldset {
   display: flex;
   align-items: center;
@@ -1028,6 +1043,7 @@ a.gold-nav-link:hover {
   border: 1px solid #687078;
   border-radius: 4px;
 }
+
 .corporate-booking-form legend {
   float: none;
   width: auto;
@@ -1036,24 +1052,29 @@ a.gold-nav-link:hover {
   font-size: 0.95rem;
   font-weight: 600;
 }
+
 .corporate-booking-form .radio-option {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: #fff;
 }
+
 .corporate-booking-form .radio-option input {
   width: auto;
   min-height: auto;
   accent-color: #ffc700;
 }
+
 .corporate-booking-form fieldset small {
   flex-basis: 100%;
   color: #d0d0d0;
 }
+
 .corporate-booking-form .full-width {
   grid-column: 1 / -1;
 }
+
 .booking-submit {
   justify-self: start;
   padding: 11px 20px;
@@ -1064,16 +1085,20 @@ a.gold-nav-link:hover {
   font-weight: 700;
   cursor: pointer;
 }
+
 .booking-submit:hover {
   background: #e6b400;
 }
+
 @media (max-width: 640px) {
   .corporate-booking-card {
     padding: 20px 16px;
   }
+
   .corporate-booking-form {
     grid-template-columns: 1fr;
   }
+
   .corporate-booking-form .full-width {
     grid-column: auto;
   }
@@ -1155,6 +1180,7 @@ a.gold-nav-link:hover {
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1198,10 +1224,6 @@ a.gold-nav-link:hover {
   background: transparent !important;
 }
 
-.seat-action-btn:focus {
-  outline: none;
-  box-shadow: none;
-}
 /* Custom ultra-tight seat row gap */
 .seat-row-tight {
   gap: 1.5px !important;
@@ -1258,4 +1280,148 @@ a.gold-nav-link:hover {
   .header-usermenu-wrapper .user-menu-info {
     display: none !important;
   }
+}
+
+/* =========================================
+   SHARED CINEMA ADMINISTRATION HEADER
+========================================= */
+
+.admin-shared-header {
+  width: 100%;
+  margin: 0 0 28px;
+  background: #0b0b0b;
+  border-bottom: 4px solid #ffc700;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.admin-shared-header-inner {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 22px 24px 16px;
+}
+
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.admin-brand-icon {
+  font-size: 1.5rem;
+}
+
+.admin-brand h2 {
+  margin: 0;
+  color: #ffc700;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.admin-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 0 0;
+  border-top: 1px solid #444;
+}
+
+.admin-navigation-link {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #1a1a1a;
+  color: #ffc700 !important;
+  text-decoration: none;
+  font-weight: 600;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.admin-navigation-link:hover {
+  background: #333;
+  color: #fff !important;
+}
+
+.admin-navigation-link.active {
+  background: #ffc700;
+  border-color: #ffc700;
+  color: #121212 !important;
+}
+
+/* Shared admin page layout */
+.admin-page {
+  width: 100%;
+  min-height: 100vh;
+  background: #121212;
+  color: #fff;
+}
+
+.admin-page-content {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px 40px;
+}
+
+/* Admin page headings */
+.admin-page .page-title,
+.admin-page h1.admin-title {
+  color: #ffc700 !important;
+}
+
+.admin-page .page-subtitle {
+  color: #ccc !important;
+}
+
+/* Responsive admin layout */
+@media (max-width: 768px) {
+  .admin-shared-header-inner {
+    padding: 18px 16px 14px;
+  }
+
+  .admin-brand h2 {
+    font-size: 1.3rem;
+  }
+
+  .admin-navigation {
+    gap: 8px;
+  }
+
+  .admin-navigation-link {
+    padding: 8px 11px;
+    font-size: 0.82rem;
+  }
+
+  .admin-page-content {
+    padding: 0 16px 30px;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-navigation-link {
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+.master-scheduler .ms-event.public {
+  background: linear-gradient(135deg, #3b3000, #211c0c);
+  border-color: #806400;
+  border-left: 5px solid #ffc700;
+}
+
+.master-scheduler .ms-event.private {
+  background: linear-gradient(135deg, #350000, #1c1010);
+  border-color: #750000;
+  border-left: 5px solid #c00000;
 }

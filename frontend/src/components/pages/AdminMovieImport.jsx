@@ -230,253 +230,257 @@ export default function AdminMovieImport() {
   const selectedCount = selectedIds.length;
 
   return (
-    <div className="page-container">
-      <h1 className="page-title admin-title">Movie Import</h1>
-
-      <p className="page-subtitle">
-        Choose which TMDB movies your cinema wants to make available. Only
-        imported movies appear in the public movie listings.
-      </p>
-
+    <div className="admin-page">
       <AdminNavigation />
 
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "12px",
-          marginBottom: "24px",
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => setCategory("on-screen")}
-          disabled={category === "on-screen"}
+      <main className="admin-page-content">
+        <h1 className="page-title admin-title">Movie Import</h1>
+
+        <p className="page-subtitle">
+          Choose which TMDB movies your cinema wants to make available. Only
+          imported movies appear in the public movie listings.
+        </p>
+
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "12px",
+            marginBottom: "24px",
+          }}
         >
-          Now Playing
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setCategory("upcoming")}
-          disabled={category === "upcoming"}
-        >
-          Upcoming
-        </button>
-      </div>
-
-      <div className="card-panel" style={{ marginBottom: "24px" }}>
-        <h3>Import settings</h3>
-
-        <p>
-          Default original ticket price: €{DEFAULT_PRICE}. You can change the
-          price separately for each movie.
-        </p>
-
-        <p>
-          The optional increase adds 15% to the original ticket price. The
-          backend calculates the final price.
-        </p>
-
-        <p>
-          Already imported movies: <strong>{importedMovies.length}</strong>
-        </p>
-      </div>
-
-      {error && (
-        <div className="state-message error" role="alert">
-          {error}
-        </div>
-      )}
-
-      {notice && (
-        <div className="state-message" role="status">
-          {notice}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="state-message">Loading TMDB candidates...</div>
-      ) : candidates.length === 0 ? (
-        <div className="state-message">
-          No TMDB candidates were returned for this category.
-        </div>
-      ) : (
-        <>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: "12px",
-              marginBottom: "20px",
-            }}
+          <button
+            type="button"
+            onClick={() => setCategory("on-screen")}
+            disabled={category === "on-screen"}
           >
-            <h2>
-              {category === "upcoming"
-                ? "Upcoming candidates"
-                : "Now-playing candidates"}
-            </h2>
+            Now Playing
+          </button>
 
-            <button
-              type="button"
-              onClick={handleImportSelected}
-              disabled={importing || selectedCount === 0}
-            >
-              {importing
-                ? "Importing..."
-                : `Import selected (${selectedCount})`}
-            </button>
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-              gap: "20px",
-            }}
+          <button
+            type="button"
+            onClick={() => setCategory("upcoming")}
+            disabled={category === "upcoming"}
           >
-            {candidates.map((movie) => {
-              const isImported = importedIds.has(Number(movie.id));
-              const isSelected = selectedIds.includes(movie.id);
+            Upcoming
+          </button>
+        </div>
 
-              const moviePricing = pricing[movie.id] || {
-                originalPrice: DEFAULT_PRICE,
-                increaseEnabled: false,
-              };
+        <div className="card-panel" style={{ marginBottom: "24px" }}>
+          <h3>Import settings</h3>
 
-              const price = Number(moviePricing.originalPrice);
-              const previewPrice =
-                Number.isFinite(price) && price > 0
-                  ? (
-                      Math.round(
-                        price * 100 * (moviePricing.increaseEnabled ? 1.15 : 1),
-                      ) / 100
-                    ).toFixed(2)
-                  : "—";
+          <p>
+            Default original ticket price: €{DEFAULT_PRICE}. You can change the
+            price separately for each movie.
+          </p>
 
-              return (
-                <article
-                  key={movie.id}
-                  className="card-panel"
-                  style={{
-                    opacity: isImported ? 0.65 : 1,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "12px",
-                  }}
-                >
-                  {movie.poster_path ? (
-                    <img
-                      src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
-                      alt={`${movie.title} poster`}
-                      loading="lazy"
-                      style={{
-                        width: "100%",
-                        maxWidth: "220px",
-                        alignSelf: "center",
-                        borderRadius: "8px",
-                      }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        minHeight: "120px",
-                        display: "grid",
-                        placeItems: "center",
-                      }}
-                    >
-                      No poster available
-                    </div>
-                  )}
+          <p>
+            The optional increase adds 15% to the original ticket price. The
+            backend calculates the final price.
+          </p>
 
-                  <h3>{movie.title}</h3>
+          <p>
+            Already imported movies: <strong>{importedMovies.length}</strong>
+          </p>
+        </div>
 
-                  <p>Release date: {movie.release_date || "Not available"}</p>
-
-                  <p>
-                    {movie.overview
-                      ? `${movie.overview.slice(0, 180)}${
-                          movie.overview.length > 180 ? "..." : ""
-                        }`
-                      : "No overview available."}
-                  </p>
-
-                  {isImported ? (
-                    <strong>Already imported</strong>
-                  ) : (
-                    <>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleSelection(movie.id)}
-                        />{" "}
-                        Select this movie
-                      </label>
-
-                      <label>
-                        Original ticket price (€)
-                        <input
-                          type="number"
-                          min="0.01"
-                          max="99999999.99"
-                          step="0.01"
-                          value={moviePricing.originalPrice}
-                          onChange={(event) =>
-                            updatePricing(
-                              movie.id,
-                              "originalPrice",
-                              event.target.value,
-                            )
-                          }
-                          style={{
-                            display: "block",
-                            width: "100%",
-                            marginTop: "6px",
-                          }}
-                        />
-                      </label>
-
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={moviePricing.increaseEnabled}
-                          onChange={(event) =>
-                            updatePricing(
-                              movie.id,
-                              "increaseEnabled",
-                              event.target.checked,
-                            )
-                          }
-                        />{" "}
-                        Apply 15% price increase
-                      </label>
-
-                      <p>
-                        Preview final price: <strong>€{previewPrice}</strong>
-                      </p>
-                    </>
-                  )}
-                </article>
-              );
-            })}
+        {error && (
+          <div className="state-message error" role="alert">
+            {error}
           </div>
+        )}
 
-          <div style={{ marginTop: "24px" }}>
-            <button
-              type="button"
-              onClick={handleImportSelected}
-              disabled={importing || selectedCount === 0}
+        {notice && (
+          <div className="state-message" role="status">
+            {notice}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="state-message">Loading TMDB candidates...</div>
+        ) : candidates.length === 0 ? (
+          <div className="state-message">
+            No TMDB candidates were returned for this category.
+          </div>
+        ) : (
+          <>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "12px",
+                marginBottom: "20px",
+              }}
             >
-              {importing
-                ? "Importing..."
-                : `Import selected (${selectedCount})`}
-            </button>
-          </div>
-        </>
-      )}
+              <h2>
+                {category === "upcoming"
+                  ? "Upcoming candidates"
+                  : "Now-playing candidates"}
+              </h2>
+
+              <button
+                type="button"
+                onClick={handleImportSelected}
+                disabled={importing || selectedCount === 0}
+              >
+                {importing
+                  ? "Importing..."
+                  : `Import selected (${selectedCount})`}
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                gap: "20px",
+              }}
+            >
+              {candidates.map((movie) => {
+                const isImported = importedIds.has(Number(movie.id));
+                const isSelected = selectedIds.includes(movie.id);
+
+                const moviePricing = pricing[movie.id] || {
+                  originalPrice: DEFAULT_PRICE,
+                  increaseEnabled: false,
+                };
+
+                const price = Number(moviePricing.originalPrice);
+                const previewPrice =
+                  Number.isFinite(price) && price > 0
+                    ? (
+                        Math.round(
+                          price *
+                            100 *
+                            (moviePricing.increaseEnabled ? 1.15 : 1),
+                        ) / 100
+                      ).toFixed(2)
+                    : "—";
+
+                return (
+                  <article
+                    key={movie.id}
+                    className="card-panel"
+                    style={{
+                      opacity: isImported ? 0.65 : 1,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "12px",
+                    }}
+                  >
+                    {movie.poster_path ? (
+                      <img
+                        src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
+                        alt={`${movie.title} poster`}
+                        loading="lazy"
+                        style={{
+                          width: "100%",
+                          maxWidth: "220px",
+                          alignSelf: "center",
+                          borderRadius: "8px",
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          minHeight: "120px",
+                          display: "grid",
+                          placeItems: "center",
+                        }}
+                      >
+                        No poster available
+                      </div>
+                    )}
+
+                    <h3>{movie.title}</h3>
+
+                    <p>Release date: {movie.release_date || "Not available"}</p>
+
+                    <p>
+                      {movie.overview
+                        ? `${movie.overview.slice(0, 180)}${
+                            movie.overview.length > 180 ? "..." : ""
+                          }`
+                        : "No overview available."}
+                    </p>
+
+                    {isImported ? (
+                      <strong>Already imported</strong>
+                    ) : (
+                      <>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSelection(movie.id)}
+                          />{" "}
+                          Select this movie
+                        </label>
+
+                        <label>
+                          Original ticket price (€)
+                          <input
+                            type="number"
+                            min="0.01"
+                            max="99999999.99"
+                            step="0.01"
+                            value={moviePricing.originalPrice}
+                            onChange={(event) =>
+                              updatePricing(
+                                movie.id,
+                                "originalPrice",
+                                event.target.value,
+                              )
+                            }
+                            style={{
+                              display: "block",
+                              width: "100%",
+                              marginTop: "6px",
+                            }}
+                          />
+                        </label>
+
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={moviePricing.increaseEnabled}
+                            onChange={(event) =>
+                              updatePricing(
+                                movie.id,
+                                "increaseEnabled",
+                                event.target.checked,
+                              )
+                            }
+                          />{" "}
+                          Apply 15% price increase
+                        </label>
+
+                        <p>
+                          Preview final price: <strong>€{previewPrice}</strong>
+                        </p>
+                      </>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+
+            <div style={{ marginTop: "24px" }}>
+              <button
+                type="button"
+                onClick={handleImportSelected}
+                disabled={importing || selectedCount === 0}
+              >
+                {importing
+                  ? "Importing..."
+                  : `Import selected (${selectedCount})`}
+              </button>
+            </div>
+          </>
+        )}
+      </main>
     </div>
   );
 }

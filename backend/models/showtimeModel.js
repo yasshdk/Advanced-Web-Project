@@ -174,10 +174,72 @@ async function createShowtime(
   return result.rows[0] || null;
 }
 
+/**
+ * Delete a showtime if it has no existing bookings.
+ *
+ * Prevents deletion when bookings exist because the database
+ * uses ON DELETE CASCADE for the bookings.showtime_id foreign key.
+ *
+ * @param {import("pg").Pool} pool - PostgreSQL connection pool.
+ * @param {number} showtimeId - ID of the showtime to delete.
+ * @returns {Promise<{
+ *   deleted: boolean,
+ *   notFound?: boolean,
+ *   hasBookings?: boolean
+ * }>} Result describing whether the showtime was deleted.
+ */
+async function deleteShowtime(pool, showtimeId) {
+  const query = `
+    DELETE FROM showtimes s
+    WHERE s.id = $1
+      AND NOT EXISTS (
+        SELECT 1
+        FROM bookings b
+        WHERE b.showtime_id = s.id
+      )
+    RETURNING s.id
+  `;
+
+  const result = await pool.query(query, [showtimeId]);
+
+  if (result.rowCount > 0) {
+    return { deleted: true };
+  }
+
+  // Determine why no showtime was deleted.
+  const checkQuery = `
+    SELECT
+      EXISTS (
+        SELECT 1
+        FROM showtimes
+        WHERE id = $1
+      ) AS showtime_exists,
+      EXISTS (
+        SELECT 1
+        FROM bookings
+        WHERE showtime_id = $1
+      ) AS has_bookings
+  `;
+
+  const checkResult = await pool.query(checkQuery, [showtimeId]);
+  const { showtime_exists, has_bookings } = checkResult.rows[0];
+
+  if (!showtime_exists) {
+    return { deleted: false, notFound: true };
+  }
+
+  if (has_bookings) {
+    return { deleted: false, hasBookings: true };
+  }
+
+  return { deleted: false };
+}
+
 module.exports = {
   getShowtimesByMovieId,
   getEnabledMoviesForScheduling,
   getAuditoriums,
   getAdminShowtimesByDateRange,
   createShowtime,
+  deleteShowtime,
 };

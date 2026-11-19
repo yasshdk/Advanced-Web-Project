@@ -117,11 +117,11 @@ const swaggerOptions = {
   },
 
   apis: [
-    path.join(__dirname, "routes/*.js"),
-    path.join(__dirname, "auth/*.js"),
-    path.join(__dirname, "admin/*.js"),
-    path.join(__dirname, "cashier/*.js"),
-    path.join(__dirname, "user/*.js"),
+    path.join(__dirname, "routes/**/*.js"),
+    path.join(__dirname, "auth/**/*.js"),
+    path.join(__dirname, "admin/**/*.js"),
+    path.join(__dirname, "cashier/**/*.js"),
+    path.join(__dirname, "user/**/*.js"),
   ],
 };
 
