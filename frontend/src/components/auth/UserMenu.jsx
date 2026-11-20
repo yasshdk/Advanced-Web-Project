@@ -90,6 +90,7 @@ export default function UserMenu() {
             title="Login"
             aria-label="Login"
           >
+        
             <svg width="22" height="22" viewBox="0 0 24 24" fill="#ffc700">
               <path d="M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 12c5.33 0 8 2.67 8 4v2H4v-2c0-1.33 2.67-4 8-4z" />
             </svg>

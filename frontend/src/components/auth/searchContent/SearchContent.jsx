@@ -8,8 +8,8 @@ import {
 } from "../../../../services/api";
 
 export default function SearchContent() {
-  const [open, setOpen] = useState(false);  
-  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false); 
+  const [query, setQuery] = useState("");  
   const [movies, setMovies] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -33,7 +33,7 @@ export default function SearchContent() {
     let cancelled = false;
     setLoading(true);
     setError("");
-
+//fetching now playing and upcoming movies from api.js in array//
     Promise.all([fetchNowPlayingMovies(), fetchUpcomingMovies()])
       .then(([onScreen, upcoming]) => {
         if (!cancelled) {
@@ -43,6 +43,8 @@ export default function SearchContent() {
           ]);
         }
       })
+
+
       .catch(() => {
         if (!cancelled) setError("Movies could not be loaded. Please try again.");
       })
@@ -64,12 +66,14 @@ export default function SearchContent() {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [open]);
 
+  //movie filetr with query seach paramenters//
   const results = useMemo(() => {
     const term = query.trim().toLowerCase();
     return term
       ? movies.filter((movie) => movie.title?.toLowerCase().includes(term))
       : [];
   }, [movies, query]);
+
 
   useEffect(() => {
     const missingShowtimes = results.filter(
@@ -107,6 +111,7 @@ export default function SearchContent() {
 
   return (
     <>
+   
       <button
         type="button"
         className="user-menu-icon-btn"
@@ -114,6 +119,7 @@ export default function SearchContent() {
         title="Search movies"
         aria-label="Search movies"
       >
+
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" strokeWidth="2" />
           <path d="m16 16 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -161,6 +167,8 @@ export default function SearchContent() {
               <p className="movie-search-message">{error}</p>
             ) : query.trim() ? (
               results.length ? (
+                
+
                 <div className="movie-search-grid">
                   {results.map((movie) => (
                     <button
@@ -176,6 +184,8 @@ export default function SearchContent() {
                           alt={movie.title + " poster"}
                           loading="lazy"
                         />
+
+
                       ) : (
                         <div className="movie-search-poster movie-search-no-poster">
                           Poster unavailable

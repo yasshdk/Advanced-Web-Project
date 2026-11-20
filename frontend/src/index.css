@@ -3151,7 +3151,7 @@ body .cinema-curtain-banner {
   background: rgba(0, 0, 0, 0.68);
   backdrop-filter: blur(6px);
 }
-
+/* Movie search dialog */
 .movie-search-dialog {
   width: min(980px, 100%);
   max-height: 82vh;
@@ -3162,7 +3162,7 @@ body .cinema-curtain-banner {
   color: #fff;
   box-shadow: 0 20px 70px rgba(0, 0, 0, 0.65);
 }
-
+/* CSS */
 .movie-search-heading {
   display: flex;
   align-items: center;
@@ -3326,5 +3326,15 @@ body .cinema-curtain-banner {
   .movie-search-input-wrap input {
     font-size: 17px;
   }
+}
+
+
+/* Keep the poster fallback behind the carousel text instead of in the page flow. */
+.home-movie-carousel > .home-carousel-poster-fallback {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 0;
 }
 
