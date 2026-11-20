@@ -8,16 +8,13 @@ export default function MovieCard({ movie, category }) {
 
   const isUpcoming = category === "upcoming";
 
-  // Format release date as DD Month YYYY
   const formatReleaseDate = (date) => {
     if (!date) return "Not available";
 
     const dateOnly = String(date).slice(0, 10);
     const parsedDate = new Date(`${dateOnly}T00:00:00Z`);
 
-    if (Number.isNaN(parsedDate.getTime())) {
-      return "Not available";
-    }
+    if (Number.isNaN(parsedDate.getTime())) return "Not available";
 
     return new Intl.DateTimeFormat("en-GB", {
       day: "2-digit",
@@ -60,167 +57,62 @@ export default function MovieCard({ movie, category }) {
     );
   };
 
-  // Different colors for different content categories
-  const getWarningStyle = (warningText) => {
-    const text = warningText.toLowerCase();
-
-    if (/violence|väkivalta|violent|fight/.test(text)) {
-      return {
-        backgroundColor: "#dc3545",
-        color: "#ffffff",
-        icon: "👊",
-      };
-    }
-
-    if (/anxiety|ahdistus|fear|frightening|pelottav/.test(text)) {
-      return {
-        backgroundColor: "#6f42c1",
-        color: "#ffffff",
-        icon: "🕷️",
-      };
-    }
-
-    if (/comedy|humour|humor|komedia|hauska/.test(text)) {
-      return {
-        backgroundColor: "#ffc107",
-        color: "#212529",
-        icon: "😄",
-      };
-    }
-
-    if (/sex|sexual|seksi|nudity|alastom/.test(text)) {
-      return {
-        backgroundColor: "#d63384",
-        color: "#ffffff",
-        icon: "⚧",
-      };
-    }
-
-    if (/drug|substance|päihde|huume|alcohol|alkohol/.test(text)) {
-      return {
-        backgroundColor: "#fd7e14",
-        color: "#212529",
-        icon: "💉",
-      };
-    }
-
-    return {
-      backgroundColor: "#0dcaf0",
-      color: "#212529",
-      icon: "⚠️",
-    };
-  };
-
   return (
     <div className="col">
-      <div
-        className="card h-100 shadow-sm"
-        style={{
-          width: "100%",
-          maxWidth: "300px",
-          margin: "0 auto",
-        }}
-      >
-        {/* Movie poster */}
-        <div
-          style={{
-            width: "100%",
-            aspectRatio: "2 / 3",
-            maxHeight: "450px",
-            backgroundColor: "#f5f5f5",
-            overflow: "hidden",
-          }}
-        >
-          <img
-            src={posterUrl}
-            className="card-img-top"
-            alt={movie.title || "Movie poster"}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "contain",
-              display: "block",
-            }}
-          />
+      <div className="card shadow-sm movie-grid-card">
+        {/* Poster on the left */}
+        <div className="movie-grid-poster">
+          <img src={posterUrl} alt={movie.title || "Movie poster"} />
         </div>
 
-        <div className="card-body d-flex flex-column">
-          <h5 className="card-title">{movie.title}</h5>
+        {/* Movie information on the right */}
+        <div className="card-body movie-grid-body">
+          <h5 className="card-title movie-grid-title">{movie.title}</h5>
 
-          {/* Release date */}
-          <p className="card-text text-muted small mb-3">
-            Release Date: {formatReleaseDate(movie.release_date)}
-          </p>
+          {/* Release date - transparent background */}
+          <div className="movie-grid-release">
+            <span className="small text-muted">Release date</span>
+            <span className="small">
+              {formatReleaseDate(movie.release_date)}
+            </span>
+          </div>
 
           {/* Finnish age classification */}
-          <div
-            className="d-flex align-items-center gap-2 mb-3"
-            title={ageInfo ? ageInfo.label : "Age classification not available"}
-          >
+          <div className="movie-grid-certification">
             <div
-              style={{
-                width: "58px",
-                height: "58px",
-                minWidth: "58px",
-                borderRadius: "50%",
-                backgroundColor: "#303030",
-                border: "2px solid #111",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: ageInfo ? ageInfo.color : "#adb5bd",
-                fontSize:
-                  certification === "12" || certification === "16"
-                    ? "27px"
-                    : "24px",
-                fontWeight: "bold",
-                lineHeight: 1,
-              }}
+              className="movie-grid-age-badge"
+              style={{ color: ageInfo ? ageInfo.color : "#adb5bd" }}
+              title={
+                ageInfo ? ageInfo.label : "Age classification not available"
+              }
             >
               {ageInfo ? certification : "N/A"}
             </div>
 
-            <span className="small text-muted">
+            <span className="movie-grid-age-label">
               {ageInfo ? ageInfo.label : "Age classification not available"}
             </span>
           </div>
 
-          {/* Content information */}
-          <div className="mb-3">
-            <div
-              className="small fw-bold mb-2"
-              style={{
-                color: "#ffc700",
-                fontWeight: "bold",
-                fontSize: "0.9rem",
-              }}
-            >
+          {/* KAVI content information - crystal grey badges */}
+          <div className="movie-grid-warnings">
+            <div className="movie-grid-warning-heading">
               Content information
             </div>
 
             {warnings.length > 0 ? (
-              <div className="d-flex flex-wrap gap-2">
+              <div className="d-flex flex-wrap gap-1">
                 {warnings.map((warning, index) => {
                   const warningText = getWarningText(warning);
 
                   if (!warningText) return null;
 
-                  const warningStyle = getWarningStyle(warningText);
-
                   return (
                     <span
                       key={index}
-                      className="badge rounded-pill"
-                      style={{
-                        backgroundColor: warningStyle.backgroundColor,
-                        color: warningStyle.color,
-                        fontSize: "0.8rem",
-                        padding: "7px 11px",
-                        fontWeight: "600",
-                        whiteSpace: "normal",
-                      }}
+                      className="badge rounded-pill movie-content-badge"
                     >
-                      {warningStyle.icon} {warningText}
+                      {warningText}
                     </span>
                   );
                 })}
@@ -231,29 +123,20 @@ export default function MovieCard({ movie, category }) {
           </div>
 
           {/* Movie description */}
-          <p className="card-text flex-grow-1">
+          <p className="card-text movie-grid-description">
             {movie.overview
-              ? movie.overview.substring(0, 100) + "..."
+              ? movie.overview.substring(0, 100) +
+                (movie.overview.length > 100 ? "..." : "")
               : "No description available."}
           </p>
 
-          {/* Movie button */}
+          {/* Ticket button */}
           <Link
             to={isUpcoming ? "#" : `/movies/${movie.id}`}
             onClick={(e) => {
-              if (isUpcoming) {
-                e.preventDefault();
-              }
+              if (isUpcoming) e.preventDefault();
             }}
-            className="mt-auto text-center text-decoration-none fw-bold fs-6 py-2 px-3 rounded shadow-sm"
-            style={{
-              backgroundColor: "#ffc700",
-              color: "#000000",
-              border: "none",
-              display: "block",
-              width: "100%",
-              textTransform: "uppercase",
-            }}
+            className="movie-grid-ticket-button"
           >
             {isUpcoming ? "REMIND ME" : "BUY TICKET"}
           </Link>

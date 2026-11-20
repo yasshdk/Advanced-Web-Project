@@ -56,6 +56,17 @@ async function readApiResponse(response, fallbackMessage) {
 // PUBLIC MOVIES
 // --------------------------------------------------
 
+export async function fetchMovieArtwork(tmdbId) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/movies/${tmdbId}/images`);
+
+    return readApiResponse(response, "Failed to fetch movie artwork");
+  } catch (error) {
+    console.error("Movie artwork API error:", error);
+    return null;
+  }
+}
+
 export async function fetchNowPlayingMovies() {
   const response = await fetch(`${API_BASE_URL}/api/movies/now-playing`);
 

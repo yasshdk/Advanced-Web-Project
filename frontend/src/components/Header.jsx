@@ -33,7 +33,7 @@ export default function Header() {
         <img
           src={logo}
           alt="Rio Cinema Logo"
-          style={{ height: "75px", width: "auto", objectFit: "contain" }}
+          style={{ height: "90px", width: "auto", objectFit: "contain" }}
         />
         <span className="cinema-logo">RIO CINEMA THEATERS</span>
       </Link>
