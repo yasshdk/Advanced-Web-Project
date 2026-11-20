@@ -108,7 +108,7 @@ export default function MovieCarousel({ category }) {
           {movie.overview || "Discover this movie at Rio Cinema."}
         </p>
         <Link className="home-carousel-details" to={`/movies/${movie.id}`} state={movie.carouselCategory === "upcoming" ? { fromUpcoming: true } : undefined}>
-          {movie.carouselCategory === "on-screen" ? "Buy Ticket" : "Notify Me"}
+          {movie.carouselCategory === "on-screen" ? "BUY TICKET" : "REMIND ME"}
         </Link>
       </div>
       {movies.length > 1 && (

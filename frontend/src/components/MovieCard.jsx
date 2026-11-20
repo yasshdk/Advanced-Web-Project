@@ -239,12 +239,7 @@ export default function MovieCard({ movie, category }) {
 
           {/* Movie button */}
           <Link
-            to={isUpcoming ? "#" : `/movies/${movie.id}`}
-            onClick={(e) => {
-              if (isUpcoming) {
-                e.preventDefault();
-              }
-            }}
+            to={`/movies/${movie.id}`} state={isUpcoming ? { fromUpcoming: true } : undefined}
             className="mt-auto text-center text-decoration-none fw-bold fs-6 py-2 px-3 rounded shadow-sm"
             style={{
               backgroundColor: "#ffc700",
