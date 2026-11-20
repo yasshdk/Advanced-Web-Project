@@ -4,6 +4,7 @@ import MovieCarousel from "./MovieCarousel";
 import MovieList from "../components/MovieList";
 import logo2 from "../assets/logo2.png";
 import atmosLogo from "../assets/atmos.png";
+import OpeningHours from "./OpeningHours";
 
 export default function MainContent({ category }) {
   const [movies, setMovies] = useState([]);
@@ -89,7 +90,13 @@ export default function MainContent({ category }) {
       <div className="home-page-container">
         {/* Movie carousel */}
         <div className="home-carousel-wrapper">
-          <MovieCarousel />
+          <div className="home-carousel-column">
+            <MovieCarousel />
+          </div>
+
+          <div className="home-opening-hours">
+            <OpeningHours />
+          </div>
         </div>
 
         {/* Main movie content */}
