@@ -1,5 +1,5 @@
 import React from "react";
-import logo2 from "../assets/logo2.png"; // Import logo2.png
+import logo2 from "../assets/logo2.png";
 
 export default function Footer() {
   return (
@@ -73,13 +73,68 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Far Right Badge Logo */}
+          {/* Logo and Social Media */}
           <div className="col-md-3 text-center text-md-end">
             <img
               src={logo2}
               alt="Family Owned Business"
               className="footer-badge-logo"
             />
+
+            {/* Social Media Icons */}
+            <div className="footer-social-icons mt-3">
+              {/* Instagram */}
+              <span className="social-icon" aria-label="Instagram">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="5" />
+                  <circle cx="12" cy="12" r="4" />
+                  <circle
+                    cx="18"
+                    cy="6"
+                    r="1"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                </svg>
+              </span>
+
+              {/* Facebook */}
+              <span className="social-icon" aria-label="Facebook">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M14 21v-8h3l.5-4H14V7c0-1.2.4-2 2-2h2V1.4C17.4 1.2 16.2 1 15 1c-3.2 0-5 1.9-5 5.4V9H7v4h3v8h4z"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                </svg>
+              </span>
+
+              {/* X */}
+              <span className="social-icon" aria-label="X">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 3l16 18M20 3L4 21" />
+                </svg>
+              </span>
+
+              {/* TikTok */}
+              <span className="social-icon" aria-label="TikTok">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M14 3v12.2a4 4 0 1 1-3-3.9V8.2a7.5 7.5 0 1 0 6 7.3V9.2c1.2 1 2.7 1.6 4.5 1.7V7.5c-3.1-.2-5.2-2-5.5-4.5H14z"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                </svg>
+              </span>
+
+              {/* YouTube */}
+              <span className="social-icon" aria-label="YouTube">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="2" y="5" width="20" height="14" rx="4" />
+                  <path d="M10 9l5 3-5 3z" fill="currentColor" stroke="none" />
+                </svg>
+              </span>
+            </div>
           </div>
         </div>
 

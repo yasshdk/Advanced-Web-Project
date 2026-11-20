@@ -1,4 +1,7 @@
-/* --- Global Reset & Cinema Dark Theme --- */
+/* =========================================
+   GLOBAL RESET & CINEMA DARK THEME
+========================================= */
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -11,7 +14,10 @@ body {
   color: #ffffff !important;
 }
 
-/* --- Layout Structure --- */
+/* =========================================
+   LAYOUT STRUCTURE
+========================================= */
+
 .app-container {
   display: flex;
   flex-direction: column;
@@ -29,7 +35,23 @@ main {
   color: #ffffff !important;
 }
 
-/* --- Header & Gold Separator Line --- */
+.app-layout {
+  font-family: Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-color: #f4f6f9;
+  color: #333;
+}
+
+.app-content {
+  flex: 1;
+}
+
+/* =========================================
+   HEADER & NAVIGATION
+========================================= */
+
 header,
 .cinema-header {
   display: flex;
@@ -53,14 +75,6 @@ header a,
   color: #ffc700 !important;
 }
 
-.theater-select {
-  padding: 6px 12px;
-  border-radius: 4px;
-  background-color: #1a1a1a;
-  color: #fff;
-  border: 1px solid #444;
-}
-
 .nav-link {
   color: #e0e0e0;
   font-weight: 500;
@@ -70,7 +84,18 @@ header a,
   color: #ffc700;
 }
 
-/* --- Movies Details Dropdown Menu --- */
+nav .gold-nav-link,
+a.gold-nav-link {
+  color: #ffc700 !important;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+nav .gold-nav-link:hover,
+a.gold-nav-link:hover {
+  color: #ffde61 !important;
+}
+
 .movies-menu {
   position: relative;
   display: inline-block;
@@ -121,178 +146,8 @@ header a,
   color: #ffc700 !important;
 }
 
-/* --- Dark Red Wavy Theater Curtain Footer --- */
-footer,
-.cinema-footer {
-  text-align: center;
-  padding: 30px 20px;
-  background-color: #610000;
-  background-image:
-    repeating-linear-gradient(
-      90deg,
-      rgba(0, 0, 0, 0.25) 0px,
-      rgba(0, 0, 0, 0.25) 30px,
-      transparent 30px,
-      transparent 60px
-    ),
-    linear-gradient(to bottom, #8b0000, #400000);
-  border-top: 4px solid #ffc700;
-  color: #ffc700;
-  font-weight: bold;
-  font-size: 0.95rem;
-  box-shadow: inset 0 10px 15px rgba(0, 0, 0, 0.6);
-}
+/* Theater selector */
 
-/* --- Dark Red Wavy Theater Curtain Hero Banner --- */
-.cinema-curtain-banner {
-  text-align: center;
-  padding: 50px 20px;
-  margin-bottom: 40px;
-  background-color: #610000;
-  background-image:
-    repeating-linear-gradient(
-      90deg,
-      rgba(0, 0, 0, 0.25) 0px,
-      rgba(0, 0, 0, 0.25) 30px,
-      transparent 30px,
-      transparent 60px
-    ),
-    linear-gradient(to bottom, #8b0000, #400000);
-  border-bottom: 4px solid #ffc700;
-  color: #ffffff;
-  box-shadow: inset 0 10px 15px rgba(0, 0, 0, 0.6);
-}
-
-.cinema-curtain-banner h2 {
-  color: #ffffff;
-  font-weight: bold;
-}
-
-.cinema-curtain-banner p {
-  color: #ffffff;
-  opacity: 0.9;
-}
-
-/* --- Gold Filter Bar --- */
-.gold-filter-bar {
-  background-color: #ffc700;
-  padding: 14px 30px;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.filter-btn-dark {
-  padding: 8px 16px;
-  background-color: #000;
-  color: #fff;
-  border: none;
-  border-radius: 4px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.filter-select {
-  padding: 8px 12px;
-  border-radius: 4px;
-  border: 1px solid #ccc;
-  background-color: #fff;
-  color: #000;
-  font-weight: 500;
-}
-
-.filter-btn-gold {
-  padding: 8px 20px;
-  background-color: #141414;
-  color: #ffc700;
-  border: none;
-  border-radius: 4px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-/* --- Hero Banner --- */
-.hero-banner {
-  margin: 30px auto;
-  width: 90%;
-  max-width: 1200px;
-  background-color: #1a1a1a;
-  border: 1px solid #333;
-  border-left: 6px solid #8b0000;
-  border-radius: 8px;
-  padding: 30px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 20px;
-}
-
-/* --- Status Page Styles --- */
-.status-page-container {
-  padding: 50px 20px;
-  text-align: center;
-  background-color: #121212;
-  min-height: 70vh;
-}
-
-.status-page-container h2 {
-  color: #ffc700;
-  margin-bottom: 20px;
-}
-
-.status-card {
-  background-color: #1a1a1a !important;
-  border: 1px solid #333 !important;
-  color: #ffffff !important;
-  padding: 30px;
-  margin: 20px auto;
-  width: 100%;
-  max-width: 500px;
-  border-radius: 8px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.7);
-  text-align: left;
-}
-
-.status-card p {
-  margin: 12px 0;
-  color: #e0e0e0 !important;
-  font-size: 1.05rem;
-}
-
-.status-card strong {
-  color: #ffc700;
-}
-
-/* --- Bootstrap Dark Theme Component Overrides --- */
-.card {
-  background-color: #1a1a1a !important;
-  color: #ffffff !important;
-  border: 1px solid #333333 !important;
-}
-
-.card .card-title,
-.card .card-text {
-  color: #ffffff !important;
-}
-
-.card .text-muted {
-  color: #a0a0a0 !important;
-}
-
-.btn-outline-primary {
-  color: #ffc700 !important;
-  border-color: #ffc700 !important;
-}
-
-.btn-outline-primary:hover {
-  background-color: #ffc700 !important;
-  color: #000000 !important;
-}
-
-/* --- Theater Select Dropdown Styling --- */
 .theater-select {
   padding: 6px 32px 6px 12px;
   border-radius: 4px;
@@ -332,7 +187,257 @@ footer,
   color: #ffc700 !important;
 }
 
-/* --- Movie Carousel Styles --- */
+/* =========================================
+   FOOTER
+========================================= */
+
+footer,
+.cinema-footer {
+  text-align: center;
+  padding: 30px 20px;
+  background-color: #610000;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.25) 0px,
+      rgba(0, 0, 0, 0.25) 30px,
+      transparent 30px,
+      transparent 60px
+    ),
+    linear-gradient(to bottom, #8b0000, #400000);
+  border-top: 4px solid #ffc700;
+  color: #ffc700;
+  font-weight: bold;
+  font-size: 0.95rem;
+  box-shadow: inset 0 10px 15px rgba(0, 0, 0, 0.6);
+}
+
+.footer-badge-logo {
+  width: 130px;
+  height: 130px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
+}
+
+.footer-social-icons {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.social-icon {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffc107;
+  background-color: #292929;
+  border: 1px solid #78350f;
+  border-radius: 50%;
+  padding: 8px;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.social-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* =========================================
+   CINEMA CURTAIN BANNER
+========================================= */
+
+.cinema-curtain-banner {
+  text-align: center;
+  padding: 50px 20px;
+  margin-bottom: 40px;
+  background-color: #610000;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.25) 0px,
+      rgba(0, 0, 0, 0.25) 30px,
+      transparent 30px,
+      transparent 60px
+    ),
+    linear-gradient(to bottom, #8b0000, #400000);
+  border-bottom: 4px solid #ffc700;
+  color: #ffffff;
+  box-shadow: inset 0 10px 15px rgba(0, 0, 0, 0.6);
+}
+
+.cinema-curtain-banner h2 {
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.cinema-curtain-banner p {
+  color: #ffffff;
+  opacity: 0.9;
+}
+
+.banner-content-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+  width: 100%;
+}
+
+.banner-text {
+  text-align: left;
+}
+
+.banner-family-badge {
+  width: 150px;
+  height: 150px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+  flex-shrink: 0;
+}
+
+/* =========================================
+   FILTER BAR & HERO BANNER
+========================================= */
+
+.gold-filter-bar {
+  background-color: #ffc700;
+  padding: 14px 30px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.filter-btn-dark {
+  padding: 8px 16px;
+  background-color: #000;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.filter-select {
+  padding: 8px 12px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  background-color: #fff;
+  color: #000;
+  font-weight: 500;
+}
+
+.filter-btn-gold {
+  padding: 8px 20px;
+  background-color: #141414;
+  color: #ffc700;
+  border: none;
+  border-radius: 4px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.hero-banner {
+  margin: 30px auto;
+  width: 90%;
+  max-width: 1200px;
+  background-color: #1a1a1a;
+  border: 1px solid #333;
+  border-left: 6px solid #8b0000;
+  border-radius: 8px;
+  padding: 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+/* =========================================
+   STATUS PAGE
+========================================= */
+
+.status-page-container {
+  padding: 50px 20px;
+  text-align: center;
+  background-color: #121212;
+  min-height: 70vh;
+}
+
+.status-page-container h2 {
+  color: #ffc700;
+  margin-bottom: 20px;
+}
+
+.status-card {
+  background-color: #1a1a1a !important;
+  border: 1px solid #333 !important;
+  color: #ffffff !important;
+  padding: 30px;
+  margin: 20px auto;
+  width: 100%;
+  max-width: 500px;
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.7);
+  text-align: left;
+}
+
+.status-card p {
+  margin: 12px 0;
+  color: #e0e0e0 !important;
+  font-size: 1.05rem;
+}
+
+.status-card strong {
+  color: #ffc700;
+}
+
+/* =========================================
+   BOOTSTRAP DARK THEME OVERRIDES
+========================================= */
+
+.card {
+  background-color: #1a1a1a !important;
+  color: #ffffff !important;
+  border: 1px solid #333333 !important;
+}
+
+.card .card-title,
+.card .card-text {
+  color: #ffffff !important;
+}
+
+.card .text-muted {
+  color: #a0a0a0 !important;
+}
+
+.btn-outline-primary {
+  color: #ffc700 !important;
+  border-color: #ffc700 !important;
+}
+
+.btn-outline-primary:hover {
+  background-color: #ffc700 !important;
+  color: #000000 !important;
+}
+
+/* =========================================
+   HOME MOVIE CAROUSEL - ORIGINAL FRAME
+========================================= */
+
 .home-movie-carousel {
   position: relative;
   display: flex;
@@ -517,121 +622,995 @@ footer,
   background: #ffc700;
 }
 
-@media (max-width: 640px) {
+/* =========================================
+   HOME CAROUSEL - POSTER AND CONTENT VERSION
+   Kept as a later override from your original CSS
+========================================= */
+
+.home-movie-carousel {
+  position: relative;
+  width: 100%;
+  height: 430px;
+  overflow: hidden;
+  background: #080808;
+  border-radius: 12px;
+}
+
+.home-carousel-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+
+.home-carousel-poster-fallback {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #111;
+}
+
+.home-carousel-poster-blur {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(25px) brightness(0.35);
+  transform: scale(1.1);
+}
+
+.home-carousel-poster-main {
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  margin: 0 auto;
+}
+
+.home-carousel-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.68) 38%,
+    rgba(0, 0, 0, 0.25) 72%,
+    rgba(0, 0, 0, 0.08) 100%
+  );
+}
+
+.home-carousel-copy {
+  position: absolute;
+  z-index: 3;
+  left: 5%;
+  bottom: 40px;
+  width: 55%;
+  max-width: 700px;
+  color: #ffffff;
+}
+
+.home-carousel-category {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #e50914;
+  margin-bottom: 10px;
+}
+
+.home-carousel-copy h1 {
+  font-size: clamp(24px, 3vw, 42px);
+  line-height: 1.1;
+  margin: 0 0 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.home-carousel-overview {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #e0e0e0;
+  max-width: 550px;
+  margin-bottom: 15px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.home-carousel-age {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  margin-right: 8px;
+  margin-bottom: 10px;
+  color: #000000;
+}
+
+.home-carousel-content {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 15px;
+}
+
+.home-carousel-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  backdrop-filter: blur(5px);
+}
+
+/* Carousel ticket button */
+
+.home-carousel-details {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 22px;
+  border: none;
+  border-radius: 5px;
+  background: #ffd700;
+  color: #000000;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.home-carousel-details:hover {
+  background: #f0c000;
+  color: #000000;
+  transform: translateY(-2px);
+}
+
+/* Carousel arrows */
+
+.home-carousel-arrow {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-size: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.home-carousel-arrow:hover {
+  background: rgba(229, 9, 20, 0.9);
+}
+
+.home-carousel-arrow.left {
+  left: 15px;
+}
+
+.home-carousel-arrow.right {
+  right: 15px;
+}
+
+/* Carousel dots */
+
+.home-carousel-dots {
+  position: absolute;
+  z-index: 5;
+  bottom: 15px;
+  right: 30px;
+  display: flex;
+  gap: 8px;
+}
+
+.home-carousel-dots button {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.home-carousel-dots button.active {
+  background: #ffd700;
+  transform: scale(1.25);
+}
+
+/* =========================================
+   RIO CINEMA - TWO COLUMN FEATURED CAROUSEL
+========================================= */
+
+.home-movie-carousel {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 600px !important;
+  max-height: none !important;
+  padding: 45px 65px 85px !important;
+  box-sizing: border-box;
+  overflow: hidden !important;
+  background: #080808;
+}
+
+/* Background */
+.home-movie-carousel > .home-carousel-image,
+.home-movie-carousel > .home-carousel-shade {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.home-movie-carousel > .home-carousel-image {
+  object-fit: cover;
+}
+
+.home-movie-carousel > .home-carousel-shade {
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.95),
+    rgba(0, 0, 0, 0.8) 55%,
+    rgba(0, 0, 0, 0.35)
+  );
+}
+
+/* Main content */
+.home-movie-carousel > .home-carousel-copy {
+  position: relative !important;
+  inset: auto !important;
+  z-index: 3;
+
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr);
+  grid-template-rows: auto auto auto auto auto;
+  align-items: start;
+  column-gap: 35px;
+  row-gap: 12px;
+
+  width: 100% !important;
+  max-width: 1050px !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  color: #fff;
+}
+
+/* Left column */
+.home-carousel-kicker {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.home-carousel-category {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.home-carousel-copy h1 {
+  grid-column: 1;
+  grid-row: 3;
+  margin: 0 !important;
+  font-size: clamp(28px, 4vw, 48px);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.home-carousel-overview {
+  grid-column: 1;
+  grid-row: 4;
+  display: block !important;
+  max-width: 100%;
+  max-height: none !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  -webkit-line-clamp: unset !important;
+  line-height: 1.6;
+}
+
+/* Right column */
+.home-carousel-age {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+  margin: 0 !important;
+  width: 100%;
+  height: auto !important;
+  color: white;
+}
+
+.home-carousel-content {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  display: block !important;
+  width: 100%;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+
+.home-carousel-warnings {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.home-carousel-warning-badge {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+
+.home-carousel-no-warnings {
+  display: inline-block;
+}
+
+/* Ticket button */
+.home-carousel-details {
+  grid-column: 2;
+  grid-row: 4;
+  position: relative !important;
+  display: inline-flex !important;
+  justify-self: start;
+  align-self: start;
+  width: fit-content;
+  margin: 5px 0 0 !important;
+  z-index: 4;
+}
+
+/* Navigation */
+.home-carousel-arrow {
+  z-index: 5;
+}
+
+.home-carousel-dots {
+  z-index: 5;
+  bottom: 20px;
+}
+
+/* Mobile: stack everything */
+@media (max-width: 768px) {
   .home-movie-carousel {
-    width: calc(100% - 20px);
-    min-height: 400px;
-    margin: 16px auto 24px;
-    padding: 28px 52px 60px;
-    border-width: 6px;
-    border-bottom-width: 10px;
-    border-radius: 8px;
+    min-height: 0 !important;
+    padding: 35px 25px 85px !important;
   }
 
-  .home-carousel-copy {
-    width: 100%;
+  .home-movie-carousel > .home-carousel-copy {
+    display: flex !important;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100% !important;
+  }
+
+  .home-carousel-copy h1 {
+    font-size: 30px;
   }
 
   .home-carousel-overview {
-    -webkit-line-clamp: 2;
+    font-size: 14px;
   }
 
-  .home-carousel-prev {
-    left: 8px;
+  .home-carousel-age,
+  .home-carousel-content,
+  .home-carousel-details {
+    width: 100%;
   }
 
-  .home-carousel-next {
-    right: 8px;
+  .home-carousel-details {
+    width: fit-content;
+  }
+
+  .home-carousel-arrow {
+    top: auto;
+    bottom: 15px;
+    transform: none;
   }
 }
 
-/* --- Gold Nav Link Styling --- */
-nav .gold-nav-link,
-a.gold-nav-link {
-  color: #ffc700 !important;
-  font-weight: 500;
-  text-decoration: none;
+/* Show the complete movie backdrop */
+.home-carousel-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
+  object-position: center center;
 }
 
-nav .gold-nav-link:hover,
-a.gold-nav-link:hover {
-  color: #ffde61 !important;
+/* Keep the background dark where the image doesn't fill the area */
+.home-movie-carousel {
+  background: #080808;
 }
 
-/* --- Curtain Banner Layout with Badge --- */
-.banner-content-wrapper {
+/* =========================================
+   HOME PAGE CONTAINER
+========================================= */
+
+.home-page-container {
+  width: 96%;
+  max-width: 1600px;
+  margin: 30px auto;
+  padding: 25px;
+  box-sizing: border-box;
+  background-color: #292929;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+}
+
+.home-carousel-wrapper,
+.home-movie-list {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.home-page-container .home-movie-carousel {
+  width: 100%;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* =========================================
+   MOVIE GRID CARD LAYOUT
+========================================= */
+
+.movie-grid-card {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  background-color: #1a1a1a !important;
+  border: 1px solid #333 !important;
+  color: #ffffff !important;
+}
+
+/* Movie poster */
+
+.movie-grid-poster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: #303030;
+}
+
+.movie-grid-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Movie information */
+
+.movie-grid-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.movie-grid-release {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.movie-grid-certification {
+  width: 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.movie-grid-age-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #303030;
+  border: 2px solid #111;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 20px;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.movie-grid-age-label {
+  display: block;
+  margin-top: 5px;
+  color: #a0a0a0;
+  font-size: 10px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* Ticket button */
+
+.movie-grid-ticket-button {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px auto 0;
+  padding: 9px 20px;
+  background: #ffc700;
+  color: #000000 !important;
+  border-radius: 4px;
+  text-align: center;
+  text-decoration: none !important;
+  font-weight: 800;
+  font-size: 13px;
+  text-transform: uppercase;
+  transition: background 0.2s ease;
+}
+
+.movie-grid-ticket-button:hover {
+  background: #e6b300;
+  color: #000000 !important;
+}
+
+/* Horizontal card layout */
+
+.movie-grid-card {
+  display: grid !important;
+  grid-template-columns: 55% minmax(0, 1fr);
+  grid-template-rows: auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  align-items: stretch;
+}
+
+.movie-grid-poster {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  max-width: none;
+  aspect-ratio: 2 / 3;
+  position: relative;
+  overflow: hidden;
+  background: #202020;
+}
+
+.movie-grid-poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.movie-grid-body {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  padding: 10px !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.movie-grid-title {
+  font-size: 1rem;
+  line-height: 1.2;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.movie-grid-release {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.movie-grid-certification {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
   width: 100%;
 }
 
-.banner-text {
+.movie-grid-age-badge {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.movie-grid-age-label {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.movie-grid-warning-heading {
+  color: #ffc700;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.movie-grid-warnings .badge {
+  font-size: 0.65rem;
+  padding: 4px 6px;
+  white-space: normal;
   text-align: left;
 }
 
-.banner-family-badge {
-  width: 150px;
-  height: 150px;
-  object-fit: contain;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
-  flex-shrink: 0;
+.movie-grid-description {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-@media (max-width: 768px) {
-  .banner-content-wrapper {
-    flex-direction: column;
-    justify-content: center;
-    text-align: center;
-    gap: 20px;
-  }
-
-  .banner-text {
-    text-align: center;
-  }
-
-  .banner-family-badge {
-    width: 120px;
-    height: 120px;
-  }
-}
-
-/* --- Footer Logo Badge --- */
-.footer-badge-logo {
-  width: 130px;
-  height: 130px;
-  object-fit: contain;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
-}
-
-/* --- Gold Carousel-Style Button for Movie Grid --- */
-.btn-gold-carousel {
-  display: block;
-  width: 100%;
-  background-color: #ffc700;
-  color: #000000;
-  font-weight: 800;
-  font-size: 0.95rem;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
+.movie-grid-ticket-button {
+  display: inline-block;
+  align-self: center;
+  width: fit-content;
+  margin-top: auto;
+  padding: 7px 10px;
+  border-radius: 5px;
+  background: #ffc107;
+  color: #212529;
+  font-size: 0.72rem;
+  font-weight: 700;
   text-decoration: none;
-  padding: 10px 20px;
-  border-radius: 4px;
+  text-align: center;
+}
+
+.movie-grid-ticket-button:hover {
+  background: #e0a800;
+  color: #212529;
+}
+
+/* Movie card frame */
+
+.movie-grid-card {
+  border: 1px solid #666 !important;
+  border-radius: 6px;
+  background-color: #292929;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
   transition:
-    background-color 0.2s ease-in-out,
-    transform 0.1s ease-in-out;
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.btn-gold-carousel:hover {
-  background-color: #e6b300;
-  color: #000000;
+.movie-grid-card:hover {
+  border-color: #aaa !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* Movie card frame with minimum height */
+
+.movie-grid-card {
+  border: 1px solid #666 !important;
+  border-radius: 6px;
+  background-color: #292929;
+  overflow: hidden;
+  min-height: 300px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.movie-grid-card:hover {
+  border-color: #aaa !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* Final horizontal card proportions */
+
+.movie-grid-card {
+  display: grid !important;
+  grid-template-columns: 45% minmax(0, 1fr);
+  grid-template-rows: auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.movie-grid-poster {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  max-width: none;
+  aspect-ratio: 2 / 3;
+  position: relative;
+  overflow: hidden;
+  background: #202020;
+}
+
+.movie-grid-poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.movie-grid-body {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  padding: 14px !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* Title */
+
+.movie-grid-title {
+  font-size: 1rem;
+  line-height: 1.25;
+  margin: 0 0 2px;
+  overflow-wrap: anywhere;
+}
+
+/* Release date */
+
+.movie-grid-release {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #c0c0c0;
+  font-weight: 700;
+}
+
+.movie-grid-release span {
+  color: #c0c0c0 !important;
+  font-weight: 700;
+  font-size: 0.85rem !important;
+}
+
+/* Certification */
+
+.movie-grid-certification {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 3px;
+}
+
+.movie-grid-age-badge {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.movie-grid-age-label {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Content warnings */
+
+.movie-grid-warnings {
+  margin-top: 12px;
+  width: 100%;
+}
+
+.movie-grid-warning-heading {
+  color: #ffc700;
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 7px;
+}
+
+.movie-grid-warnings .badge {
+  font-size: 0.72rem;
+  padding: 5px 8px;
+  white-space: normal;
+  text-align: left;
+}
+
+/* Description */
+
+.movie-grid-description {
+  font-size: 0.88rem;
+  line-height: 1.45;
+  margin-top: auto;
+  margin-bottom: 10px;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Compact ticket button */
+
+.movie-grid-ticket-button {
+  display: inline-block;
+  align-self: center;
+  width: fit-content;
+  margin-top: 0;
+  padding: 7px 13px;
+  border-radius: 5px;
+  background: #ffc107;
+  color: #212529;
+  font-size: 0.75rem;
+  font-weight: 700;
   text-decoration: none;
+  text-align: center;
 }
 
-/* --- Ticket Confirmation Component Styles --- */
+.movie-grid-ticket-button:hover {
+  background: #e0a800;
+  color: #212529;
+}
+
+/* Prominent movie title */
+
+.movie-grid-title {
+  font-size: 1.3rem !important;
+  font-weight: 800 !important;
+  line-height: 1.25;
+  color: #ffffff !important;
+  margin-bottom: 5px;
+  letter-spacing: 0.2px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.movie-grid-title::after {
+  content: "";
+  display: block;
+  width: 38px;
+  height: 2px;
+  background-color: #ffc107;
+  margin-top: 7px;
+  border-radius: 2px;
+}
+
+/* Release date label */
+
+.movie-grid-release {
+  background-color: #651414;
+  padding: 7px 10px;
+  border-radius: 5px;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  width: fit-content;
+}
+
+.movie-grid-release span {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* Burnt amber release date */
+
+.movie-grid-release {
+  background-color: #78350f;
+  padding: 7px 10px;
+  border-radius: 5px;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  width: fit-content;
+}
+
+.movie-grid-release span {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* Final title sizing and alignment */
+
+.movie-grid-title {
+  min-height: 3.5rem;
+  margin-bottom: 14px !important;
+  font-size: 1.3rem !important;
+  font-weight: 800 !important;
+  line-height: 1.25;
+  color: #ffffff !important;
+  letter-spacing: 0.2px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Final release date styling */
+
+.movie-grid-release {
+  margin-top: 0;
+  flex-shrink: 0;
+  background-color: #78350f;
+  padding: 7px 10px;
+  border-radius: 5px;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  width: fit-content;
+}
+
+.movie-grid-release span {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* =========================================
+   TICKET CONFIRMATION
+========================================= */
+
 .ticket-poster {
   width: 75px;
   height: 110px;
@@ -656,7 +1635,10 @@ a.gold-nav-link:hover {
   opacity: 0.6 !important;
 }
 
-/* --- ShowtimeSelector Styles --- */
+/* =========================================
+   SHOWTIME SELECTOR
+========================================= */
+
 .showtime-card-btn {
   min-width: 220px;
   color: #fff !important;
@@ -672,7 +1654,10 @@ a.gold-nav-link:hover {
   border: 2px solid #ffc107 !important;
 }
 
-/* --- SeatSelection Styles --- */
+/* =========================================
+   SEAT SELECTION
+========================================= */
+
 .seat-selection-container {
   background: linear-gradient(135deg, #2a0000 0%, #0d0000 100%);
   box-shadow: 0 8px 25px rgba(139, 0, 0, 0.4);
@@ -697,7 +1682,153 @@ a.gold-nav-link:hover {
   font-size: 0.75rem;
 }
 
-/* --- LoginPage Styles --- */
+/* Cinema seat components */
+
+.cinema-seat-wrapper {
+  width: 38px;
+  height: 38px;
+  transition: transform 0.15s ease;
+}
+
+.cinema-seat-wrapper.is-selected {
+  transform: scale(1.1);
+}
+
+.cinema-seat-label-text {
+  position: absolute;
+  bottom: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.row-label-num {
+  width: 28px;
+}
+
+.seat-action-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* Final cinema booking UI */
+
+.seat-selection-container {
+  background-color: #121212 !important;
+  border-radius: 12px;
+  max-width: 750px;
+  margin: 0 auto;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6) !important;
+}
+
+.screen-banner-box {
+  width: 70% !important;
+  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+  color: #0f172a !important;
+  letter-spacing: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  border-bottom: 5px solid #3b82f6;
+  border-radius: 4px 4px 12px 12px;
+  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+  text-align: center;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Fade-in animation */
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.25s ease-out forwards;
+}
+
+/* Seat icon wrapper and states */
+
+.cinema-seat-wrapper {
+  width: 38px;
+  height: 38px;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.cinema-seat-wrapper.is-selected {
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 4px rgba(255, 193, 7, 0.6));
+}
+
+.row-label-num {
+  width: 28px;
+  text-align: right;
+  font-size: 14px;
+}
+
+.seat-action-btn {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+/* Tight seat spacing */
+
+.seat-row-tight {
+  gap: 1.5px !important;
+}
+
+/* Final seat spacing and sizing */
+
+.seat-action-btn {
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  line-height: 1 !important;
+}
+
+.cinema-seat-wrapper {
+  width: 40px !important;
+  height: 40px !important;
+  margin: 0 !important;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.cinema-seat-wrapper.is-selected {
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 4px rgba(255, 193, 7, 0.6));
+  z-index: 2;
+}
+
+.cinema-seat-label-text {
+  position: absolute;
+  bottom: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cinema-seat-row {
+  display: flex !important;
+  gap: 3px !important;
+  align-items: center !important;
+}
+
+/* =========================================
+   LOGIN PAGE
+========================================= */
+
 .login-page-container {
   padding: 40px;
   max-width: 400px;
@@ -761,7 +1892,10 @@ a.gold-nav-link:hover {
   background-color: #e6b300;
 }
 
-/* --- UserMenu & Header Isolation Styles --- */
+/* =========================================
+   USER MENU & HEADER ISOLATION
+========================================= */
+
 .user-menu-container {
   display: flex;
   align-items: center;
@@ -825,21 +1959,37 @@ a.gold-nav-link:hover {
   gap: 16px;
 }
 
-/* --- Global Layout Container --- */
-.app-layout {
-  font-family: Arial, sans-serif;
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  background-color: #f4f6f9;
-  color: #333;
+.header-usermenu-wrapper a,
+.header-usermenu-wrapper button {
+  color: #ffc700 !important;
 }
 
-.app-content {
-  flex: 1;
+.header-usermenu-wrapper .user-menu-logout-btn {
+  color: #ffc700 !important;
+  background: transparent !important;
+  border: 1px solid #ffc700 !important;
 }
 
-/* --- Shared Page & Dashboard Styles --- */
+.header-usermenu-wrapper .user-menu-dashboard-btn {
+  color: #000000 !important;
+  background: #ffc700 !important;
+  border: none !important;
+  font-weight: bold !important;
+}
+
+.header-usermenu-wrapper .user-menu-info {
+  color: #ffc700 !important;
+}
+
+.header-usermenu-wrapper .user-menu-icon-btn svg {
+  fill: #ffc700 !important;
+  stroke: none !important;
+}
+
+/* =========================================
+   SHARED PAGE & DASHBOARD STYLES
+========================================= */
+
 .page-container {
   padding: 2.5rem 1.5rem;
   max-width: 900px;
@@ -939,35 +2089,10 @@ a.gold-nav-link:hover {
   font-weight: 700 !important;
 }
 
-/* --- Header UserMenu Isolation & Button Overrides --- */
-.header-usermenu-wrapper a,
-.header-usermenu-wrapper button {
-  color: #ffc700 !important;
-}
+/* =========================================
+   CORPORATE PRIVATE SCREENING BOOKING
+========================================= */
 
-.header-usermenu-wrapper .user-menu-logout-btn {
-  color: #ffc700 !important;
-  background: transparent !important;
-  border: 1px solid #ffc700 !important;
-}
-
-.header-usermenu-wrapper .user-menu-dashboard-btn {
-  color: #000000 !important;
-  background: #ffc700 !important;
-  border: none !important;
-  font-weight: bold !important;
-}
-
-.header-usermenu-wrapper .user-menu-info {
-  color: #ffc700 !important;
-}
-
-.header-usermenu-wrapper .user-menu-icon-btn svg {
-  fill: #ffc700 !important;
-  stroke: none !important;
-}
-
-/* Corporate private screening request */
 .corporate-booking {
   min-height: 70vh;
   padding-bottom: 56px;
@@ -1090,20 +2215,6 @@ a.gold-nav-link:hover {
   background: #e6b400;
 }
 
-@media (max-width: 640px) {
-  .corporate-booking-card {
-    padding: 20px 16px;
-  }
-
-  .corporate-booking-form {
-    grid-template-columns: 1fr;
-  }
-
-  .corporate-booking-form .full-width {
-    grid-column: auto;
-  }
-}
-
 .private-screening-movie {
   display: flex;
   align-items: center;
@@ -1119,171 +2230,8 @@ a.gold-nav-link:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
-/* --- Cinema Seat Component Styles --- */
-.cinema-seat-wrapper {
-  width: 38px;
-  height: 38px;
-  transition: transform 0.15s ease;
-}
-
-.cinema-seat-wrapper.is-selected {
-  transform: scale(1.1);
-}
-
-.cinema-seat-label-text {
-  position: absolute;
-  bottom: 7px;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  pointer-events: none;
-}
-
-.row-label-num {
-  width: 28px;
-}
-
-.seat-action-btn {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-/* --- Cinema Booking UI & Seat Selection Styles --- */
-
-.seat-selection-container {
-  background-color: #121212 !important;
-  border-radius: 12px;
-  max-width: 750px;
-  margin: 0 auto;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6) !important;
-}
-
-.screen-banner-box {
-  width: 70% !important;
-  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
-  color: #0f172a !important;
-  letter-spacing: 6px;
-  font-size: 13px;
-  font-weight: 800;
-  border-bottom: 5px solid #3b82f6;
-  border-radius: 4px 4px 12px 12px;
-  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
-  text-align: center;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-/* Fade-in animation for component mount */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.25s ease-out forwards;
-}
-
-/* Seat icon wrapper and states */
-.cinema-seat-wrapper {
-  width: 38px;
-  height: 38px;
-  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.cinema-seat-wrapper.is-selected {
-  transform: scale(1.12);
-  filter: drop-shadow(0 0 4px rgba(255, 193, 7, 0.6));
-}
-
-.cinema-seat-label-text {
-  position: absolute;
-  bottom: 7px;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  pointer-events: none;
-}
-
-.row-label-num {
-  width: 28px;
-  text-align: right;
-  font-size: 14px;
-}
-
-.seat-action-btn {
-  padding: 0 !important;
-  border: 0 !important;
-  background: transparent !important;
-}
-
-/* Custom ultra-tight seat row gap */
-.seat-row-tight {
-  gap: 1.5px !important;
-}
-
-/* Force zero padding and tight bounds on the seat buttons */
-/* --- Updated Cinema Seat Spacing & Sizing --- */
-
-/* --- Fine-Tuned Cinema Seat Spacing --- */
-
-/* --- Ultra-Compact Cinema Seat Spacing --- */
-
-/* --- Perfect Cinema Seat Spacing --- */
-
-.seat-action-btn {
-  padding: 0 !important;
-  margin: 0 !important;
-  border: 0 !important;
-  background: transparent !important;
-  line-height: 1 !important;
-}
-
-/* Full-sized 40px comfortable seats with zero margins */
-.cinema-seat-wrapper {
-  width: 40px !important;
-  height: 40px !important;
-  margin: 0 !important;
-  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.cinema-seat-wrapper.is-selected {
-  transform: scale(1.12);
-  filter: drop-shadow(0 0 4px rgba(255, 193, 7, 0.6));
-  z-index: 2;
-}
-
-.cinema-seat-label-text {
-  position: absolute;
-  bottom: 8px;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  pointer-events: none;
-}
-
-/* Precise controlled row gap (3px gives a tiny, perfect hair-line space) */
-.cinema-seat-row {
-  display: flex !important;
-  gap: 3px !important;
-  align-items: center !important;
-}
-
-@media (max-width: 900px) {
-  .header-usermenu-wrapper .user-menu-info {
-    display: none !important;
-  }
-}
-
 /* =========================================
-   SHARED CINEMA ADMINISTRATION HEADER
+   ADMINISTRATION HEADER & PAGES
 ========================================= */
 
 .admin-shared-header {
@@ -1353,7 +2301,6 @@ a.gold-nav-link:hover {
   color: #121212 !important;
 }
 
-/* Shared admin page layout */
 .admin-page {
   width: 100%;
   min-height: 100vh;
@@ -1368,7 +2315,6 @@ a.gold-nav-link:hover {
   padding: 0 24px 40px;
 }
 
-/* Admin page headings */
 .admin-page .page-title,
 .admin-page h1.admin-title {
   color: #ffc700 !important;
@@ -1378,8 +2324,200 @@ a.gold-nav-link:hover {
   color: #ccc !important;
 }
 
-/* Responsive admin layout */
+/* Scheduler event colours */
+
+.master-scheduler .ms-event.public {
+  background: linear-gradient(135deg, #3b3000, #211c0c);
+  border-color: #806400;
+  border-left: 5px solid #ffc700;
+}
+
+.master-scheduler .ms-event.private {
+  background: linear-gradient(135deg, #350000, #1c1010);
+  border-color: #750000;
+  border-left: 5px solid #c00000;
+}
+
+/* =========================================
+   COMPACT DESKTOP LAYOUT
+========================================= */
+
+@media (min-width: 769px) {
+  html {
+    font-size: 90%;
+  }
+
+  body {
+    font-size: 0.95rem;
+  }
+
+  header,
+  .cinema-header {
+    padding: 10px 24px;
+    border-bottom-width: 4px !important;
+  }
+
+  .cinema-logo {
+    font-size: 1.2rem;
+  }
+
+  .cinema-curtain-banner {
+    padding: 35px 20px;
+    margin-bottom: 25px;
+  }
+
+  .banner-family-badge {
+    width: 125px;
+    height: 125px;
+  }
+
+  .home-page-container {
+    width: 96%;
+    max-width: 1700px;
+    padding: 20px;
+    margin: 22px auto;
+    gap: 18px;
+  }
+
+  .home-page-container .home-movie-carousel {
+    width: 100%;
+    height: 400px;
+    min-height: 0;
+    padding: 35px;
+    margin: 0 auto;
+  }
+
+  .home-carousel-copy h1 {
+    font-size: clamp(24px, 2.8vw, 34px);
+  }
+
+  .home-carousel-overview {
+    font-size: 13px;
+    line-height: 1.45;
+    margin-bottom: 14px;
+  }
+
+  .home-carousel-details {
+    padding: 9px 18px;
+    font-size: 12px;
+  }
+
+  footer,
+  .cinema-footer {
+    padding: 22px 16px;
+    font-size: 0.9rem;
+  }
+
+  .page-container {
+    padding: 2rem 1.25rem;
+  }
+
+  .status-page-container {
+    padding: 35px 20px;
+  }
+
+  .status-card {
+    padding: 24px;
+  }
+
+  .admin-shared-header-inner {
+    padding: 18px 22px 14px;
+  }
+
+  .admin-page-content {
+    padding-bottom: 30px;
+  }
+}
+
+/* =========================================
+   RESPONSIVE STYLES
+========================================= */
+
+@media (max-width: 900px) {
+  .header-usermenu-wrapper .user-menu-info {
+    display: none !important;
+  }
+}
+
 @media (max-width: 768px) {
+  .banner-content-wrapper {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 20px;
+  }
+
+  .banner-text {
+    text-align: center;
+  }
+
+  .banner-family-badge {
+    width: 120px;
+    height: 120px;
+  }
+
+  .home-page-container {
+    width: 100%;
+    margin: 15px auto;
+    padding: 12px;
+    border-radius: 0;
+    gap: 18px;
+  }
+
+  .home-movie-carousel {
+    height: 300px;
+    border-radius: 8px;
+  }
+
+  .home-carousel-copy {
+    left: 5%;
+    bottom: 30px;
+    width: 75%;
+  }
+
+  .home-carousel-copy h1 {
+    font-size: 25px;
+  }
+
+  .home-carousel-overview {
+    font-size: 12px;
+    -webkit-line-clamp: 2;
+    max-width: 100%;
+  }
+
+  .home-carousel-warning {
+    font-size: 10px;
+    padding: 4px 7px;
+  }
+
+  .home-carousel-details {
+    padding: 9px 16px;
+    font-size: 12px;
+  }
+
+  .home-carousel-arrow {
+    width: 32px;
+    height: 32px;
+    font-size: 20px;
+  }
+
+  .home-carousel-arrow.left {
+    left: 8px;
+  }
+
+  .home-carousel-arrow.right {
+    right: 8px;
+  }
+
+  .home-carousel-dots {
+    bottom: 10px;
+    right: 15px;
+  }
+
+  .home-page-container .home-movie-carousel {
+    min-height: 0;
+  }
+
   .admin-shared-header-inner {
     padding: 18px 16px 14px;
   }
@@ -1402,7 +2540,129 @@ a.gold-nav-link:hover {
   }
 }
 
+@media (max-width: 767px) {
+  .footer-social-icons {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-movie-carousel {
+    width: calc(100% - 20px);
+    min-height: 400px;
+    margin: 16px auto 24px;
+    padding: 28px 52px 60px;
+    border-width: 6px;
+    border-bottom-width: 10px;
+    border-radius: 8px;
+  }
+
+  .home-carousel-copy {
+    width: 100%;
+  }
+
+  .home-carousel-overview {
+    -webkit-line-clamp: 2;
+  }
+
+  .home-carousel-prev {
+    left: 8px;
+  }
+
+  .home-carousel-next {
+    right: 8px;
+  }
+
+  .corporate-booking-card {
+    padding: 20px 16px;
+  }
+
+  .corporate-booking-form {
+    grid-template-columns: 1fr;
+  }
+
+  .corporate-booking-form .full-width {
+    grid-column: auto;
+  }
+}
+
 @media (max-width: 480px) {
+  .home-movie-carousel {
+    height: 230px;
+    border-radius: 5px;
+  }
+
+  .home-carousel-copy {
+    left: 15px;
+    bottom: 25px;
+    width: 85%;
+  }
+
+  .home-carousel-category {
+    font-size: 9px;
+    letter-spacing: 1px;
+    margin-bottom: 5px;
+  }
+
+  .home-carousel-copy h1 {
+    font-size: 20px;
+    margin-bottom: 7px;
+  }
+
+  .home-carousel-overview {
+    font-size: 11px;
+    line-height: 1.3;
+    -webkit-line-clamp: 2;
+    margin-bottom: 8px;
+  }
+
+  .home-carousel-age {
+    height: 23px;
+    min-width: 23px;
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+
+  .home-carousel-content {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .home-carousel-warning {
+    font-size: 9px;
+    padding: 3px 6px;
+  }
+
+  .home-carousel-details {
+    padding: 8px 13px;
+    font-size: 10px;
+  }
+
+  .home-carousel-arrow {
+    width: 27px;
+    height: 27px;
+    font-size: 18px;
+  }
+
+  .home-carousel-arrow.left {
+    left: 5px;
+  }
+
+  .home-carousel-arrow.right {
+    right: 5px;
+  }
+
+  .home-carousel-dots {
+    gap: 5px;
+    bottom: 8px;
+    right: 10px;
+  }
+
+  .home-carousel-dots button {
+    width: 7px;
+    height: 7px;
+  }
+
   .admin-navigation {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1414,16 +2674,468 @@ a.gold-nav-link:hover {
   }
 }
 
-.master-scheduler .ms-event.public {
-  background: linear-gradient(135deg, #3b3000, #211c0c);
-  border-color: #806400;
-  border-left: 5px solid #ffc700;
+@media (max-width: 360px) {
+  .home-movie-carousel {
+    height: 210px;
+  }
+
+  .home-carousel-copy {
+    width: 90%;
+    bottom: 20px;
+  }
+
+  .home-carousel-copy h1 {
+    font-size: 18px;
+  }
+
+  .home-carousel-overview {
+    font-size: 10px;
+  }
 }
 
-.master-scheduler .ms-event.private {
-  background: linear-gradient(135deg, #350000, #1c1010);
-  border-color: #750000;
-  border-left: 5px solid #c00000;
+/* =========================================
+   FINAL HEADER TYPOGRAPHY OVERRIDES
+========================================= */
+
+.cinema-header nav .gold-nav-link,
+.cinema-header nav .nav-link {
+  font-size: 1.2em !important;
+  font-weight: 700;
+}
+
+.movies-dropdown-link {
+  font-size: 1.2em !important;
+  font-weight: 600;
+}
+
+.header-usermenu-wrapper {
+  font-size: 1.2em !important;
+  font-weight: 600;
+}
+
+.header-usermenu-wrapper button,
+.header-usermenu-wrapper a,
+.header-usermenu-wrapper .dropdown-item {
+  font-size: 1.2em !important;
+  font-weight: 600;
+}
+
+.cinema-header nav {
+  gap: 24px !important;
+}
+
+.user-menu-info {
+  font-size: 1.3rem !important;
+  font-weight: 700 !important;
+  color: #ffc107 !important;
+}
+
+.user-menu-dashboard-btn {
+  font-size: 1.2rem !important;
+  font-weight: 700 !important;
+}
+
+.user-menu-logout-btn {
+  font-size: 1.2rem !important;
+  font-weight: 700 !important;
+}
+
+.user-menu-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Rio Cinema branding */
+
+.cinema-logo {
+  font-size: 1.2em !important;
+  font-weight: 800 !important;
+  letter-spacing: 1px;
+}
+
+/* Keep both logos aligned */
+.banner-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  flex-shrink: 0;
+}
+
+/* New Dolby Atmos logo */
+.banner-atmos-logo {
+  width: 130px;
+  height: 75px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* Preserve the original family logo size */
+.banner-family-badge {
+  width: 130px; /* Change this to your ORIGINAL existing width */
+  height: auto;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.banner-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+}
+
+.banner-atmos-logo {
+  transform: translateX(-100px);
+}
+
+/* KAVI content information - uniform crystal grey */
+.movie-content-badge {
+  background-color: #dde3e8 !important;
+  color: #111111 !important;
+  font-weight: 700 !important;
+  border: none !important;
+  padding: 6px 10px;
+  box-shadow: none !important;
+}
+
+/* Release date - remove background */
+.movie-grid-release {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+/* Crystal metallic movie titles */
+.movie-grid-title {
+  color: #c5cbd2 !important;
+  font-weight: 800 !important;
+  text-shadow:
+    0 1px 1px rgba(255, 255, 255, 0.35),
+    0 0 5px rgba(210, 220, 230, 0.25),
+    0 0 12px rgba(180, 195, 210, 0.12) !important;
+}
+
+/* Movie titles - solid bold grey */
+.movie-grid-card .movie-grid-title {
+  color: #a6a6a6 !important;
+  -webkit-text-fill-color: #a6a6a6 !important;
+  font-weight: 900 !important;
+  text-shadow: none !important;
+  letter-spacing: 0.2px;
+}
+
+/* ==========================================
+   CAROUSEL KAVI CONTENT BADGES
+   Match MovieCard crystal grey style
+========================================== */
+
+.home-movie-carousel .home-carousel-warning-badge,
+.home-movie-carousel .movie-content-badge {
+  background-color: #dde3e8 !important;
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  font-weight: 700 !important;
+  border: none !important;
+  border-radius: 50px !important;
+  padding: 6px 10px !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Keep warning layout consistent */
+.home-movie-carousel .home-carousel-warnings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Content information heading */
+.home-movie-carousel .home-carousel-content-title {
+  font-weight: 700;
+}
+
+/* =========================================
+   FINAL FIX — IDENTICAL MOVIE CARD DIMENSIONS
+========================================= */
+
+.movie-grid-card {
+  display: grid !important;
+  grid-template-columns: 45% 55% !important;
+  grid-template-rows: 1fr !important;
+
+  width: 100% !important;
+  height: 340px !important;
+  min-height: 340px !important;
+  max-height: 340px !important;
+
+  overflow: hidden !important;
+  align-items: stretch !important;
+  border-radius: 8px !important;
+}
+
+/* Poster */
+.movie-grid-poster {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+
+  width: 100% !important;
+  height: 340px !important;
+  min-height: 0 !important;
+
+  aspect-ratio: unset !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+.movie-grid-poster img {
+  position: absolute !important;
+  inset: 0 !important;
+
+  width: 100% !important;
+  height: 100% !important;
+
+  object-fit: cover !important;
+  object-position: center !important;
+}
+
+/* Information section */
+.movie-grid-body {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+
+  width: 100% !important;
+  height: 340px !important;
+  min-width: 0 !important;
+
+  padding: 12px !important;
+
+  display: flex !important;
+  flex-direction: column !important;
+
+  overflow: hidden !important;
+  gap: 8px !important;
+}
+
+/* Title */
+.movie-grid-title {
+  min-height: 52px !important;
+  max-height: 52px !important;
+
+  font-size: 1.1rem !important;
+  line-height: 1.25 !important;
+
+  margin: 0 !important;
+
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+
+/* Release date */
+.movie-grid-release {
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+
+/* Age rating */
+.movie-grid-certification {
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+
+/* Content warnings */
+.movie-grid-warnings {
+  flex-shrink: 0 !important;
+  max-height: 75px !important;
+  overflow: hidden !important;
+  margin-top: 4px !important;
+}
+
+/* Description */
+.movie-grid-description {
+  min-height: 0 !important;
+  max-height: 55px !important;
+
+  font-size: 0.78rem !important;
+  line-height: 1.35 !important;
+
+  margin: auto 0 0 0 !important;
+
+  display: -webkit-box !important;
+  -webkit-line-clamp: 3 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+
+/* Ticket button */
+.movie-grid-ticket-button {
+  flex-shrink: 0 !important;
+  align-self: center !important;
+
+  width: 100% !important;
+  margin: 0 !important;
+
+  padding: 8px 5px !important;
+  text-align: center !important;
+}
+
+/* =========================================
+   HOMEPAGE — SHOW CAROUSEL + MOVIES ABOVE FOLD
+========================================= */
+
+@media (min-width: 769px) {
+  .home-page-container {
+    margin: 10px auto !important;
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+
+  .home-page-container .home-movie-carousel {
+    height: 280px !important;
+    min-height: 280px !important;
+    padding: 22px !important;
+    margin: 0 auto 10px !important;
+  }
+}
+/* Main website layout */
+#root {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding-left: 100px;
+  padding-right: 100px;
+  box-sizing: border-box;
+}
+
+/* Smaller screens */
+@media (max-width: 768px) {
+  #root {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+/* Match red curtain width to main content */
+.cinema-curtain-banner {
+  width: 96%;
+  max-width: 1700px;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+/* Header and footer remain full width */
+header,
+.cinema-header,
+footer {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+/* Red curtain matches main content */
+.cinema-curtain-banner {
+  width: 96%;
+  max-width: 1700px;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+/* Force curtain to match the main content width */
+body .cinema-curtain-banner {
+  width: 96% !important;
+  max-width: 1600px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  box-sizing: border-box !important;
+}
+/* =========================================
+   FINAL FIX — HEADER AND FOOTER FULL WIDTH
+========================================= */
+
+header,
+.cinema-header,
+footer,
+.cinema-footer {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  margin-left: calc(50% - 50vw) !important;
+  margin-right: calc(50% - 50vw) !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0;
+}
+/* =========================================
+   FULL-WIDTH HEADER, CURTAIN AND FOOTER
+========================================= */
+
+header,
+.cinema-header,
+footer,
+.cinema-footer,
+.cinema-curtain-banner {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  margin-left: calc(50% - 50vw) !important;
+  margin-right: calc(50% - 50vw) !important;
+  box-sizing: border-box !important;
+}
+
+/* Keep header and footer from shrinking */
+header,
+.cinema-header,
+footer,
+.cinema-footer {
+  flex-shrink: 0;
+}
+
+/* Keep the curtain full width */
+.cinema-curtain-banner {
+  flex-shrink: 0;
+}
+/* FORCE RED CURTAIN TO FULL VIEWPORT WIDTH */
+body .cinema-curtain-banner {
+  display: block !important;
+  position: relative !important;
+  width: 100vw !important;
+  min-width: 100vw !important;
+  max-width: none !important;
+  margin-left: calc(50% - 50vw) !important;
+  margin-right: calc(50% - 50vw) !important;
+  left: auto !important;
+  right: auto !important;
+  box-sizing: border-box !important;
+}
+
+/* Carousel left (65%), Opening Hours right (35%) */
+.home-page-container .home-carousel-wrapper {
+  display: grid !important;
+  grid-template-columns: minmax(0, 75fr) minmax(0, 25fr) !important;
+  gap: 15px;
+  width: 100%;
+  max-width: 100%;
+  align-items: stretch;
+}
+
+.home-carousel-column,
+.home-opening-hours {
+  min-width: 0;
+}
+
+.home-carousel-column .home-movie-carousel {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+}
+
+/* On mobile, stack them vertically */
+@media (max-width: 768px) {
+  .home-page-container .home-carousel-wrapper {
+    grid-template-columns: 1fr !important;
+  }
 }
 
 /* Movie search overlay */
