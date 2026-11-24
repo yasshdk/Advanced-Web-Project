@@ -3338,3 +3338,30 @@ body .cinema-curtain-banner {
   z-index: 0;
 }
 
+
+
+.home-carousel-poster-main {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+
+@media (min-width: 769px) {
+  .home-page-container .home-movie-carousel {
+    height: 420px !important;
+    min-height: 420px !important;
+  }
+}
+
+/* Lighten the overlay so the featured image stands out more. */
+.home-movie-carousel > .home-carousel-shade {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.72) 0%,
+    rgba(0, 0, 0, 0.42) 55%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
+}

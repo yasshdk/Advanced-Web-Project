@@ -302,7 +302,7 @@ export default function MovieCarousel({ category }) {
               : undefined
           }
         >
-          {movie.carouselCategory === "on-screen" ? "BUY TICKET" : "NOTIFY ME"}
+          {movie.carouselCategory === "on-screen" ? "BUY TICKET" : "REMIND ME"}
         </Link>
       </div>
 

@@ -132,10 +132,8 @@ export default function MovieCard({ movie, category }) {
 
           {/* Ticket button */}
           <Link
-            to={isUpcoming ? "#" : `/movies/${movie.id}`}
-            onClick={(e) => {
-              if (isUpcoming) e.preventDefault();
-            }}
+            to={`/movies/${movie.tmdb_id || movie.id}`}
+            state={isUpcoming ? { fromUpcoming: true } : undefined}
             className="movie-grid-ticket-button"
           >
             {isUpcoming ? "REMIND ME" : "BUY TICKET"}
