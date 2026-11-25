@@ -552,3 +552,36 @@ export async function cancelIndividualBooking(bookingId) {
   );
   return readApiResponse(response, "Failed to cancel individual booking");
 }
+
+// --------------------------------------------------
+// USER MOVIE NOTIFICATIONS
+// --------------------------------------------------
+
+// Subscribe the logged-in user to notifications for a movie
+export async function subscribeToMovieNotifications(movieId) {
+  const response = await fetch(`${API_BASE_URL}/api/notifications`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify({ movieId }),
+  });
+
+  return readApiResponse(
+    response,
+    "Failed to subscribe to movie notifications",
+  );
+}
+
+// Check whether the logged-in user subscribed to a specific movie
+export async function checkMovieNotification(movieId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/notifications/movie/${movieId}`,
+    {
+      credentials: "include",
+    },
+  );
+
+  return readApiResponse(response, "Failed to check movie notification");
+}

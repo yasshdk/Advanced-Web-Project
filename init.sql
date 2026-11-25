@@ -1,4 +1,3 @@
-
 -- ============================================================
 -- CINEMA BOOKING SYSTEM - Production-Aligned Init Script
 -- PostgreSQL 15+
@@ -413,7 +412,77 @@ ALTER TABLE public.showtimes
 
 
 -- ============================================================
--- 12. COMMIT
+-- 12. MOVIE NOTIFICATIONS
+-- Registered users can subscribe to a movie and receive an
+-- email when it becomes available for public booking.
+-- ============================================================
+
+CREATE TABLE public.notifications (
+    id serial NOT NULL,
+
+    user_id integer NOT NULL,
+
+    movie_id integer NOT NULL,
+
+    status varchar(20)
+        DEFAULT 'pending' NOT NULL,
+
+    created_at timestamp without time zone
+        DEFAULT CURRENT_TIMESTAMP,
+
+    notified_at timestamp without time zone,
+
+    updated_at timestamp without time zone
+        DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT notifications_pkey PRIMARY KEY (id),
+
+    CONSTRAINT notifications_status_check
+        CHECK (status IN ('pending', 'sent', 'cancelled')),
+
+    CONSTRAINT notifications_user_id_fkey
+        FOREIGN KEY (user_id)
+        REFERENCES public.users(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT notifications_movie_id_fkey
+        FOREIGN KEY (movie_id)
+        REFERENCES public.movies(tmdb_id)
+        ON DELETE CASCADE
+);
+
+-- A user can subscribe to a particular movie only once.
+CREATE UNIQUE INDEX notifications_user_movie_key
+    ON public.notifications USING btree (user_id, movie_id);
+
+-- Quickly find pending subscriptions for a movie.
+CREATE INDEX notifications_pending_movie_idx
+    ON public.notifications USING btree (movie_id)
+    WHERE status = 'pending';
+
+-- ============================================================
+-- Keep updated_at current whenever a notification is modified.
+-- ============================================================
+
+CREATE OR REPLACE FUNCTION public.set_notification_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $function$
+BEGIN
+    NEW.updated_at := CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$function$;
+
+CREATE TRIGGER notifications_updated_at_trigger
+BEFORE UPDATE ON public.notifications
+FOR EACH ROW
+EXECUTE FUNCTION public.set_notification_updated_at();
+
+
+
+-- ============================================================
+-- 13. COMMIT
 -- ============================================================
 
 COMMIT;
