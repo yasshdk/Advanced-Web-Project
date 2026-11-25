@@ -3,7 +3,7 @@
 -- PostgreSQL 15+
 --
 -- Creates a fresh database schema matching the current
--- production structure, including application-specific columns.
+-- production structure, including cashier payment support.
 --
 -- IMPORTANT:
 -- Run only on an empty database.
@@ -105,22 +105,57 @@ CREATE TABLE public.movies (
 
 -- ============================================================
 -- 5. PAYMENTS
+-- Supports:
+--   1. Online Stripe payments
+--   2. Cashier cash payments
+--   3. Cashier physical card-terminal payments
 -- ============================================================
 
 CREATE TABLE public.payments (
     id serial NOT NULL,
-    stripe_payment_intent_id varchar(255) NOT NULL,
-    customer_email varchar(255) NOT NULL,
+
+    -- Stripe reference is NULL for cash and physical card payments.
+    stripe_payment_intent_id varchar(255),
+
+    -- Optional for walk-in customers.
+    customer_email varchar(255),
+
     amount numeric(10,2) NOT NULL,
+
     currency varchar(10) DEFAULT 'usd',
+
     status varchar(50) DEFAULT 'pending',
+
+    -- Payment method used by the customer.
+    payment_method varchar(20)
+        DEFAULT 'stripe' NOT NULL,
+
+    -- Cashier or admin who processed an in-person payment.
+    processed_by_user_id integer,
+
+    -- Optional cash receipt or physical card-terminal reference.
+    external_reference varchar(255),
+
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT payments_pkey PRIMARY KEY (id)
+    CONSTRAINT payments_pkey PRIMARY KEY (id),
+
+    CONSTRAINT payments_payment_method_check
+        CHECK (payment_method IN ('stripe', 'cash', 'card')),
+
+    CONSTRAINT payments_processed_by_user_id_fkey
+        FOREIGN KEY (processed_by_user_id)
+        REFERENCES public.users(id)
+        ON DELETE SET NULL
 );
 
+-- Stripe payment intent IDs must remain unique.
+-- PostgreSQL permits multiple NULL values in a unique index.
 CREATE UNIQUE INDEX payments_stripe_payment_intent_id_key
     ON public.payments USING btree (stripe_payment_intent_id);
+
+CREATE INDEX payments_processed_by_user_id_idx
+    ON public.payments USING btree (processed_by_user_id);
 
 
 -- ============================================================
@@ -224,7 +259,7 @@ WHERE (
 
 -- ============================================================
 -- 9. BOOKINGS
--- Includes target columns and production-specific columns.
+-- Includes public bookings, cashier bookings and reservations.
 -- ============================================================
 
 CREATE TABLE public.bookings (
@@ -234,12 +269,13 @@ CREATE TABLE public.bookings (
     payment_id integer,
 
     seat_number integer NOT NULL,
-    customer_email varchar(255) NOT NULL,
+
+    -- Optional for walk-in customers.
+    customer_email varchar(255),
 
     created_at timestamp without time zone
         DEFAULT CURRENT_TIMESTAMP,
 
-    -- Target booking fields
     status varchar(30)
         DEFAULT 'confirmed' NOT NULL,
 
