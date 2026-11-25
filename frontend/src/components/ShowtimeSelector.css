@@ -1,0 +1,242 @@
+/* ========================================
+   SHOWTIME SELECTOR
+======================================== */
+
+.showtime-selector {
+  width: 100%;
+  padding: 1.25rem;
+  background: #171717;
+  border: 1px solid #383838;
+  border-radius: 12px;
+  color: white;
+}
+
+.showtime-selector__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.showtime-selector__heading h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.showtime-selector__heading span {
+  color: #aaa;
+  font-size: 0.85rem;
+}
+
+/* ========================================
+   HORIZONTAL CALENDAR
+======================================== */
+
+.showtime-calendar {
+  width: 100%;
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+
+.showtime-calendar__scroll {
+  display: flex;
+  gap: 0.65rem;
+  overflow-x: auto;
+  padding: 0.25rem 0 0.85rem;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: #666 #292929;
+}
+
+.showtime-calendar__scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.showtime-calendar__scroll::-webkit-scrollbar-track {
+  background: #292929;
+  border-radius: 10px;
+}
+
+.showtime-calendar__scroll::-webkit-scrollbar-thumb {
+  background: #666;
+  border-radius: 10px;
+}
+
+.showtime-calendar__day {
+  flex: 0 0 76px;
+  min-height: 105px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border: 1px solid #444;
+  border-radius: 10px;
+  background: #242424;
+  color: #999;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.showtime-calendar__day:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.showtime-calendar__day.has-showtimes {
+  color: white;
+  border-color: #666;
+}
+
+.showtime-calendar__day.has-showtimes:hover {
+  border-color: #d49a22;
+  background: #333;
+}
+
+.showtime-calendar__day.is-selected {
+  background: #d49a22;
+  color: #171717;
+  border-color: #d49a22;
+  font-weight: 700;
+}
+
+.showtime-calendar__weekday {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.showtime-calendar__number {
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.showtime-calendar__month {
+  font-size: 0.75rem;
+}
+
+.showtime-calendar__indicator {
+  height: 10px;
+  font-size: 0.55rem;
+  color: #d49a22;
+}
+
+.showtime-calendar__day.is-selected .showtime-calendar__indicator {
+  color: #171717;
+}
+
+/* ========================================
+   SHOWTIME RESULTS
+======================================== */
+
+.showtime-results {
+  border-top: 1px solid #383838;
+  padding-top: 1.25rem;
+}
+
+.showtime-results__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.showtime-results__heading h4 {
+  margin: 0;
+  font-size: 1rem;
+  color: white;
+}
+
+.showtime-results__heading span {
+  color: #aaa;
+  font-size: 0.85rem;
+}
+
+/* ========================================
+   SHOWTIME CARDS
+======================================== */
+
+.showtime-results__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.85rem;
+}
+
+.showtime-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 1rem;
+  border: 1px solid #444;
+  border-radius: 10px;
+  background: #242424;
+  color: white;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.showtime-card:hover {
+  border-color: #d49a22;
+  background: #303030;
+  transform: translateY(-2px);
+}
+
+.showtime-card.is-selected {
+  border: 2px solid #d49a22;
+  background: #3a3020;
+}
+
+.showtime-card__time {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #f5c45c;
+}
+
+.showtime-card__auditorium {
+  font-size: 0.85rem;
+  color: #ccc;
+}
+
+.showtime-card__price {
+  font-weight: 700;
+  color: #65c9e8;
+}
+
+.showtime-card__selected {
+  font-size: 0.75rem;
+  color: #f5c45c;
+  font-weight: 700;
+}
+
+/* ========================================
+   RESPONSIVE
+======================================== */
+
+@media (max-width: 600px) {
+  .showtime-selector {
+    padding: 0.9rem;
+  }
+
+  .showtime-selector__heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .showtime-calendar__day {
+    flex-basis: 68px;
+    min-height: 95px;
+  }
+
+  .showtime-results__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .showtime-results__heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

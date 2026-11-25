@@ -1,0 +1,343 @@
+/* Styles for AdminShowtimeScheduler */
+
+/* Main layout containing the create and existing showtimes columns. */
+.scheduler-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin: 0;
+}
+
+/* Left column containing the create-showtime form. */
+.scheduler-create-column {
+  flex: 1 1 350px;
+  min-width: 300px;
+}
+
+/* Right column containing the existing showtimes list. */
+.scheduler-list-column {
+  flex: 1.4 1 400px;
+  min-width: 300px;
+}
+
+/* Make the scheduler panel fill the available column height. */
+.scheduler-panel {
+  height: 100%;
+  margin-bottom: 0;
+}
+
+/* Heading used for the scheduler sections. */
+.scheduler-heading {
+  margin: 0 0 16px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* Spacing around each form field. */
+.scheduler-field {
+  margin-bottom: 16px;
+}
+
+/* Display form labels on their own lines. */
+.scheduler-field label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+/* Shared styling for the form inputs and select elements. */
+.scheduler-control {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  background: #fff;
+}
+
+/* Help text displayed underneath form fields. */
+.scheduler-help {
+  display: block;
+  margin-top: 4px;
+  color: #6c757d;
+  font-size: 0.85rem;
+}
+
+/* Container displaying the ticket price preview. */
+.price-preview {
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  background: #f8f9fa;
+}
+
+/* Heading inside the price preview. */
+.price-preview h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* Paragraph spacing inside the price preview. */
+.price-preview p {
+  margin: 0 0 4px;
+}
+
+/* Display price information and help text on separate lines. */
+.price-preview strong,
+.price-preview small {
+  display: block;
+}
+
+/* Add spacing above the final ticket price. */
+.price-preview strong {
+  margin-top: 6px;
+}
+
+/* Style the explanatory text in the price preview. */
+.price-preview small {
+  margin-top: 6px;
+  color: #6c757d;
+  font-size: 0.8rem;
+}
+
+/* Styling for the movie runtime information. */
+.scheduler-runtime {
+  margin-bottom: 16px;
+  color: #6c757d;
+  font-size: 0.85rem;
+}
+
+/* Main create-showtime submit button. */
+.scheduler-submit {
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 4px;
+  background: #0d6efd;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Make the submit button appear disabled when unavailable. */
+.scheduler-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* Warning panel displayed when information is unavailable. */
+.warning-panel {
+  margin-bottom: 20px;
+  border-color: #ffeeba;
+  background: #fff3cd;
+  color: #856404;
+}
+
+/* Success message styling. */
+.state-message.success {
+  border-color: #badbcc;
+  background: #d1e7dd;
+  color: #0f5132;
+}
+
+/* Container for the All Dates button and date input. */
+.date-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* All Dates filter button. */
+.date-filter-button {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  border: 1px solid #0d6efd;
+  border-radius: 4px;
+  background: transparent;
+  color: #0d6efd;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Highlight All Dates when it is selected. */
+.date-filter-button.active {
+  background: #0d6efd;
+  color: #fff;
+}
+
+/* Allow the date input to use the remaining available width. */
+.date-filter-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Text showing the number of scheduled showtimes. */
+.scheduler-count {
+  margin-bottom: 16px;
+  color: #6c757d;
+}
+
+/* Message displayed when there are no matching showtimes. */
+.scheduler-empty {
+  color: #6c757d;
+}
+
+/* Group of showtimes belonging to the same date. */
+.scheduler-date-group {
+  margin-bottom: 20px;
+}
+
+/* Heading displaying the date of a showtime group. */
+.scheduler-date-heading {
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #dee2e6;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* Arrange showtime cards vertically. */
+.scheduler-showtime-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Individual showtime card. */
+.scheduler-showtime-card {
+  padding: 12px;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  background: #fff;
+}
+
+/* Arrange the movie title and price inside a card. */
+.showtime-card-topline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Movie title styling. */
+.showtime-card-topline strong {
+  font-size: 0.95rem;
+}
+
+/* Ticket price styling. */
+.showtime-price {
+  color: #198754;
+  font-weight: 600;
+}
+
+/* Auditorium and screening time information. */
+.showtime-auditorium,
+.showtime-time {
+  margin-top: 4px;
+  font-size: 0.85rem;
+}
+
+/* Use a softer colour for the auditorium name. */
+.showtime-auditorium {
+  color: #6c757d;
+}
+
+/* Position the delete button on the right side of the card. */
+.showtime-delete-row {
+  margin-top: 12px;
+  text-align: right;
+}
+
+/* Delete-showtime button. */
+.showtime-delete-button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: #dc3545;
+  color: #fff;
+  cursor: pointer;
+}
+
+/* Make the delete button appear disabled when unavailable. */
+.showtime-delete-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* -------------------------------------------------- */
+/* Pagination styles                                  */
+/* -------------------------------------------------- */
+
+/* Container holding Previous, page numbers and Next. */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #dee2e6;
+}
+
+/* Shared appearance for all pagination buttons. */
+.pagination button {
+  min-width: 36px;
+  padding: 8px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  background: #fff;
+  color: #0d6efd;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+/* Hover effect for enabled pagination buttons. */
+.pagination button:hover:not(:disabled) {
+  background: #e9f2ff;
+}
+
+/* Highlight the currently selected page number. */
+.pagination button.active {
+  border-color: #0d6efd;
+  background: #0d6efd;
+  color: #fff;
+}
+
+/* Style Previous and Next when they cannot be clicked. */
+.pagination button:disabled {
+  background: #e9ecef;
+  color: #6c757d;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* Responsive layout for smaller screens. */
+@media (max-width: 600px) {
+  /* Make both scheduler columns use the full available width. */
+  .scheduler-create-column,
+  .scheduler-list-column {
+    min-width: 100%;
+  }
+
+  /* Keep the date filter controls aligned on smaller screens. */
+  .date-filter-row {
+    align-items: stretch;
+  }
+
+  /* Reduce pagination spacing on smaller screens. */
+  .pagination {
+    gap: 5px;
+  }
+
+  /* Make pagination buttons slightly smaller on mobile. */
+  .pagination button {
+    min-width: 32px;
+    padding: 7px 9px;
+    font-size: 0.85rem;
+  }
+}
