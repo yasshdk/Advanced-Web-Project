@@ -9,9 +9,14 @@ const {
   validateSeatsForShowtime,
   createReservation,
   getShowtimeDateTime,
+  getShowtimeCapacity,
+  deleteReservationsByGroup,
 } = require("../models/bookingModel");
 
-const { validateReservationTiming } = require("../services/BookingRules");
+const {
+  validateReservationTiming,
+  hasOrphanSeatViolation,
+} = require("../services/BookingRules");
 
 module.exports = function (pool) {
   const router = express.Router();
@@ -469,10 +474,12 @@ module.exports = function (pool) {
    * @swagger
    * /api/bookings:
    *   post:
-   *     summary: Create manual or direct bookings
-   *     description: Creates direct confirmed bookings without a Stripe payment. Applies existing seat availability and cinema seat rules.
+   *     summary: Create cashier bookings with cash or card payment
+   *     description: Creates confirmed bookings and records manual cash or physical card payment.
    *     tags:
    *       - Bookings
+   *     security:
+   *       - sessionAuth: []
    *     requestBody:
    *       required: true
    *       content:
@@ -482,6 +489,7 @@ module.exports = function (pool) {
    *             required:
    *               - showtimeId
    *               - seatNumbers
+   *               - paymentMethod
    *             properties:
    *               showtimeId:
    *                 type: integer
@@ -489,86 +497,899 @@ module.exports = function (pool) {
    *                 type: array
    *                 items:
    *                   type: integer
+   *               paymentMethod:
+   *                 type: string
+   *                 enum: [cash, card]
    *               customeremail:
    *                 type: string
    *                 format: email
+   *               externalReference:
+   *                 type: string
+   *                 description: Optional receipt or card terminal reference.
    *     responses:
    *       201:
-   *         description: Manual bookings created successfully.
+   *         description: Payment and bookings created successfully.
    *       400:
-   *         description: Invalid seat data or seat conflict.
+   *         description: Invalid booking or payment data.
+   *       403:
+   *         description: Cashier or admin access required.
    *       409:
    *         description: One or more seats are unavailable.
    *       500:
-   *         description: Failed to create manual bookings.
+   *         description: Failed to create cashier booking.
    */
+
   router.post("/", async (req, res) => {
+    // Only cashiers and admins can create cashier bookings.
+    if (!["cashier", "admin"].includes(req.session?.role)) {
+      return res.status(403).json({
+        error: "Only cashiers and admins can create these bookings.",
+      });
+    }
+
+    const {
+      showtimeId,
+      seatNumbers: rawSeatNumbers,
+      seatNumber: legacySeat,
+      customeremail,
+      paymentMethod,
+      externalReference,
+    } = req.body;
+
+    const seatNumbers = normalizeSeatNumbers(rawSeatNumbers, legacySeat);
+
+    if (!showtimeId || !validateSeatNumbers(seatNumbers)) {
+      return res.status(400).json({
+        error: "Please provide a valid showtime and seat selection.",
+      });
+    }
+
+    if (!["cash", "card"].includes(paymentMethod)) {
+      return res.status(400).json({
+        error: "Payment method must be cash or card.",
+      });
+    }
+
+    const emailToUse = customeremail?.trim() || null;
+
+    if (emailToUse && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailToUse)) {
+      return res.status(400).json({
+        error: "Please provide a valid customer email.",
+      });
+    }
+
+    const client = await pool.connect();
+
     try {
-      const {
-        showtimeId,
-        seatNumbers: rawSeatNumbers,
-        seatNumber: legacySeat,
-        customeremail,
-      } = req.body;
+      await client.query("BEGIN");
 
-      const seatNumbers = normalizeSeatNumbers(rawSeatNumbers, legacySeat);
+      // Remove expired temporary reservations.
+      await deleteExpiredReservations(client, showtimeId, seatNumbers);
 
-      if (!showtimeId || !validateSeatNumbers(seatNumbers)) {
-        return res.status(400).json({
-          error: "Please provide a valid showtime and seat selection.",
-        });
+      // Lock the showtime while checking and creating bookings.
+      const showtimeResult = await client.query(
+        `SELECT
+          s.id,
+          s.price,
+          s.original_price,
+          s.price_increase_enabled,
+          m.original_price AS movie_original_price,
+          m.price_increase_enabled AS movie_price_increase_enabled
+       FROM showtimes s
+       JOIN movies m ON m.tmdb_id = s.movie_id
+       WHERE s.id = $1
+       FOR UPDATE OF s`,
+        [showtimeId],
+      );
+
+      if (showtimeResult.rowCount === 0) {
+        const error = new Error("Showtime not found.");
+        error.statusCode = 404;
+        throw error;
       }
 
-      const emailToUse = customeremail || "user@riocinema.fi";
+      // Check seat availability inside the transaction.
+      await validateSeatsForShowtime(
+        client,
+        showtimeId,
+        seatNumbers,
+        emailToUse,
+      );
 
-      await validateSeatsForShowtime(pool, showtimeId, seatNumbers, emailToUse);
+      const showtime = showtimeResult.rows[0];
 
-      const client = await pool.connect();
+      // Use the configured showtime price.
+      const unitPrice = Number(showtime.price);
+
+      if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+        throw new Error("Invalid showtime price.");
+      }
+
+      const totalAmount = Number((unitPrice * seatNumbers.length).toFixed(2));
+
+      // Record successful manual payment.
+      // The cashier confirms that cash was received or the
+      // physical card terminal transaction succeeded.
+      const paymentResult = await client.query(
+        `INSERT INTO payments (
+          stripe_payment_intent_id,
+          customer_email,
+          amount,
+          currency,
+          status,
+          payment_method,
+          processed_by_user_id,
+          external_reference
+       )
+       VALUES (NULL, $1, $2, 'eur', 'succeeded', $3, $4, $5)
+       RETURNING *`,
+        [
+          emailToUse,
+          totalAmount,
+          paymentMethod,
+          req.session.userId,
+          externalReference?.trim() || null,
+        ],
+      );
+
+      const payment = paymentResult.rows[0];
+
       const savedBookings = [];
 
-      try {
-        await client.query("BEGIN");
+      // Create confirmed bookings linked to this payment.
+      for (const seat of seatNumbers) {
+        const booking = await createBooking(
+          client,
+          showtimeId,
+          seat,
+          emailToUse,
+          payment.id,
+          1,
+          0,
+          unitPrice,
+        );
 
-        // Remove expired temporary reservations before direct booking.
-        await deleteExpiredReservations(client, showtimeId, seatNumbers);
-
-        for (const seat of seatNumbers) {
-          const booking = await createBooking(
-            client,
-            showtimeId,
-            seat,
-            emailToUse,
-            null,
-          );
-
-          savedBookings.push(booking);
-        }
-
-        await client.query("COMMIT");
-      } catch (txErr) {
-        await client.query("ROLLBACK");
-        throw txErr;
-      } finally {
-        client.release();
+        savedBookings.push(booking);
       }
 
+      await client.query("COMMIT");
+
       return res.status(201).json({
-        message: "Manual bookings created successfully!",
+        message: "Cashier payment and bookings created successfully.",
+        payment,
         bookings: savedBookings,
+        totalAmount,
+        currency: "EUR",
       });
     } catch (err) {
-      console.error("Error creating manual bookings:", err);
+      await client.query("ROLLBACK");
+
+      console.error("Error creating cashier booking:", err);
 
       if (err.code === "23505") {
         return res.status(409).json({
-          error:
-            "One or more of these seats have just been booked by someone else.",
+          error: "One or more seats have just been booked by someone else.",
         });
       }
 
       return res.status(err.statusCode || 500).json({
-        error: err.message || "Failed to create bookings.",
+        error: err.message || "Failed to create cashier booking.",
       });
+    } finally {
+      client.release();
+    }
+  });
+
+  /**
+   * @swagger
+   * /api/bookings/{reservationGroupId}/cancel:
+   *   delete:
+   *     summary: Cancel an unpaid customer reservation
+   *     description: >
+   *       Allows an authenticated cashier or administrator to cancel
+   *       an entire customer reservation group or selected seats.
+   *       Only active, unpaid reservations can be cancelled.
+   *       Confirmed bookings and bookings linked to payments cannot be deleted.
+   *       Cashiers cannot cancel their own reservations.
+   *       The cancellation reason is validated but is not stored in the database.
+   *     tags:
+   *       - Cashier Bookings
+   *     security:
+   *       - sessionAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: reservationGroupId
+   *         required: true
+   *         schema:
+   *           type: string
+   *         description: Reservation group ID to cancel.
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - reason
+   *             properties:
+   *               reason:
+   *                 type: string
+   *                 enum:
+   *                   - CUSTOMER_REQUEST
+   *                   - NO_SHOW
+   *                 description: Reason for cancelling the reservation.
+   *                 example: CUSTOMER_REQUEST
+   *               cancelAll:
+   *                 type: boolean
+   *                 default: false
+   *                 description: Set true to cancel the entire reservation group.
+   *                 example: false
+   *               seatNumbers:
+   *                 type: array
+   *                 description: >
+   *                   Seat numbers to cancel when cancelAll is false.
+   *                   Required when cancelling selected seats.
+   *                 items:
+   *                   type: integer
+   *                 example: [12, 13]
+   *     responses:
+   *       200:
+   *         description: Reservation seats cancelled successfully.
+   *       400:
+   *         description: Invalid cancellation reason, invalid seats, or reservation cannot be cancelled.
+   *       403:
+   *         description: Cashier or administrator access required, or attempting to cancel own reservation.
+   *       404:
+   *         description: Reservation group not found.
+   *       500:
+   *         description: Internal server error.
+   */
+  router.delete("/:reservationGroupId/cancel", async (req, res) => {
+    // TODO: Allow only authenticated cashiers and admins to cancel reservations.
+    const userRole = String(req.session?.role || "").toLowerCase();
+
+    if (!req.session?.userId || !["cashier", "admin"].includes(userRole)) {
+      return res.status(403).json({
+        error: "Cashier or admin access required.",
+      });
+    }
+
+    const { reservationGroupId } = req.params;
+    const { reason, cancelAll = false, seatNumbers } = req.body;
+
+    // TODO: Validate the cancellation reason.
+    if (!["CUSTOMER_REQUEST", "NO_SHOW"].includes(reason)) {
+      return res.status(400).json({
+        error: "A valid cancellation reason is required.",
+      });
+    }
+
+    // TODO: Validate the selected seat numbers.
+    if (
+      cancelAll !== true &&
+      !validateSeatNumbers(
+        Array.isArray(seatNumbers) ? seatNumbers.map(Number) : [],
+      )
+    ) {
+      return res.status(400).json({
+        error: "Please provide valid seat numbers to cancel.",
+      });
+    }
+
+    const requestedSeats = cancelAll === true ? null : seatNumbers.map(Number);
+
+    const client = await pool.connect();
+    let transactionStarted = false;
+
+    try {
+      await client.query("BEGIN");
+      transactionStarted = true;
+
+      // TODO: Find the showtime belonging to this reservation group.
+      const groupLookup = await client.query(
+        `SELECT showtime_id
+         FROM public.bookings
+         WHERE reservation_group_id = $1
+         LIMIT 1`,
+        [reservationGroupId],
+      );
+
+      if (groupLookup.rows.length === 0) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(404).json({
+          error: "Reservation not found.",
+        });
+      }
+
+      const showtimeId = groupLookup.rows[0].showtime_id;
+
+      // TODO: Lock the showtime to prevent concurrent seat changes.
+      const showtimeResult = await client.query(
+        `SELECT id
+         FROM public.showtimes
+         WHERE id = $1
+         FOR UPDATE`,
+        [showtimeId],
+      );
+
+      if (showtimeResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(404).json({
+          error: "Showtime not found.",
+        });
+      }
+
+      // TODO: Lock the reservation rows while checking cancellation eligibility.
+      const reservationResult = await client.query(
+        `SELECT *
+         FROM public.bookings
+         WHERE reservation_group_id = $1
+         ORDER BY id
+         FOR UPDATE`,
+        [reservationGroupId],
+      );
+
+      const reservationRows = reservationResult.rows;
+
+      // TODO: Determine whether to cancel the whole group or selected seats.
+      const targetRows =
+        cancelAll === true
+          ? reservationRows
+          : reservationRows.filter((booking) =>
+              requestedSeats.includes(Number(booking.seat_number)),
+            );
+
+      if (targetRows.length === 0) {
+        throw new Error("No matching reservation seats were found.");
+      }
+
+      if (cancelAll !== true && targetRows.length !== requestedSeats.length) {
+        throw new Error(
+          "One or more selected seats do not belong to this reservation.",
+        );
+      }
+
+      // TODO: Protect paid and confirmed bookings from deletion.
+      const validReservations = targetRows.every(
+        (booking) =>
+          booking.status === "reserved" &&
+          booking.payment_id === null &&
+          booking.expires_at &&
+          new Date(booking.expires_at).getTime() > Date.now(),
+      );
+
+      if (!validReservations) {
+        throw new Error("Only active, unpaid reservations can be cancelled.");
+      }
+
+      // TODO: Prevent cashiers from cancelling their own reservations.
+      const isOwnReservation = targetRows.some(
+        (booking) =>
+          booking.user_id !== null &&
+          String(booking.user_id) === String(req.session.userId),
+      );
+
+      if (isOwnReservation) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(403).json({
+          error: "You cannot cancel your own reservation.",
+        });
+      }
+
+      // TODO: Delete only the selected unpaid seats or the entire group.
+      const deletedReservations = await deleteReservationsByGroup(
+        client,
+        reservationGroupId,
+        requestedSeats,
+      );
+
+      // Verify that every requested seat was deleted.
+      if (deletedReservations.length !== targetRows.length) {
+        throw new Error(
+          "Could not cancel all selected seats. Please try again.",
+        );
+      }
+
+      await client.query("COMMIT");
+      transactionStarted = false;
+
+      return res.status(200).json({
+        success: true,
+        message: "Customer reservation cancelled successfully.",
+        reservationGroupId,
+        reason,
+        cancelledSeats: deletedReservations.map((booking) =>
+          Number(booking.seat_number),
+        ),
+        cancelledCount: deletedReservations.length,
+      });
+    } catch (error) {
+      if (transactionStarted) {
+        await client.query("ROLLBACK");
+      }
+
+      console.error("Cashier reservation cancellation error:", error);
+
+      return res.status(400).json({
+        error: error.message || "Failed to cancel reservation.",
+      });
+    } finally {
+      client.release();
+    }
+  });
+
+  /**
+   * @swagger
+   * /api/bookings/{reservationGroupId}/cashier-payment:
+   *   post:
+   *     summary: Complete an existing reservation with manual cashier payment
+   *     description: >
+   *       Allows an authenticated cashier or administrator to change the seats
+   *       of an existing Pay Later reservation and complete payment using cash
+   *       or a card terminal. Existing booking rows are updated rather than
+   *       creating duplicate bookings.
+   *     tags:
+   *       - Cashier Bookings
+   *     security:
+   *       - sessionAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: reservationGroupId
+   *         required: true
+   *         schema:
+   *           type: string
+   *         description: Reservation group ID.
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - showtimeId
+   *               - seatNumbers
+   *               - paymentMethod
+   *             properties:
+   *               showtimeId:
+   *                 type: integer
+   *                 example: 25
+   *               seatNumbers:
+   *                 type: array
+   *                 minItems: 1
+   *                 maxItems: 6
+   *                 uniqueItems: true
+   *                 items:
+   *                   type: integer
+   *                 example: [52, 53]
+   *               paymentMethod:
+   *                 type: string
+   *                 enum:
+   *                   - cash
+   *                   - card
+   *                 example: cash
+   *               customerEmail:
+   *                 type: string
+   *                 format: email
+   *                 example: customer@example.com
+   *               externalReference:
+   *                 type: string
+   *                 nullable: true
+   *                 example: RECEIPT-12345
+   *     responses:
+   *       200:
+   *         description: Reservation payment completed successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 message:
+   *                   type: string
+   *                 reservationGroupId:
+   *                   type: string
+   *                 customerEmail:
+   *                   type: string
+   *                 payment:
+   *                   type: object
+   *                 bookings:
+   *                   type: array
+   *                   items:
+   *                     type: object
+   *                 totalAmount:
+   *                   type: number
+   *                   example: 28.76
+   *                 currency:
+   *                   type: string
+   *                   example: eur
+   *       400:
+   *         description: Invalid request, unavailable seats, or expired reservation.
+   *       403:
+   *         description: Cashier or administrator access required.
+   *       404:
+   *         description: Reservation or showtime not found.
+   *       409:
+   *         description: Reservation has already been processed.
+   *       500:
+   *         description: Internal server error.
+   */
+  router.post("/:reservationGroupId/cashier-payment", async (req, res) => {
+    const userRole = String(req.session?.role || "").toLowerCase();
+
+    if (!req.session?.userId || !["cashier", "admin"].includes(userRole)) {
+      return res.status(403).json({
+        error: "Cashier or admin access required.",
+      });
+    }
+
+    const { reservationGroupId } = req.params;
+
+    const {
+      showtimeId,
+      seatNumbers,
+      paymentMethod,
+      customerEmail,
+      externalReference,
+    } = req.body;
+
+    const normalizedPaymentMethod = String(paymentMethod || "").toLowerCase();
+
+    if (!reservationGroupId || !Number.isInteger(Number(showtimeId))) {
+      return res.status(400).json({
+        error: "A valid reservation group and showtime are required.",
+      });
+    }
+
+    if (
+      !Array.isArray(seatNumbers) ||
+      seatNumbers.length < 1 ||
+      seatNumbers.length > 6 ||
+      !seatNumbers.every(
+        (seat) => Number.isInteger(Number(seat)) && Number(seat) > 0,
+      )
+    ) {
+      return res.status(400).json({
+        error: "Please provide between 1 and 6 valid seat numbers.",
+      });
+    }
+
+    const requestedSeats = seatNumbers.map(Number);
+
+    if (
+      new Set(requestedSeats).size !== requestedSeats.length ||
+      requestedSeats.includes(11)
+    ) {
+      return res.status(400).json({
+        error: "Duplicate seats or the staff seat are not allowed.",
+      });
+    }
+
+    if (!["cash", "card"].includes(normalizedPaymentMethod)) {
+      return res.status(400).json({
+        error: "Payment method must be cash or card.",
+      });
+    }
+
+    const client = await pool.connect();
+    let transactionStarted = false;
+
+    try {
+      await client.query("BEGIN");
+      transactionStarted = true;
+
+      // Find the reservation's showtime.
+      const groupLookup = await client.query(
+        `SELECT showtime_id
+       FROM bookings
+       WHERE reservation_group_id = $1
+       LIMIT 1`,
+        [reservationGroupId],
+      );
+
+      if (groupLookup.rows.length === 0) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(404).json({
+          error: "Reservation not found.",
+        });
+      }
+
+      const actualShowtimeId = Number(groupLookup.rows[0].showtime_id);
+
+      if (actualShowtimeId !== Number(showtimeId)) {
+        throw new Error("Reservation does not belong to this showtime.");
+      }
+
+      // Lock the showtime to help prevent concurrent seat changes.
+      const showtimeResult = await client.query(
+        `SELECT id
+       FROM showtimes
+       WHERE id = $1
+       FOR UPDATE`,
+        [actualShowtimeId],
+      );
+
+      if (showtimeResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(404).json({
+          error: "Showtime not found.",
+        });
+      }
+
+      // Lock all booking rows belonging to this reservation.
+      const reservationResult = await client.query(
+        `SELECT *
+       FROM bookings
+       WHERE reservation_group_id = $1
+       ORDER BY id
+       FOR UPDATE`,
+        [reservationGroupId],
+      );
+
+      const reservationRows = reservationResult.rows;
+
+      if (reservationRows.length === 0) {
+        throw new Error("Reservation no longer exists.");
+      }
+
+      const firstBooking = reservationRows[0];
+
+      // Verify that all rows are active reservations for this showtime.
+      const validReservation = reservationRows.every(
+        (booking) =>
+          Number(booking.showtime_id) === actualShowtimeId &&
+          booking.status === "reserved" &&
+          booking.payment_id === null &&
+          booking.expires_at &&
+          new Date(booking.expires_at).getTime() > Date.now(),
+      );
+
+      if (!validReservation) {
+        throw new Error(
+          "This reservation is expired or has already been processed.",
+        );
+      }
+
+      // The cashier must keep the original number of seats.
+      if (requestedSeats.length !== reservationRows.length) {
+        throw new Error(
+          `This reservation contains ${reservationRows.length} seats. Please select the same number of seats.`,
+        );
+      }
+
+      const reservationEmail = String(firstBooking.customer_email || "")
+        .trim()
+        .toLowerCase();
+
+      if (!reservationEmail) {
+        throw new Error(
+          "The reservation does not have a customer email address.",
+        );
+      }
+
+      if (
+        customerEmail &&
+        String(customerEmail).trim().toLowerCase() !== reservationEmail
+      ) {
+        throw new Error("Customer email does not match the reservation.");
+      }
+
+      // Make sure repeated group-level ticket information is consistent.
+      const consistentRows = reservationRows.every(
+        (booking) =>
+          Number(booking.adult_count) === Number(firstBooking.adult_count) &&
+          Number(booking.child_count) === Number(firstBooking.child_count) &&
+          Number(booking.total_price) === Number(firstBooking.total_price),
+      );
+
+      if (!consistentRows) {
+        throw new Error(
+          "Reservation ticket counts or prices are inconsistent.",
+        );
+      }
+
+      // Get auditorium capacity.
+      const capacity = Number(
+        await getShowtimeCapacity(client, actualShowtimeId),
+      );
+
+      if (!Number.isFinite(capacity) || capacity <= 0) {
+        throw new Error("Could not verify auditorium capacity.");
+      }
+
+      // Get all other occupied seats, excluding this reservation.
+      const occupiedResult = await client.query(
+        `SELECT seat_number
+       FROM bookings
+       WHERE showtime_id = $1
+         AND (
+           status = 'confirmed'
+           OR (status = 'reserved' AND expires_at > NOW())
+         )
+         AND reservation_group_id IS DISTINCT FROM $2`,
+        [actualShowtimeId, reservationGroupId],
+      );
+
+      const occupiedSeats = occupiedResult.rows.map((row) =>
+        Number(row.seat_number),
+      );
+
+      // Seat 11 is always reserved for staff.
+      if (!occupiedSeats.includes(11)) {
+        occupiedSeats.push(11);
+      }
+
+      // Validate the requested seat numbers against the auditorium layout.
+      const invalidSeats = requestedSeats.filter(
+        (seat) => seat > capacity + 11,
+      );
+
+      if (invalidSeats.length > 0) {
+        throw new Error(`Invalid seat number(s): ${invalidSeats.join(", ")}.`);
+      }
+
+      // Check that no requested seat is already occupied.
+      const unavailableSeats = requestedSeats.filter((seat) =>
+        occupiedSeats.includes(seat),
+      );
+
+      if (unavailableSeats.length > 0) {
+        throw new Error(
+          `These seats are no longer available: ${unavailableSeats.join(", ")}.`,
+        );
+      }
+
+      // Preserve the existing six-seat-per-email booking limit.
+      const emailBookingCountResult = await client.query(
+        `SELECT COUNT(*) AS count
+       FROM bookings
+       WHERE showtime_id = $1
+         AND LOWER(customer_email) = LOWER($2)
+         AND reservation_group_id IS DISTINCT FROM $3
+         AND (
+           status = 'confirmed'
+           OR (status = 'reserved' AND expires_at > NOW())
+         )`,
+        [actualShowtimeId, reservationEmail, reservationGroupId],
+      );
+
+      const existingEmailBookingsCount = Number(
+        emailBookingCountResult.rows[0].count,
+      );
+
+      if (existingEmailBookingsCount + requestedSeats.length > 6) {
+        throw new Error(
+          "This customer cannot have more than 6 seats for one showtime.",
+        );
+      }
+
+      // Preserve the existing orphan-seat rule.
+      if (hasOrphanSeatViolation(capacity, occupiedSeats, requestedSeats)) {
+        throw new Error(
+          "The selected seats would leave an isolated seat. Please choose different seats.",
+        );
+      }
+
+      // The total price is repeated on each booking row.
+      // Read it once; do not sum it across the group.
+      const amount = Number(firstBooking.total_price);
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("Invalid reservation payment amount.");
+      }
+
+      // Move existing seats to unique temporary values to safely
+      // support seat swaps under the unique seat index.
+      await client.query(
+        `UPDATE bookings
+       SET seat_number = -1000000000 - id
+       WHERE reservation_group_id = $1`,
+        [reservationGroupId],
+      );
+
+      // Assign the new seats to the existing booking rows.
+      const sortedSeats = [...requestedSeats].sort((a, b) => a - b);
+
+      for (let index = 0; index < reservationRows.length; index++) {
+        const booking = reservationRows[index];
+
+        const updateResult = await client.query(
+          `UPDATE bookings
+         SET seat_number = $1
+         WHERE id = $2
+           AND reservation_group_id = $3
+           AND status = 'reserved'`,
+          [sortedSeats[index], booking.id, reservationGroupId],
+        );
+
+        if (updateResult.rowCount !== 1) {
+          throw new Error("Could not update reservation seats.");
+        }
+      }
+
+      // Create one manual payment record.
+      const reference =
+        typeof externalReference === "string"
+          ? externalReference.trim() || null
+          : null;
+
+      const paymentResult = await client.query(
+        `INSERT INTO payments (
+         stripe_payment_intent_id,
+         customer_email,
+         amount,
+         currency,
+         status,
+         payment_method,
+         processed_by_user_id,
+         external_reference
+       )
+       VALUES (NULL, $1, $2, 'eur', 'succeeded', $3, $4, $5)
+       RETURNING *`,
+        [
+          reservationEmail,
+          amount,
+          normalizedPaymentMethod,
+          req.session.userId,
+          reference,
+        ],
+      );
+
+      const payment = paymentResult.rows[0];
+
+      // Confirm the existing booking rows.
+      // No new booking rows are inserted.
+      const confirmationResult = await client.query(
+        `UPDATE bookings
+       SET status = 'confirmed',
+           payment_id = $1,
+           expires_at = NULL
+       WHERE reservation_group_id = $2
+         AND status = 'reserved'
+       RETURNING *`,
+        [payment.id, reservationGroupId],
+      );
+
+      if (confirmationResult.rowCount !== reservationRows.length) {
+        throw new Error("Could not confirm all reservation seats.");
+      }
+
+      await client.query("COMMIT");
+      transactionStarted = false;
+
+      return res.status(200).json({
+        success: true,
+        message: "Reservation payment completed successfully.",
+        reservationGroupId,
+        customerEmail: reservationEmail,
+        payment,
+        bookings: confirmationResult.rows,
+        totalAmount: amount,
+        currency: "eur",
+      });
+    } catch (error) {
+      if (transactionStarted) {
+        await client.query("ROLLBACK");
+      }
+
+      console.error("Cashier reservation payment error:", error);
+
+      return res.status(400).json({
+        error: error.message || "Failed to complete reservation payment.",
+      });
+    } finally {
+      client.release();
     }
   });
 

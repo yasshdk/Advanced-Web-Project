@@ -5,17 +5,27 @@ function cashierRouter(pool) {
 
   // --- CASHIER OR ADMIN MIDDLEWARE ---
   const requireCashier = (req, res, next) => {
-    if (
-      req.session &&
-      req.session.userId &&
-      (req.session.role === "cashier" || req.session.role === "admin")
-    ) {
-      return next();
+    // Check authentication first
+    if (!req.session || !req.session.userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required. Please log in.",
+      });
     }
-    return res
-      .status(403)
-      .json({ message: "Forbidden: Cashier or Admin access required" });
+
+    // Check authorization
+    if (!["cashier", "admin"].includes(req.session.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: Cashier or Admin access required.",
+      });
+    }
+
+    next();
   };
+
+  // Apply protection to all cashier routes.
+  router.use(requireCashier);
 
   // --- CASHIER DASHBOARD ROUTE ---
 
@@ -27,8 +37,8 @@ function cashierRouter(pool) {
    *       - Cashier
    *     summary: Get cashier dashboard
    *     description: >
-   *       Retrieves the cashier dashboard. Access is restricted to
-   *       authenticated users with the cashier or admin role.
+   *       Retrieves cashier dashboard information.
+   *       Access is restricted to authenticated cashiers and admins.
    *     security:
    *       - cookieAuth: []
    *     responses:
@@ -44,39 +54,48 @@ function cashierRouter(pool) {
    *                   example: true
    *                 message:
    *                   type: string
-   *                   example: This is cashier dashboard
-   *
+   *                   example: Cashier dashboard retrieved successfully.
+   *                 user:
+   *                   type: object
+   *                   properties:
+   *                     id:
+   *                       type: integer
+   *                     email:
+   *                       type: string
+   *                     role:
+   *                       type: string
+   *       401:
+   *         description: Authentication required.
    *       403:
-   *         description: Access forbidden. Cashier or admin role required.
-   *         content:
-   *           application/json:
-   *             schema:
-   *               type: object
-   *               properties:
-   *                 message:
-   *                   type: string
-   *                   example: "Forbidden: Cashier or Admin access required"
-   *
+   *         description: Cashier or admin role required.
    *       500:
    *         description: Server error fetching cashier data.
-   *         content:
-   *           application/json:
-   *             schema:
-   *               type: object
-   *               properties:
-   *                 message:
-   *                   type: string
-   *                   example: Server error fetching cashier data
    */
-  router.get("/dashboard", requireCashier, async (req, res) => {
+
+  router.get("/dashboard", async (req, res) => {
     try {
-      res.json({
+      return res.status(200).json({
         success: true,
-        message: "This is cashier dashboard",
+        message: "Cashier dashboard retrieved successfully.",
+        user: {
+          id: req.session.userId,
+          email: req.session.email,
+          role: req.session.role,
+        },
+        stats: {
+          todaySales: 0,
+          ticketsSold: 0,
+          upcomingShowtimes: 0,
+          availableSeats: 0,
+        },
       });
     } catch (err) {
-      console.error("Cashier route error:", err);
-      res.status(500).json({ message: "Server error fetching cashier data" });
+      console.error("Cashier dashboard error:", err);
+
+      return res.status(500).json({
+        success: false,
+        message: "Server error fetching cashier dashboard.",
+      });
     }
   });
 
