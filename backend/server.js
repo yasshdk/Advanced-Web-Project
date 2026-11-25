@@ -5,6 +5,10 @@ const { Pool } = require("pg");
 const path = require("path");
 const swaggerJSDoc = require("swagger-jsdoc");
 const swaggerUi = require("swagger-ui-express");
+// TODO: Import the automatic cleanup service for expired reservations.
+const {
+  startReservationCleanup,
+} = require("./services/reservationCleanupTemp");
 
 // Import route factories
 const stripeWebhookRouter = require("./routes/stripeWebhook");
@@ -169,6 +173,9 @@ if (require.main === module) {
       `Swagger documentation available at http://localhost:${port}/api-docs`,
     );
     console.log("Debugger active on port 9229");
+    // TODO: Start automatic reservation cleanup without a cron package.
+    // Reuse the existing PostgreSQL connection pool.
+    startReservationCleanup(pool);
   });
 }
 

@@ -1,4 +1,3 @@
-// backend/auth/auth.js
 const express = require("express");
 const bcrypt = require("bcrypt");
 const { rateLimit } = require("express-rate-limit");
@@ -9,6 +8,59 @@ function authRouter(pool) {
   const db = createAuthModel(pool);
 
   // --- REGISTER ROUTE ---
+
+  /**
+   * @swagger
+   * /register:
+   *   post:
+   *     summary: Register a new user
+   *     description: Creates a new user account with a securely hashed password.
+   *     tags:
+   *       - Authentication
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - email
+   *               - password
+   *             properties:
+   *               email:
+   *                 type: string
+   *                 format: email
+   *                 example: user@example.com
+   *               phone:
+   *                 type: string
+   *                 example: "+358401234567"
+   *                 description: Optional phone number. Currently not stored by this route.
+   *               password:
+   *                 type: string
+   *                 format: password
+   *                 example: Password@123
+   *                 description: Minimum 8 characters, including uppercase, lowercase, and a special character.
+   *     responses:
+   *       201:
+   *         description: Registration successful
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 message:
+   *                   type: string
+   *                   example: Registration complete.
+   *       400:
+   *         description: Invalid email or password
+   *       409:
+   *         description: Email is already registered
+   *       500:
+   *         description: Registration failed
+   */
   router.post("/register", async (req, res) => {
     const { email, phone, password } = req.body;
 
@@ -40,6 +92,7 @@ function authRouter(pool) {
   });
 
   // --- LOGIN RATE LIMITER ---
+
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 5,
@@ -52,6 +105,59 @@ function authRouter(pool) {
   });
 
   // --- LOGIN ROUTE ---
+
+  /**
+   * @swagger
+   * /login:
+   *   post:
+   *     summary: Login user
+   *     description: Authenticates a user and creates an Express session.
+   *     tags:
+   *       - Authentication
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - email
+   *               - password
+   *             properties:
+   *               email:
+   *                 type: string
+   *                 format: email
+   *                 example: user@example.com
+   *               password:
+   *                 type: string
+   *                 format: password
+   *                 example: Password@123
+   *     responses:
+   *       200:
+   *         description: Login successful. A session cookie is created.
+   *         headers:
+   *           Set-Cookie:
+   *             description: Express session cookie (connect.sid).
+   *             schema:
+   *               type: string
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 role:
+   *                   type: string
+   *                   example: registered_user
+   *       401:
+   *         description: Invalid email or password
+   *       429:
+   *         description: Too many login attempts (maximum 5 per 15 minutes)
+   *       500:
+   *         description: Server error during login
+   */
   router.post("/login", loginLimiter, async (req, res) => {
     const { email, password } = req.body;
 
@@ -81,6 +187,50 @@ function authRouter(pool) {
   });
 
   // --- CHECK AUTH STATUS ROUTE ---
+
+  /**
+   * @swagger
+   * /me:
+   *   get:
+   *     summary: Check authentication status
+   *     description: Returns the currently authenticated user's session details.
+   *     tags:
+   *       - Authentication
+   *     responses:
+   *       200:
+   *         description: User is authenticated
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 isAuthenticated:
+   *                   type: boolean
+   *                   example: true
+   *                 user:
+   *                   type: object
+   *                   properties:
+   *                     id:
+   *                       type: integer
+   *                       example: 1
+   *                     email:
+   *                       type: string
+   *                       format: email
+   *                       example: user@example.com
+   *                     role:
+   *                       type: string
+   *                       example: registered_user
+   *       401:
+   *         description: User is not authenticated
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 isAuthenticated:
+   *                   type: boolean
+   *                   example: false
+   */
   router.get("/me", (req, res) => {
     if (req.session && req.session.userId) {
       res.json({
@@ -97,6 +247,29 @@ function authRouter(pool) {
   });
 
   // --- LOGOUT ROUTE ---
+
+  /**
+   * @swagger
+   * /logout:
+   *   post:
+   *     summary: Logout user
+   *     description: Destroys the current Express session and clears the session cookie.
+   *     tags:
+   *       - Authentication
+   *     responses:
+   *       200:
+   *         description: Logout successful
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *       500:
+   *         description: Could not log out
+   */
   router.post("/logout", (req, res) => {
     req.session.destroy((err) => {
       if (err) {

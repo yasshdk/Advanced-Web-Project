@@ -1,1012 +1,674 @@
 /**
- * @file AdminMasterScheduler.jsx
- * @description Admin Master Cinema Schedule & Timetable dashboard.
+ * FILE: AdminMasterTimeLine.jsx
+ *
+ * PURPOSE:
+ * This is the main page for the cinema administration master timetable.
+ *
+ * It:
+ * 1. Loads public showtimes from the backend.
+ * 2. Loads private screenings from the backend.
+ * 3. Loads auditorium information.
+ * 4. Combines all bookings into one event list.
+ * 5. Generates a continuous 14-day date range.
+ * 6. Passes all 14 dates and events to MasterTimeline.jsx.
+ * 7. Controls the additional daily timetable checkbox.
  */
 
-import React, { useEffect, useState } from "react";
+// Import React and the hooks used for state, loading and calculations.
+import React, { useEffect, useMemo, useState } from "react";
+
+// Import the existing admin navigation component.
 import AdminNavigation from "./AdminNavigation";
+
+// Import the timetable component from our separate folder.
+import MasterTimeline from "./AdminMasterLine/MasterTimeline";
+
+// Import the existing API functions used to retrieve schedule data.
 import {
   fetchAdminMasterSchedule,
   fetchSchedulingAuditoriums,
 } from "../../../services/api";
 
-const currencyFormatter = new Intl.NumberFormat("fi-FI", {
-  style: "currency",
-  currency: "EUR",
-});
+// --------------------------------------------------
+// DATE AND TIME HELPER FUNCTIONS
+// --------------------------------------------------
 
-const HOURS = Array.from({ length: 17 }, (_, i) => {
-  const hour = i + 8;
-  return `${String(hour).padStart(2, "0")}:00`;
-});
+// Return today's date in YYYY-MM-DD format using local time.
+function getTodayDate() {
+  const today = new Date();
 
-function getDatePart(value) {
-  if (!value) return "";
+  // Get the current year.
+  const year = today.getFullYear();
 
-  const d = new Date(value);
+  // Get the current month and add a leading zero if needed.
+  const month = String(today.getMonth() + 1).padStart(2, "0");
 
-  if (isNaN(d.getTime())) {
-    return String(value).slice(0, 10);
-  }
+  // Get today's day and add a leading zero if needed.
+  const day = String(today.getDate()).padStart(2, "0");
 
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-
+  // Return the formatted date.
   return `${year}-${month}-${day}`;
 }
 
-function getTimeHour(value) {
-  if (!value) return "08:00";
+// Convert an API date into YYYY-MM-DD format.
+function getDatePart(value) {
+  // Return an empty string if no date was supplied.
+  if (!value) return "";
+
+  // If the API already returns a string, take its date portion.
+  if (typeof value === "string") {
+    return value.slice(0, 10);
+  }
+
+  // Convert non-string date values into JavaScript dates.
+  const date = new Date(value);
+
+  // Check whether the date is valid.
+  if (Number.isNaN(date.getTime())) return "";
+
+  // Extract the year.
+  const year = date.getFullYear();
+
+  // Extract and format the month.
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+
+  // Extract and format the day.
+  const day = String(date.getDate()).padStart(2, "0");
+
+  // Return the formatted date.
+  return `${year}-${month}-${day}`;
+}
+
+// Convert a time value into HH:MM format.
+function getTimePart(value) {
+  // Use midnight if the API did not provide a time.
+  if (!value) return "00:00";
+
+  // Remove seconds if the API returns HH:MM:SS.
   return String(value).slice(0, 5);
 }
 
-function timeToMinutes(timeStr) {
-  if (!timeStr) return 480;
+// Convert HH:MM into the number of minutes after midnight.
+function timeToMinutes(value) {
+  // Format the supplied time first.
+  const formattedTime = getTimePart(value);
 
-  const [h, m] = String(timeStr).slice(0, 5).split(":").map(Number);
+  // Separate hours and minutes.
+  const [hours, minutes] = formattedTime.split(":").map(Number);
 
-  return (h || 0) * 60 + (m || 0);
+  // Convert the time into minutes.
+  return (hours || 0) * 60 + (minutes || 0);
 }
 
-export default function AdminMasterScheduler() {
-  const [dateRange, setDateRange] = useState(null);
-  const [publicShowtimes, setPublicShowtimes] = useState([]);
-  const [privateScreenings, setPrivateScreenings] = useState([]);
-  const [systemAuditoriums, setSystemAuditoriums] = useState([]);
+// Calculate the ending time of a screening.
+function calculateEndTime(startTime, duration) {
+  // Convert the starting time into minutes.
+  const startMinutes = timeToMinutes(startTime);
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  // Add the movie runtime to the starting time.
+  const totalMinutes = startMinutes + Number(duration || 120);
 
-  const [selectedDate, setSelectedDate] = useState("");
-  const [showAllDates, setShowAllDates] = useState(false);
+  // Keep the result within the same calendar day.
+  // The current timeline component displays bookings within one day.
+  const safeMinutes = Math.min(totalMinutes, 1439);
 
-  // Load master schedule data
-  async function loadMasterData() {
-    setLoading(true);
-    setError("");
+  // Calculate the ending hour.
+  const hours = Math.floor(safeMinutes / 60);
 
-    try {
-      const [scheduleData, audData] = await Promise.all([
-        fetchAdminMasterSchedule(),
-        fetchSchedulingAuditoriums().catch(() => ({
-          auditoriums: [],
-        })),
-      ]);
+  // Calculate the remaining minutes.
+  const minutes = safeMinutes % 60;
 
-      setDateRange(scheduleData.dateRange || null);
-      setPublicShowtimes(scheduleData.publicShowtimes || []);
-      setPrivateScreenings(scheduleData.privateScreenings || []);
+  // Return the ending time as HH:MM.
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
 
-      const auds = audData.auditoriums || audData || [];
-      setSystemAuditoriums(Array.isArray(auds) ? auds : []);
+// --------------------------------------------------
+// 14-DAY DATE RANGE FUNCTION
+// --------------------------------------------------
 
-      if (scheduleData.dateRange?.firstDate) {
-        setSelectedDate(
-          (current) => current || scheduleData.dateRange.firstDate,
-        );
-      }
-    } catch (err) {
-      console.error("Master schedule error:", err);
-      setError(err.message || "Failed to load master schedule data.");
-    } finally {
-      setLoading(false);
-    }
+// Generate exactly 14 consecutive dates from a starting date.
+function generateFourteenDays(startingDate) {
+  // Create an empty array to hold the dates.
+  const dates = [];
+
+  // Create a JavaScript date using midday to avoid timezone
+  // changes around midnight affecting the calendar date.
+  const currentDate = new Date(`${startingDate}T12:00:00`);
+
+  // Generate 14 dates, including the starting date.
+  for (let index = 0; index < 14; index += 1) {
+    // Get the year of the current date.
+    const year = currentDate.getFullYear();
+
+    // Get the month and format it with a leading zero.
+    const month = String(currentDate.getMonth() + 1).padStart(2, "0");
+
+    // Get the day and format it with a leading zero.
+    const day = String(currentDate.getDate()).padStart(2, "0");
+
+    // Add this date to the array.
+    dates.push(`${year}-${month}-${day}`);
+
+    // Move forward exactly one calendar day.
+    currentDate.setDate(currentDate.getDate() + 1);
   }
 
+  // Return the complete 14-day array.
+  return dates;
+}
+
+// --------------------------------------------------
+// MAIN ADMIN MASTER SCHEDULE COMPONENT
+// --------------------------------------------------
+
+export default function AdminMasterScheduler() {
+  // ------------------------------------------------
+  // STATE VARIABLES
+  // ------------------------------------------------
+
+  // Store all public movie showtimes received from the backend.
+  const [publicShowtimes, setPublicShowtimes] = useState([]);
+
+  // Store all private screenings received from the backend.
+  const [privateScreenings, setPrivateScreenings] = useState([]);
+
+  // Store the cinema auditorium records.
+  const [systemAuditoriums, setSystemAuditoriums] = useState([]);
+
+  // Store the backend's date range information, if provided.
+  const [dateRange, setDateRange] = useState(null);
+
+  // Track whether the backend information is still loading.
+  const [loading, setLoading] = useState(true);
+
+  // Store any error returned while loading the schedule.
+  const [error, setError] = useState("");
+
+  // The selected date is the first day of the 14-day timetable.
+  const [selectedDate, setSelectedDate] = useState(getTodayDate());
+
+  // Control whether the additional daily timetables are displayed.
+  const [showAllDates, setShowAllDates] = useState(false);
+
+  // ------------------------------------------------
+  // LOAD DATA FROM THE BACKEND
+  // ------------------------------------------------
+
+  // Run this effect once when the page is opened.
   useEffect(() => {
+    // Create an asynchronous function to load the information.
+    async function loadMasterData() {
+      try {
+        // Show the loading message.
+        setLoading(true);
+
+        // Clear any previous error.
+        setError("");
+
+        // Request the schedule and auditorium data.
+        // Both requests run at the same time.
+        const [scheduleData, auditoriumData] = await Promise.all([
+          fetchAdminMasterSchedule(),
+          fetchSchedulingAuditoriums(),
+        ]);
+
+        // Save the backend date range.
+        setDateRange(scheduleData.dateRange || null);
+
+        // Save public showtimes.
+        setPublicShowtimes(scheduleData.publicShowtimes || []);
+
+        // Save private screenings.
+        setPrivateScreenings(scheduleData.privateScreenings || []);
+
+        // Extract the auditorium array from the API response.
+        const auditoriumList =
+          auditoriumData.auditoriums || auditoriumData || [];
+
+        // Save the auditorium list only if it is an array.
+        setSystemAuditoriums(
+          Array.isArray(auditoriumList) ? auditoriumList : [],
+        );
+
+        // If the backend provides a first date, use it
+        // as the beginning of the 14-day timetable.
+        if (scheduleData.dateRange?.firstDate) {
+          const firstDate = getDatePart(scheduleData.dateRange.firstDate);
+
+          // Update the selected date if it is valid.
+          if (firstDate) {
+            setSelectedDate(firstDate);
+          }
+        }
+      } catch (err) {
+        // Print the original error in the browser console.
+        console.error("Could not load master schedule:", err);
+
+        // Display a readable error on the page.
+        setError(err.message || "Could not load the master schedule.");
+      } finally {
+        // Hide the loading message when the requests finish.
+        setLoading(false);
+      }
+    }
+
+    // Start loading the schedule.
     loadMasterData();
   }, []);
 
-  // Auditorium mapping
-  const auditoriumMap = {};
+  // ------------------------------------------------
+  // COMBINE PUBLIC AND PRIVATE BOOKINGS
+  // ------------------------------------------------
 
-  systemAuditoriums.forEach((aud) => {
-    const id = String(aud.id);
-    const name = aud.name || aud.auditorium_name || `Auditorium ${aud.id}`;
+  // useMemo recalculates the event list only when
+  // public showtimes or private screenings change.
+  const allEvents = useMemo(() => {
+    // Convert public showtimes into the common event format.
+    const publicEvents = publicShowtimes.map((item) => {
+      // Extract the movie starting time.
+      const startTime = getTimePart(item.start_time);
 
-    auditoriumMap[id] = name;
-    auditoriumMap[name] = name;
-  });
+      // Get the movie runtime, using 120 minutes if missing.
+      const duration = Number(item.runtime_minutes || 120);
 
-  function resolveAuditoriumName(audValue) {
-    if (!audValue) return "Auditorium 1";
-
-    const key = String(audValue).trim();
-
-    if (auditoriumMap[key]) return auditoriumMap[key];
-
-    if (/^\d+$/.test(key)) return `Auditorium ${key}`;
-
-    return key;
-  }
-
-  const configuredAuditoriumNames =
-    systemAuditoriums.length > 0
-      ? systemAuditoriums.map(
-          (a) => a.name || a.auditorium_name || `Auditorium ${a.id}`,
-        )
-      : ["Auditorium 1", "Auditorium 2", "Auditorium 3", "Auditorium 4"];
-
-  // Normalize public and private events
-  const allEvents = [
-    ...publicShowtimes.map((item) => {
-      const startMin = timeToMinutes(item.start_time);
-      const runtime = Number(item.runtime_minutes) || 120;
-      const endMin = startMin + runtime;
-
+      // Return the converted public event.
       return {
+        // Give the event a unique public identifier.
+        id: `public-${item.id}`,
+
+        // Identify this event as a public movie.
         type: "public",
-        id: `pub-${item.id}`,
-        title: item.movie_title,
+
+        // Store the movie title.
+        title: item.movie_title || "Untitled movie",
+
+        // Store the date of the public showtime.
         date: getDatePart(item.show_date),
-        startTime: getTimeHour(item.start_time),
-        endTime: `${String(Math.floor(endMin / 60)).padStart(2, "0")}:${String(
-          endMin % 60,
-        ).padStart(2, "0")}`,
-        startMin,
-        endMin,
-        auditorium: resolveAuditoriumName(
-          item.auditorium_name || item.auditorium_id,
-        ),
+
+        // Store the starting time.
+        startTime,
+
+        // Calculate the ending time.
+        endTime: calculateEndTime(startTime, duration),
+
+        // Store the auditorium name, if supplied.
+        auditorium: item.auditorium_name || item.auditorium || "",
+
+        // Store the auditorium ID for matching.
+        auditoriumId: item.auditorium_id,
+
+        // Keep the ticket price available.
         price: item.price,
       };
-    }),
+    });
 
-    ...privateScreenings.map((item) => {
-      const startMin = timeToMinutes(item.preferred_start_time);
-      const endMin = startMin + 120;
+    // Convert private screenings into the same event format.
+    const privateEvents = privateScreenings.map((item) => {
+      // Extract the requested starting time.
+      const startTime = getTimePart(item.preferred_start_time);
 
+      // Use 120 minutes as the default private screening duration.
+      const duration = 120;
+
+      // Return the converted private event.
       return {
+        // Give the event a unique private identifier.
+        id: `private-${item.id}`,
+
+        // Identify this event as a private screening.
         type: "private",
-        id: `priv-${item.id}`,
-        title: `Private: ${item.requested_movie_title} (${item.company_name})`,
+
+        // Use the requested movie title or a fallback title.
+        title:
+          item.requested_movie_title ||
+          `Private screening - ${item.company_name || "Private booking"}`,
+
+        // Store the requested screening date.
         date: getDatePart(item.preferred_date),
-        startTime: getTimeHour(item.preferred_start_time),
-        endTime: `${String(Math.floor(endMin / 60)).padStart(2, "0")}:${String(
-          endMin % 60,
-        ).padStart(2, "0")}`,
-        startMin,
-        endMin,
-        auditorium: resolveAuditoriumName(
-          item.auditorium_name || item.auditorium_id,
-        ),
+
+        // Store the starting time.
+        startTime,
+
+        // Calculate the ending time.
+        endTime: calculateEndTime(startTime, duration),
+
+        // Store the auditorium name, if supplied.
+        auditorium: item.auditorium_name || item.auditorium || "",
+
+        // Store the auditorium ID for matching.
+        auditoriumId: item.auditorium_id,
+
+        // Keep the guest count available.
         guests: item.guest_count,
       };
-    }),
-  ];
+    });
 
-  const auditoriums = Array.from(
-    new Set([
-      ...configuredAuditoriumNames,
-      ...allEvents.map((ev) => ev.auditorium),
-    ]),
-  )
-    .filter(Boolean)
-    .sort();
+    // Combine public and private events into one array.
+    const combinedEvents = [...publicEvents, ...privateEvents];
 
-  // Date filtering and statistics
-  const activeDates = showAllDates
-    ? Array.from(new Set(allEvents.map((ev) => ev.date)))
-        .filter(Boolean)
-        .sort()
-    : [selectedDate];
+    // Remove events without a valid date or starting time.
+    return combinedEvents.filter((event) => event.date && event.startTime);
+  }, [publicShowtimes, privateScreenings]);
 
-  const publicCount = publicShowtimes.length;
-  const privateCount = privateScreenings.length;
-  const totalEvents = publicCount + privateCount;
+  // ------------------------------------------------
+  // CREATE THE MAIN 14-DAY TIMETABLE
+  // ------------------------------------------------
+
+  // This is the important part that fixes the one-day problem.
+  // The date array is always generated with exactly 14 dates.
+  const dates = useMemo(() => {
+    // Use the selected date as the first day.
+    // The date picker therefore moves the 14-day window.
+    const startingDate = getDatePart(selectedDate) || getTodayDate();
+
+    // Generate all 14 consecutive calendar dates.
+    const fourteenDays = generateFourteenDays(startingDate);
+
+    // Return the complete array of 14 dates.
+    return fourteenDays;
+  }, [selectedDate]);
+
+  // ------------------------------------------------
+  // FILTER EVENTS TO THE 14-DAY PERIOD
+  // ------------------------------------------------
+
+  // Keep only bookings whose dates are within the 14-day range.
+  const visibleEvents = useMemo(() => {
+    // Filter the combined event list.
+    return allEvents.filter((event) => {
+      // Check whether the event date exists in the 14-day array.
+      return dates.includes(event.date);
+    });
+  }, [allEvents, dates]);
+
+  // ------------------------------------------------
+  // PREPARE THE AUDITORIUM LIST
+  // ------------------------------------------------
+
+  // Convert the auditorium data into a consistent format
+  // that MasterTimeline.jsx can understand.
+  const auditoriums = useMemo(() => {
+    // If the API returned real auditorium records, use them.
+    if (systemAuditoriums.length > 0) {
+      // Keep the first four real auditoriums.
+      return systemAuditoriums.slice(0, 4).map((item) => {
+        // If the API returned a string, convert it into an object.
+        if (typeof item === "string") {
+          return {
+            id: item,
+            name: item,
+          };
+        }
+
+        // Otherwise preserve the real auditorium details.
+        return {
+          ...item,
+
+          // Standardise the auditorium ID.
+          id: item.id ?? item.auditorium_id,
+
+          // Standardise the auditorium name.
+          name: item.name || item.auditorium_name || `Auditorium ${item.id}`,
+        };
+      });
+    }
+
+    // If no auditorium records exist, build a list
+    // using the auditorium information on the events.
+    const uniqueAuditoriums = new Map();
+
+    // Examine every event in the 14-day period.
+    visibleEvents.forEach((event) => {
+      // Use the auditorium ID when available.
+      const key = event.auditoriumId ?? event.auditorium;
+
+      // Ignore events without auditorium information.
+      if (key !== undefined && key !== null && key !== "") {
+        // Add the auditorium if it has not already been added.
+        uniqueAuditoriums.set(String(key), {
+          id: event.auditoriumId ?? String(key),
+          name: event.auditorium || `Auditorium ${key}`,
+        });
+      }
+    });
+
+    // Return the auditorium list.
+    return Array.from(uniqueAuditoriums.values()).slice(0, 4);
+  }, [systemAuditoriums, visibleEvents]);
+
+  // ------------------------------------------------
+  // CALCULATE TWO-WEEK STATISTICS
+  // ------------------------------------------------
+
+  // Count public showtimes in the displayed 14-day period.
+  const publicCount = visibleEvents.filter(
+    (event) => event.type === "public",
+  ).length;
+
+  // Count private screenings in the displayed 14-day period.
+  const privateCount = visibleEvents.filter(
+    (event) => event.type === "private",
+  ).length;
+
+  // Count all events in the displayed 14-day period.
+  const totalCount = visibleEvents.length;
+
+  // ------------------------------------------------
+  // PAGE DISPLAY
+  // ------------------------------------------------
 
   return (
-    <div className="admin-page">
+    // Main page wrapper.
+    <div className="admin-master-schedule">
+      {/* Display the existing admin navigation. */}
       <AdminNavigation />
 
-      <main className="admin-page-content">
-        <div className="master-scheduler">
-          <style>
-            {`
-            .master-scheduler {
-              min-height: 100vh;
-              padding: 0 20px 50px;
-              background: #121212;
-              color: #fff;
-              font-family: Arial, sans-serif;
-            }
-
-            .master-scheduler * {
-              box-sizing: border-box;
-            }
-
-            /* Cinema curtain banner */
-            .master-scheduler .ms-banner {
-              position: relative;
-              overflow: hidden;
-              margin: 24px 0 30px;
-              padding: 38px 24px;
-              text-align: center;
-              background-color: #610000;
-              background-image:
-                repeating-linear-gradient(
-                  90deg,
-                  rgba(0,0,0,.25) 0px,
-                  rgba(0,0,0,.25) 30px,
-                  transparent 30px,
-                  transparent 60px
-                ),
-                linear-gradient(to bottom, #8b0000, #400000);
-              border-top: 3px solid #ffc700;
-              border-bottom: 5px solid #ffc700;
-              box-shadow: inset 0 10px 15px rgba(0,0,0,.6);
-            }
-
-            .master-scheduler .ms-banner h2 {
-              color: #ffc700;
-              font-size: clamp(1.7rem, 4vw, 2.5rem);
-              font-weight: 900;
-              letter-spacing: 1px;
-              margin: 0 0 10px;
-              text-transform: uppercase;
-            }
-
-            .master-scheduler .ms-banner p {
-              color: #fff;
-              margin: 0;
-              opacity: .9;
-            }
-
-            .master-scheduler .ms-kicker {
-              color: #ffc700;
-              font-size: .78rem;
-              font-weight: 800;
-              letter-spacing: 3px;
-              text-transform: uppercase;
-              margin-bottom: 8px;
-            }
-
-            /* Refresh button */
-            .master-scheduler .ms-refresh {
-              background: #ffc700;
-              color: #111;
-              border: 1px solid #ffc700;
-              border-radius: 4px;
-              padding: 10px 18px;
-              font-weight: 800;
-              transition: .2s;
-            }
-
-            .master-scheduler .ms-refresh:hover {
-              background: #ffde61;
-              border-color: #ffde61;
-              transform: translateY(-1px);
-            }
-
-            .master-scheduler .ms-panel {
-              background: #1a1a1a;
-              color: #fff;
-              border: 1px solid #383838;
-              border-radius: 6px;
-              box-shadow: 0 5px 18px rgba(0,0,0,.4);
-            }
-
-            /* Statistics */
-            .master-scheduler .ms-stat {
-              position: relative;
-              overflow: hidden;
-              min-height: 135px;
-              padding: 22px;
-              border-left: 5px solid #ffc700;
-            }
-
-            .master-scheduler .ms-stat.public {
-              border-left-color: #ffc700;
-            }
-
-            .master-scheduler .ms-stat.private {
-              border-left-color: #8b0000;
-            }
-
-            .master-scheduler .ms-stat.total {
-              border-left-color: #fff;
-            }
-
-            .master-scheduler .ms-stat-label {
-              color: #bdbdbd;
-              font-size: .78rem;
-              font-weight: 800;
-              letter-spacing: 1px;
-            }
-
-            .master-scheduler .ms-stat-number {
-              color: #ffc700;
-              font-size: 2.2rem;
-              font-weight: 900;
-              line-height: 1.2;
-              margin: 8px 0 5px;
-            }
-
-            .master-scheduler .ms-stat-description {
-              color: #aaa;
-              font-size: .85rem;
-            }
-
-            .master-scheduler .ms-stat-icon {
-              color: #ffc700;
-              font-size: 30px;
-              opacity: .85;
-            }
-
-            .master-scheduler .ms-section-title {
-              color: #ffc700;
-              font-size: 1.15rem;
-              font-weight: 800;
-              margin: 0;
-            }
-
-            .master-scheduler .ms-muted {
-              color: #aaa !important;
-            }
-
-            /* Date controls */
-            .master-scheduler .ms-control-label {
-              color: #ffc700;
-              font-weight: 700;
-              margin-bottom: 8px;
-            }
-
-            .master-scheduler .form-control {
-              background-color: #121212;
-              border: 1px solid #555;
-              color: #fff;
-              border-radius: 4px;
-              color-scheme: dark;
-            }
-
-            .master-scheduler .form-control:focus {
-              background-color: #121212;
-              color: #fff;
-              border-color: #ffc700;
-              box-shadow: 0 0 0 .2rem rgba(255,199,0,.2);
-            }
-
-            .master-scheduler .form-control:disabled {
-              background-color: #252525;
-              color: #888;
-            }
-
-            .master-scheduler .ms-switch-box {
-              min-height: 65px;
-              padding: 12px 15px;
-              background: #121212;
-              border: 1px solid #484848;
-              border-radius: 4px;
-            }
-
-            .master-scheduler .form-check-input {
-              background-color: #444;
-              border-color: #777;
-              cursor: pointer;
-            }
-
-            .master-scheduler .form-check-input:checked {
-              background-color: #8b0000;
-              border-color: #ffc700;
-            }
-
-            .master-scheduler .form-check-input:focus {
-              box-shadow: 0 0 0 .2rem rgba(255,199,0,.2);
-            }
-
-            .master-scheduler .form-check-label {
-              color: #fff;
-              cursor: pointer;
-            }
-
-            /* Legend */
-            .master-scheduler .ms-legend {
-              display: inline-flex;
-              align-items: center;
-              gap: 7px;
-              padding: 7px 12px;
-              border-radius: 4px;
-              background: #121212;
-              border: 1px solid #444;
-              color: #eee;
-              font-size: .82rem;
-              font-weight: 700;
-            }
-
-            .master-scheduler .ms-legend-dot {
-              width: 9px;
-              height: 9px;
-              display: inline-block;
-              border-radius: 50%;
-            }
-
-            .master-scheduler .ms-legend-dot.public {
-              background: #ffc700;
-            }
-
-            .master-scheduler .ms-legend-dot.private {
-              background: #b00000;
-            }
-
-            /* Date header */
-            .master-scheduler .ms-date-header {
-              padding: 18px 20px;
-              background: #0b0b0b;
-              border-bottom: 3px solid #ffc700;
-            }
-
-            .master-scheduler .ms-date-header h5 {
-              color: #ffc700;
-              font-weight: 900;
-              margin: 0 0 5px;
-            }
-
-            .master-scheduler .ms-event-count {
-              color: #ffc700;
-              background: #29220a;
-              border: 1px solid #806400;
-              border-radius: 4px;
-              padding: 7px 12px;
-              font-size: .8rem;
-              font-weight: 800;
-            }
-
-            /* Timetable */
-            .master-scheduler .ms-table-wrap {
-              max-height: 70vh;
-              overflow: auto;
-              background: #121212;
-            }
-
-            .master-scheduler .ms-table {
-              min-width: 750px;
-              width: 100%;
-              table-layout: fixed;
-              border-collapse: collapse;
-              margin: 0;
-              color: #fff;
-              border-color: #393939;
-            }
-
-            .master-scheduler .ms-table th {
-              position: sticky;
-              top: 0;
-              z-index: 5;
-              padding: 15px 8px;
-              background: #0b0b0b;
-              color: #ffc700;
-              border: 1px solid #555;
-              border-bottom: 2px solid #ffc700;
-              font-size: .82rem;
-              font-weight: 900;
-              letter-spacing: .5px;
-              text-align: center;
-            }
-
-            .master-scheduler .ms-table th:first-child {
-              width: 90px;
-            }
-
-            .master-scheduler .ms-table td {
-              height: 78px;
-              padding: 7px;
-              vertical-align: top;
-              background: #171717;
-              border: 1px solid #393939;
-            }
-
-            .master-scheduler .ms-table td.ms-time {
-              width: 90px;
-              vertical-align: middle;
-              text-align: center;
-              color: #ffc700;
-              background: #0b0b0b;
-              font-size: .85rem;
-              font-weight: 800;
-            }
-
-            .master-scheduler .ms-table td.ms-empty {
-              background: #171717;
-            }
-
-            /* Event cards */
-            .master-scheduler .ms-event {
-              padding: 9px;
-              margin-bottom: 7px;
-              text-align: left;
-              border-radius: 4px;
-              overflow-wrap: anywhere;
-              border: 1px solid #555;
-              border-left: 5px solid;
-            }
-
-            .master-scheduler .ms-event.public {
-              background: linear-gradient(135deg, #3b3000, #211c0c);
-              border-color: #806400;
-              border-left: 5px solid #ffc700;
-            }
-
-            .master-scheduler .ms-event.public .ms-event-type {
-              color: #ffc700;
-            }
-
-            .master-scheduler .ms-event.private {
-              background: linear-gradient(135deg, #350000, #1c1010);
-              border-color: #750000;
-              border-left: 5px solid #c00000;
-            }
-
-            .master-scheduler .ms-event.private .ms-event-type {
-              color: #ff7777;
-            }
-
-            .master-scheduler .ms-event-title {
-              color: #fff;
-              font-size: .82rem;
-              font-weight: 800;
-              line-height: 1.35;
-            }
-
-            .master-scheduler .ms-event-details {
-              color: #ccc;
-              font-size: .73rem;
-              margin-top: 6px;
-            }
-
-            .master-scheduler .ms-event-type {
-              font-size: .7rem;
-              font-weight: 800;
-              text-transform: uppercase;
-              letter-spacing: .5px;
-              margin-top: 7px;
-            }
-
-            /* Footer */
-            .master-scheduler .ms-footer {
-              padding: 13px 18px;
-              color: #bbb;
-              background: #0b0b0b;
-              border-top: 1px solid #444;
-              font-size: .8rem;
-            }
-
-            .master-scheduler .ms-empty-state {
-              padding: 50px 20px;
-              text-align: center;
-              color: #bbb;
-            }
-
-            .master-scheduler .ms-empty-state i {
-              color: #ffc700;
-              font-size: 42px;
-            }
-
-            .master-scheduler .ms-empty-state h5 {
-              color: #ffc700;
-              font-weight: 800;
-              margin-top: 15px;
-            }
-
-            .master-scheduler .ms-error {
-              padding: 14px 18px;
-              color: #ffaaaa;
-              background: #350000;
-              border: 1px solid #8b0000;
-              border-radius: 4px;
-            }
-
-            .master-scheduler .ms-loading {
-              padding: 55px 20px;
-              text-align: center;
-              color: #ccc;
-            }
-
-            .master-scheduler .ms-spinner {
-              width: 42px;
-              height: 42px;
-              border: 4px solid #444;
-              border-top-color: #ffc700;
-              border-radius: 50%;
-              animation: ms-spin .8s linear infinite;
-              margin: 0 auto 18px;
-            }
-
-            @keyframes ms-spin {
-              to { transform: rotate(360deg); }
-            }
-
-            @media (max-width: 640px) {
-              .master-scheduler {
-                padding: 0 10px 35px;
-              }
-
-              .master-scheduler .ms-banner {
-                padding: 30px 15px;
-                margin-top: 18px;
-              }
-
-              .master-scheduler .ms-stat {
-                min-height: 115px;
-              }
-
-              .master-scheduler .ms-date-header {
-                padding: 14px;
-              }
-            }
-
-            /* Timetable - LIGHT GRAY CALENDAR */
-/* Medium-gray calendar */
-.master-scheduler .ms-table-wrap {
-  background: #999999;
-}
-
-.master-scheduler .ms-table {
-  color: #222;
-  border-color: #777;
-}
-
-.master-scheduler .ms-table th {
-  background: #777777;
-  color: #fff;
-  border-color: #666;
-  border-bottom: 2px solid #ffc700;
-}
-
-.master-scheduler .ms-table td {
-  background: #a3a3a3;
-  border: 1px solid #777;
-}
-
-.master-scheduler .ms-table td.ms-time {
-  background: #858585;
-  color: #222;
-}
-
-.master-scheduler .ms-table td.ms-empty {
-  background: #a3a3a3;
-}
-
-/* Event cards: slightly lighter than calendar cells */
-.master-scheduler .ms-event,
-.master-scheduler .ms-event.public,
-.master-scheduler .ms-event.private {
-  background: #b0b0b0 !important;
-  color: #222 !important;
-}
-
-.master-scheduler .ms-event-title {
-  color: #222 !important;
-}
-
-.master-scheduler .ms-event-details {
-  color: #333 !important;
-}
-
-            
-          `}
-          </style>
-
-          {/* Page heading and refresh button */}
-          <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-            <h4 className="fw-bold mb-0" style={{ color: "#ffc700" }}>
-              <i className="bi bi-camera-reels me-2"></i>
-              MASTER SCHEDULER
-            </h4>
-
-            <button
-              type="button"
-              className="ms-refresh"
-              onClick={loadMasterData}
-              disabled={loading}
-            >
-              <i className="bi bi-arrow-clockwise me-2"></i>
-              Refresh Schedule
-            </button>
+      {/* Page-specific styling. */}
+      <style>{`
+
+        /* Prevent the page from expanding beyond its container. */
+        .admin-master-schedule {
+          color: #f1f1f1;
+          padding: 24px;
+          width: 100%;
+          min-width: 0;
+          box-sizing: border-box;
+        }
+
+        /* General panel styling. */
+        .ms-panel {
+          background: #17191f;
+          border: 1px solid #343741;
+          border-radius: 10px;
+          padding: 18px;
+          min-width: 0;
+        }
+
+        /* Secondary text colour. */
+        .ms-muted {
+          color: #a4a8b3;
+        }
+
+        /* Enable horizontal scrolling on the timetable. */
+        .ms-timeline-scroll {
+          width: 100%;
+          max-width: 100%;
+          overflow-x: auto;
+          overflow-y: hidden;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        /* Error message styling. */
+        .ms-error {
+          background: #512929;
+          border: 1px solid #a34a4a;
+          padding: 14px;
+          border-radius: 8px;
+          margin-bottom: 15px;
+        }
+
+        /* Statistics card styling. */
+        .ms-stat-card {
+          background: #20232b;
+          border: 1px solid #343741;
+          border-radius: 8px;
+          padding: 16px;
+        }
+
+        /* Large statistics numbers. */
+        .ms-stat-number {
+          font-size: 26px;
+          font-weight: bold;
+        }
+
+        /* Date and checkbox controls layout. */
+        .ms-controls {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 18px;
+          align-items: center;
+          margin-bottom: 20px;
+        }
+
+        /* Date picker styling. */
+        .ms-controls input[type="date"] {
+          background: #20232b;
+          color: white;
+          border: 1px solid #454956;
+          padding: 8px;
+          border-radius: 5px;
+        }
+
+        /* Keep the checkbox and its label aligned. */
+        .ms-controls label {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+
+      `}</style>
+
+      {/* -------------------------------------------- */}
+      {/* PAGE HEADING */}
+      {/* -------------------------------------------- */}
+
+      <div style={{ marginBottom: 24 }}>
+        {/* Main page title. */}
+        <h2>Master Schedule</h2>
+
+        {/* Brief description of the timetable. */}
+        <p className="ms-muted">
+          Two-week overview of public showtimes and private screenings.
+        </p>
+      </div>
+
+      {/* -------------------------------------------- */}
+      {/* LOADING MESSAGE */}
+      {/* -------------------------------------------- */}
+
+      {/* Display this while the API requests are running. */}
+      {loading && <div className="ms-panel">Loading master schedule...</div>}
+
+      {/* -------------------------------------------- */}
+      {/* ERROR MESSAGE */}
+      {/* -------------------------------------------- */}
+
+      {/* Display this if the backend requests fail. */}
+      {error && <div className="ms-error">{error}</div>}
+
+      {/* -------------------------------------------- */}
+      {/* MAIN SCHEDULE CONTENT */}
+      {/* -------------------------------------------- */}
+
+      {/* Show the schedule only after loading has finished successfully. */}
+      {!loading && !error && (
+        <>
+          {/* ------------------------------------------ */}
+          {/* STATISTICS */}
+          {/* ------------------------------------------ */}
+
+          <div className="row g-3 mb-4">
+            {/* Public showtimes statistic. */}
+            <div className="col-md-4">
+              <div className="ms-stat-card">
+                <div className="ms-muted">Public showtimes</div>
+
+                <div className="ms-stat-number" style={{ color: "#ffc700" }}>
+                  {publicCount}
+                </div>
+              </div>
+            </div>
+
+            {/* Private screenings statistic. */}
+            <div className="col-md-4">
+              <div className="ms-stat-card">
+                <div className="ms-muted">Private screenings</div>
+
+                <div className="ms-stat-number" style={{ color: "#ff7777" }}>
+                  {privateCount}
+                </div>
+              </div>
+            </div>
+
+            {/* Total events statistic. */}
+            <div className="col-md-4">
+              <div className="ms-stat-card">
+                <div className="ms-muted">Total scheduled events</div>
+
+                <div className="ms-stat-number">{totalCount}</div>
+              </div>
+            </div>
           </div>
 
-          {/* Theater curtain banner */}
-          <section className="ms-banner">
-            <div className="ms-kicker">Your cinema at a glance</div>
-            <h2>Master Cinema Schedule</h2>
-            <p>
-              One complete view of public showtimes and private corporate
-              screenings.
-            </p>
-          </section>
+          {/* ------------------------------------------ */}
+          {/* DATE AND DISPLAY CONTROLS */}
+          {/* ------------------------------------------ */}
 
-          {error && (
-            <div className="ms-error mb-4" role="alert">
-              <i className="bi bi-exclamation-triangle-fill me-2"></i>
-              {error}
-            </div>
-          )}
+          <div className="ms-controls">
+            {/* Allow the administrator to choose the first day. */}
+            <label>
+              Select starting date:
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(event) => {
+                  setSelectedDate(event.target.value);
+                }}
+              />
+            </label>
 
-          {/* Loading */}
-          {loading ? (
-            <div className="ms-panel ms-loading">
-              <div className="ms-spinner"></div>
-              <h5 style={{ color: "#ffc700", fontWeight: 800 }}>
-                Loading cinema timetable...
-              </h5>
-              <p className="ms-muted mb-0">
-                Please wait while the schedule is retrieved.
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Statistics */}
-              <div className="row g-3 mb-4">
-                <div className="col-12 col-md-4">
-                  <div className="ms-panel ms-stat public h-100">
-                    <div className="d-flex justify-content-between align-items-start">
-                      <div>
-                        <div className="ms-stat-label">PUBLIC SHOWTIMES</div>
-                        <div className="ms-stat-number">{publicCount}</div>
-                        <div className="ms-stat-description">
-                          Scheduled movie screenings
-                        </div>
-                      </div>
-                      <i className="bi bi-film ms-stat-icon"></i>
-                    </div>
-                  </div>
-                </div>
+            {/* Toggle the additional daily timetable section. */}
+            <label>
+              <input
+                type="checkbox"
+                checked={showAllDates}
+                onChange={(event) => {
+                  setShowAllDates(event.target.checked);
+                }}
+              />
+              View all scheduled dates
+            </label>
+          </div>
 
-                <div className="col-12 col-md-4">
-                  <div className="ms-panel ms-stat private h-100">
-                    <div className="d-flex justify-content-between align-items-start">
-                      <div>
-                        <div className="ms-stat-label">PRIVATE SCREENINGS</div>
-                        <div className="ms-stat-number">{privateCount}</div>
-                        <div className="ms-stat-description">
-                          Approved corporate bookings
-                        </div>
-                      </div>
-                      <i className="bi bi-building ms-stat-icon"></i>
-                    </div>
-                  </div>
-                </div>
+          {/* ------------------------------------------ */}
+          {/* 14-DAY TIMELINE */}
+          {/* ------------------------------------------ */}
 
-                <div className="col-12 col-md-4">
-                  <div className="ms-panel ms-stat total h-100">
-                    <div className="d-flex justify-content-between align-items-start">
-                      <div>
-                        <div className="ms-stat-label">TOTAL EVENTS</div>
-                        <div className="ms-stat-number">{totalEvents}</div>
-                        <div className="ms-stat-description">
-                          Across {auditoriums.length} auditoriums
-                        </div>
-                      </div>
-                      <i className="bi bi-calendar-week ms-stat-icon"></i>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          {/* Show the number of dates being passed to the timeline. */}
+          <p className="ms-muted">
+            Showing {dates.length} days: {dates[0]} to {dates[dates.length - 1]}
+          </p>
 
-              {/* Schedule controls */}
-              <div className="ms-panel p-3 p-lg-4 mb-4">
-                <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-                  <div>
-                    <h5 className="ms-section-title">
-                      <i className="bi bi-calendar3 me-2"></i>
-                      Schedule Overview
-                    </h5>
-                    <small className="ms-muted">
-                      Select a date or display all scheduled dates.
-                    </small>
-                  </div>
-
-                  <div className="d-flex flex-wrap gap-2">
-                    <span className="ms-legend">
-                      <span className="ms-legend-dot public"></span>
-                      Public
-                    </span>
-                    <span className="ms-legend">
-                      <span className="ms-legend-dot private"></span>
-                      Private
-                    </span>
-                  </div>
-                </div>
-
-                <div className="row g-3 align-items-end">
-                  <div className="col-12 col-md-5">
-                    <label
-                      htmlFor="master-date-picker"
-                      className="form-label ms-control-label"
-                    >
-                      <i className="bi bi-calendar-event me-2"></i>
-                      Calendar Date
-                    </label>
-
-                    <input
-                      id="master-date-picker"
-                      type="date"
-                      className="form-control"
-                      value={selectedDate}
-                      disabled={showAllDates}
-                      min={dateRange?.firstDate}
-                      max={dateRange?.lastDate}
-                      onChange={(e) => setSelectedDate(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="col-12 col-md-7">
-                    <div className="ms-switch-box d-flex align-items-center gap-3">
-                      <input
-                        className="form-check-input ms-0 mt-0"
-                        type="checkbox"
-                        role="switch"
-                        id="showAllToggle"
-                        checked={showAllDates}
-                        onChange={(e) => setShowAllDates(e.target.checked)}
-                        style={{
-                          width: "42px",
-                          height: "22px",
-                          flexShrink: 0,
-                        }}
-                      />
-
-                      <label
-                        className="form-check-label fw-bold"
-                        htmlFor="showAllToggle"
-                      >
-                        View all scheduled dates
-                        <span className="d-block ms-muted small fw-normal">
-                          Display every date containing scheduled events
-                        </span>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Timetable */}
-              {activeDates.length === 0 || !activeDates[0] ? (
-                <div className="ms-panel ms-empty-state">
-                  <i className="bi bi-calendar-x"></i>
-                  <h5>No scheduled events</h5>
-                  <p className="mb-0">
-                    There are no events available for the selected date.
-                  </p>
-                </div>
-              ) : (
-                activeDates.map((dateStr) => {
-                  const dateEvents = allEvents.filter(
-                    (ev) => ev.date === dateStr,
-                  );
-
-                  return (
-                    <div
-                      key={dateStr}
-                      className="ms-panel mb-4 overflow-hidden"
-                    >
-                      {/* Date heading */}
-                      <div className="ms-date-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div>
-                          <h5>
-                            <i className="bi bi-calendar-event me-2"></i>
-                            {dateStr}
-                          </h5>
-                          <small className="ms-muted">
-                            Daily cinema timetable
-                          </small>
-                        </div>
-
-                        <span className="ms-event-count">
-                          {dateEvents.length}{" "}
-                          {dateEvents.length === 1 ? "EVENT" : "EVENTS"}
-                        </span>
-                      </div>
-
-                      {/* Timeline table */}
-                      <div className="ms-table-wrap">
-                        <table className="table ms-table text-center align-middle">
-                          <thead>
-                            <tr>
-                              <th>TIME</th>
-
-                              {auditoriums.map((aud) => (
-                                <th key={aud}>
-                                  <i className="bi bi-display me-2"></i>
-                                  {aud}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-
-                          <tbody>
-                            {HOURS.map((hourSlot, hourIdx) => {
-                              const slotHourMin = (hourIdx + 8) * 60;
-                              const slotNextMin = slotHourMin + 60;
-
-                              return (
-                                <tr key={hourSlot}>
-                                  <td className="ms-time">{hourSlot}</td>
-
-                                  {auditoriums.map((aud) => {
-                                    const slotEvents = dateEvents.filter(
-                                      (ev) => {
-                                        if (ev.auditorium !== aud) return false;
-
-                                        return (
-                                          ev.startMin < slotNextMin &&
-                                          ev.endMin > slotHourMin
-                                        );
-                                      },
-                                    );
-
-                                    return (
-                                      <td
-                                        key={aud}
-                                        className={
-                                          slotEvents.length ? "" : "ms-empty"
-                                        }
-                                      >
-                                        {slotEvents.map((ev) => (
-                                          <div
-                                            key={ev.id}
-                                            className={`ms-event ${ev.type}`}
-                                            title={`${ev.title} (${ev.startTime} - ${ev.endTime})`}
-                                          >
-                                            <div className="ms-event-title">
-                                              {ev.title}
-                                            </div>
-
-                                            <div className="ms-event-details">
-                                              <i className="bi bi-clock me-1"></i>
-                                              {ev.startTime}–{ev.endTime}
-                                            </div>
-
-                                            <div className="ms-event-type">
-                                              {ev.type === "public" ? (
-                                                <>
-                                                  <i className="bi bi-ticket-perforated me-1"></i>
-                                                  {ev.price !== null &&
-                                                  ev.price !== undefined
-                                                    ? currencyFormatter.format(
-                                                        Number(ev.price),
-                                                      )
-                                                    : "Public screening"}
-                                                </>
-                                              ) : (
-                                                <>
-                                                  <i className="bi bi-people me-1"></i>
-                                                  Private · {ev.guests} guests
-                                                </>
-                                              )}
-                                            </div>
-                                          </div>
-                                        ))}
-                                      </td>
-                                    );
-                                  })}
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      {/* Timetable footer */}
-                      <div className="ms-footer">
-                        <i className="bi bi-info-circle me-2"></i>
-                        <span style={{ color: "#ffc700", fontWeight: 700 }}>
-                          Gold
-                        </span>{" "}
-                        indicates public showtimes.{" "}
-                        <span style={{ color: "#ff7777", fontWeight: 700 }}>
-                          Red
-                        </span>{" "}
-                        indicates approved private screenings.
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </>
-          )}
-        </div>
-      </main>
+          {/* Pass the COMPLETE 14-day array to MasterTimeline. */}
+          <MasterTimeline
+            dates={dates}
+            events={visibleEvents}
+            auditoriums={auditoriums}
+            selectedDate={selectedDate}
+            showAllDates={showAllDates}
+          />
+        </>
+      )}
     </div>
   );
 }
