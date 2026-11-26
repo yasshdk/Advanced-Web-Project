@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import UpcomingMovieReminderButton from "./UpcomingMovieReminderButton";
 import {
   fetchCarouselMovies,
   fetchUpcomingMovies,
@@ -293,17 +294,19 @@ export default function MovieCarousel({ category }) {
         </div>
 
         {/* Movie button */}
-        <Link
-          className="home-carousel-details"
-          to={`/movies/${movie.tmdb_id || movie.id}`}
-          state={
-            movie.carouselCategory === "upcoming"
-              ? { fromUpcoming: true }
-              : undefined
-          }
-        >
-          {movie.carouselCategory === "on-screen" ? "BUY TICKET" : "REMIND ME"}
-        </Link>
+        {movie.carouselCategory === "on-screen" ? (
+          <Link
+            className="home-carousel-details"
+            to={`/movies/${movie.tmdb_id || movie.id}`}
+          >
+            BUY TICKET
+          </Link>
+        ) : (
+          <UpcomingMovieReminderButton
+            movieId={movie.tmdb_id || movie.id}
+            className="home-carousel-details"
+          />
+        )}
       </div>
 
       {/* Navigation */}

@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import UpcomingMovieReminderButton from "./UpcomingMovieReminderButton";
 
 export default function MovieCard({ movie, category }) {
   const posterUrl = movie.poster_path
@@ -131,13 +132,19 @@ export default function MovieCard({ movie, category }) {
           </p>
 
           {/* Ticket button */}
-          <Link
-            to={`/movies/${movie.tmdb_id || movie.id}`}
-            state={isUpcoming ? { fromUpcoming: true } : undefined}
-            className="movie-grid-ticket-button"
-          >
-            {isUpcoming ? "REMIND ME" : "BUY TICKET"}
-          </Link>
+          {isUpcoming ? (
+            <UpcomingMovieReminderButton
+              movieId={movie.tmdb_id || movie.id}
+              className="movie-grid-ticket-button"
+            />
+          ) : (
+            <Link
+              to={`/movies/${movie.tmdb_id || movie.id}`}
+              className="movie-grid-ticket-button"
+            >
+              BUY TICKET
+            </Link>
+          )}
         </div>
       </div>
     </div>

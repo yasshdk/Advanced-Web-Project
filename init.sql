@@ -385,6 +385,21 @@ CREATE INDEX private_screening_requests_preferred_date_idx
     ON public.private_screening_requests USING btree (preferred_date);
 
 
+-- Upcoming movie notification requests
+CREATE TABLE public.upcoming_movie_notifications (
+    id serial NOT NULL,
+    email varchar(255) NOT NULL,
+    requested_at timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    customer_id integer,
+    movie_id integer NOT NULL,
+
+    CONSTRAINT upcoming_movie_notifications_pkey PRIMARY KEY (id),
+    CONSTRAINT upcoming_movie_notifications_customer_id_fkey
+        FOREIGN KEY (customer_id)
+        REFERENCES public.users(id)
+        ON DELETE SET NULL
+);
+
 -- ============================================================
 -- 11. FOREIGN KEY CONSTRAINTS
 -- ============================================================

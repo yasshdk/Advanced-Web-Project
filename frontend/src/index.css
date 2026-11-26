@@ -2865,7 +2865,7 @@ footer,
 
 .movie-grid-card {
   display: grid !important;
-  grid-template-columns: 45% 55% !important;
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr) !important;
   grid-template-rows: 1fr !important;
 
   width: 100% !important;
@@ -2899,7 +2899,7 @@ footer,
   width: 100% !important;
   height: 100% !important;
 
-  object-fit: cover !important;
+  object-fit: contain !important;
   object-position: center !important;
 }
 
@@ -2923,6 +2923,9 @@ footer,
 
 /* Title */
 .movie-grid-title {
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere;
   min-height: 52px !important;
   max-height: 52px !important;
 
@@ -3365,3 +3368,86 @@ body .cinema-curtain-banner {
     rgba(0, 0, 0, 0.12) 100%
   );
 }
+
+
+/* Upcoming movie reminder popup */
+.reminder-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 72%);
+  animation: reminder-fade-in 180ms ease-out;
+}
+
+.reminder-popup-card {
+  position: relative;
+  width: min(420px, 100%);
+  padding: 30px 26px 24px;
+  border: 1px solid #ffc700;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #292929, #141414);
+  color: #f5f5f5;
+  text-align: center;
+  box-shadow: 0 18px 55px rgb(0 0 0 / 55%);
+  animation: reminder-pop-in 240ms cubic-bezier(.2,.8,.2,1);
+}
+
+.reminder-popup-icon { font-size: 42px; margin-bottom: 10px; }
+.reminder-popup-card h2 { color: #ffc700; font-size: 1.35rem; }
+.reminder-popup-card p { margin: 10px 0 20px; color: #e4e4e4; }
+.reminder-popup-close {
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 22px;
+  background: #ffc700;
+  color: #15120a;
+  font-weight: 700;
+  cursor: pointer;
+}
+.reminder-popup-x {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  border: 0;
+  background: transparent;
+  color: #ddd;
+  font-size: 1.6rem;
+  cursor: pointer;
+}
+button.movie-grid-ticket-button, button.home-carousel-details {
+  font-family: inherit;
+  cursor: pointer;
+}
+.reminder-popup-bell { display: inline-block; animation: reminder-bell-ring 1s ease-in-out 2; }
+@keyframes reminder-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes reminder-pop-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes reminder-bell-ring {
+  0%, 100% { transform: rotate(0); }
+  20%, 60% { transform: rotate(12deg); }
+  40%, 80% { transform: rotate(-12deg); }
+}
+
+
+/* Film-strip poster bands */
+.movie-grid-poster {
+  background-color: #101010 !important;
+}
+
+.movie-grid-poster::before,
+.movie-grid-poster::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  width: 100%;
+  height: 16px;
+  pointer-events: none;
+  background: radial-gradient(ellipse 4px 6px at center, #d4c8a5 0 72%, transparent 80%) 0 0 / 26px 16px repeat-x, #302417;
+}
+
+.movie-grid-poster::before { top: 0; }
+.movie-grid-poster::after { bottom: 0; }
+.movie-grid-poster img { z-index: 1; }
