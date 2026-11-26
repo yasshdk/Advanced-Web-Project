@@ -29,9 +29,16 @@ async function getBookedSeatsByShowtimeId(pool, showtimeId) {
 /**
  * Fetch detailed booking objects for the frontend seat map.
  */
+
 async function getDetailedBookingsByShowtimeId(pool, showtimeId) {
   const result = await pool.query(
-    `SELECT seat_number, status, customer_email
+    `SELECT
+       id,
+       seat_number,
+       status,
+       customer_email,
+       reservation_group_id,
+       expires_at
      FROM bookings
      WHERE showtime_id = $1
        AND (
@@ -41,20 +48,25 @@ async function getDetailedBookingsByShowtimeId(pool, showtimeId) {
     [showtimeId],
   );
 
-  let bookings = result.rows.map((row) => ({
+  const bookings = result.rows.map((row) => ({
+    id: row.id,
     seat_number: Number(row.seat_number),
     status: row.status,
     customer_email: row.customer_email,
+    reservation_group_id: row.reservation_group_id,
+    expires_at: row.expires_at,
   }));
 
-  // Ensure staff seat #11 is always included as reserved.
-  const hasSeat11 = bookings.some((b) => b.seat_number === 11);
+  const hasSeat11 = bookings.some((booking) => booking.seat_number === 11);
 
   if (!hasSeat11) {
     bookings.push({
+      id: null,
       seat_number: 11,
       status: "reserved",
       customer_email: "staff@riocinema.fi",
+      reservation_group_id: null,
+      expires_at: null,
     });
   }
 
@@ -251,7 +263,7 @@ async function createBooking(
     [
       showtimeId,
       Number(seatNumber),
-      customeremail || "user@riocinema.fi",
+      customeremail || null,
       paymentId || null,
       adultCount,
       childCount,
@@ -345,13 +357,36 @@ async function confirmReservationsByGroup(
  * Release temporary reservations belonging to a reservation group.
  * Confirmed bookings are never deleted by this function.
  */
-async function deleteReservationsByGroup(dbOrClient, reservationGroupId) {
+/**
+ * Release temporary reservations belonging to a reservation group.
+ * Confirmed bookings and bookings linked to payments are never deleted.
+ *
+ * TODO: Support deleting selected seats or the entire reservation group.
+ */
+async function deleteReservationsByGroup(
+  dbOrClient,
+  reservationGroupId,
+  seatNumbers = null,
+) {
+  const values = [reservationGroupId];
+
+  // TODO: Add a seat filter when the cashier selects individual seats.
+  let seatFilter = "";
+
+  if (Array.isArray(seatNumbers)) {
+    values.push(seatNumbers);
+    seatFilter = "AND seat_number = ANY($2::int[])";
+  }
+
   const result = await dbOrClient.query(
     `DELETE FROM public.bookings
      WHERE reservation_group_id = $1
        AND status = 'reserved'
+       AND payment_id IS NULL
+       AND expires_at > NOW()
+       ${seatFilter}
      RETURNING *`,
-    [reservationGroupId],
+    values,
   );
 
   return result.rows;

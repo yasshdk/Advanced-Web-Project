@@ -1,12 +1,25 @@
 /**
- * @file AdminShowtimeScheduler.jsx
- * @description Admin Showtime Scheduler component. Allows administrators to create public
- * movie showtimes within the allowed calendar range and view existing showtimes with date filtering.
+ * Admin Showtime Scheduler
+ * Allows administrators to create, view, filter and delete public showtimes.
  */
 
 import React, { useEffect, useState } from "react";
 import AdminNavigation from "./AdminNavigation";
+import "./AdminShowtimeScheduler.css";
 
+// Import the separate reusable pagination component.
+import Pagination from "../Pagination";
+
+// Import the existing helper functions for prices, dates and times.
+import {
+  calculateDisplayPrice,
+  getDatePart,
+  getTimePart,
+  formatEndTime,
+  formatDateHeading,
+} from "./helpers/showtimeHelpers";
+
+// Import the existing API functions. These are unchanged.
 import {
   fetchSchedulingMovies,
   fetchSchedulingAuditoriums,
@@ -15,170 +28,164 @@ import {
   deleteAdminShowtime,
 } from "../../../services/api";
 
+// Format ticket prices using the Finnish locale and euros.
 const currencyFormatter = new Intl.NumberFormat("fi-FI", {
   style: "currency",
   currency: "EUR",
 });
 
-function calculateDisplayPrice(movie) {
-  if (!movie) return null;
-
-  const originalPrice = Number(movie.original_price);
-
-  if (!Number.isFinite(originalPrice) || originalPrice <= 0) {
-    return null;
-  }
-
-  const originalCents = Math.round(originalPrice * 100);
-  const increaseEnabled = movie.price_increase_enabled === true;
-
-  const finalCents = increaseEnabled
-    ? Math.round((originalCents * 115) / 100)
-    : originalCents;
-
-  return {
-    original: originalCents / 100,
-    final: finalCents / 100,
-    increaseEnabled,
-  };
-}
-
-function getDatePart(value) {
-  return String(value).slice(0, 10);
-}
-
-function getTimePart(value) {
-  return String(value).slice(0, 5);
-}
-
-function formatEndTime(value) {
-  if (!value) return "";
-
-  const match = String(value).match(/(\d{2}):(\d{2})(?::\d{2})?$/);
-
-  return match ? `${match[1]}:${match[2]}` : "";
-}
-
-function formatDateHeading(dateString) {
-  const date = new Date(`${dateString}T12:00:00`);
-
-  if (Number.isNaN(date.getTime())) {
-    return dateString;
-  }
-
-  return date.toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
 export default function AdminShowtimeScheduler() {
+  // Store the movies available for scheduling.
   const [movies, setMovies] = useState([]);
+
+  // Store the available auditoriums.
   const [auditoriums, setAuditoriums] = useState([]);
+
+  // Store all showtimes returned by the backend.
   const [showtimes, setShowtimes] = useState([]);
+
+  // Store the allowed date range for scheduling.
   const [dateRange, setDateRange] = useState(null);
 
+  // Store the selected movie in the create-showtime form.
   const [movieId, setMovieId] = useState("");
+
+  // Store the selected auditorium in the create-showtime form.
   const [auditoriumId, setAuditoriumId] = useState("");
+
+  // Store the selected screening date.
   const [showDate, setShowDate] = useState("");
+
+  // Store the selected screening start time.
   const [startTime, setStartTime] = useState("18:00");
 
-  // "all" means that all scheduled dates are displayed.
+  // Store the selected date filter. "all" means show every date.
   const [calendarDate, setCalendarDate] = useState("all");
 
+  // Store whether the scheduler is currently loading data.
   const [loading, setLoading] = useState(true);
+
+  // Store whether a new showtime is currently being submitted.
   const [submitting, setSubmitting] = useState(false);
+
+  // Store the ID of the showtime currently being deleted.
   const [deletingId, setDeletingId] = useState(null);
+
+  // Store any error message that should be displayed.
   const [error, setError] = useState("");
+
+  // Store any success message that should be displayed.
   const [success, setSuccess] = useState("");
 
+  // Store the currently selected pagination page.
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Display a maximum of five showtimes on each page.
+  const showtimesPerPage = 5;
+
+  // Load movies, auditoriums and showtimes from the backend.
   async function loadSchedulerData() {
     setLoading(true);
     setError("");
 
     try {
+      // Fetch all three sets of data at the same time.
       const [movieData, auditoriumData, calendarData] = await Promise.all([
         fetchSchedulingMovies(),
         fetchSchedulingAuditoriums(),
         fetchAdminShowtimeCalendar(),
       ]);
 
+      // Use empty arrays if the API does not return these properties.
       const loadedMovies = movieData.movies || [];
       const loadedAuditoriums = auditoriumData.auditoriums || [];
 
+      // Update the component state with the data from the backend.
       setMovies(loadedMovies);
       setAuditoriums(loadedAuditoriums);
       setShowtimes(calendarData.showtimes || []);
       setDateRange(calendarData.dateRange || null);
 
+      // Keep the selected movie if it is still available.
       if (loadedMovies.length > 0) {
         setMovieId((current) => {
           const stillAvailable = loadedMovies.some(
             (movie) => String(movie.tmdb_id) === current,
           );
 
+          // Otherwise, select the first available movie.
           return stillAvailable ? current : String(loadedMovies[0].tmdb_id);
         });
       } else {
+        // Clear the selected movie if there are no available movies.
         setMovieId("");
       }
 
+      // Keep the selected auditorium if it is still available.
       if (loadedAuditoriums.length > 0) {
         setAuditoriumId((current) => {
           const stillAvailable = loadedAuditoriums.some(
             (auditorium) => auditorium.id === current,
           );
 
+          // Otherwise, select the first available auditorium.
           return stillAvailable ? current : loadedAuditoriums[0].id;
         });
       } else {
+        // Clear the selected auditorium if none are available.
         setAuditoriumId("");
       }
 
+      // Set the screening date to the first allowed date when necessary.
       if (calendarData.dateRange?.firstDate) {
         setShowDate((current) => {
-          const firstDate = calendarData.dateRange.firstDate;
-          const lastDate = calendarData.dateRange.lastDate;
+          const { firstDate, lastDate } = calendarData.dateRange;
 
-          if (!current || current < firstDate || current > lastDate) {
-            return firstDate;
-          }
-
-          return current;
+          // Keep the current date if it is still within the allowed range.
+          return !current || current < firstDate || current > lastDate
+            ? firstDate
+            : current;
         });
       }
     } catch (err) {
+      // Log the error for debugging.
       console.error("Scheduler loading error:", err);
+
+      // Display an error message to the administrator.
       setError(err.message || "Failed to load scheduling information.");
     } finally {
+      // Stop displaying the loading state, even if the request failed.
       setLoading(false);
     }
   }
 
+  // Load scheduler data once when the component first appears.
   useEffect(() => {
     loadSchedulerData();
   }, []);
 
+  // Find the movie currently selected in the create-showtime form.
   const selectedMovie = movies.find(
     (movie) => String(movie.tmdb_id) === movieId,
   );
 
+  // Calculate the display price for the selected movie.
   const selectedPrice = calculateDisplayPrice(selectedMovie);
 
-  // Sort all showtimes by date and start time.
+  // Sort all showtimes by screening date and then start time.
   const sortedShowtimes = [...showtimes].sort((a, b) => {
     const dateComparison = getDatePart(a.show_date).localeCompare(
       getDatePart(b.show_date),
     );
 
+    // If the dates differ, sort by date.
     if (dateComparison !== 0) return dateComparison;
 
+    // If the dates are the same, sort by start time.
     return String(a.start_time).localeCompare(String(b.start_time));
   });
 
-  // Show every date by default, or only the selected date.
+  // Apply the selected date filter to the sorted showtimes.
   const visibleShowtimes =
     calendarDate === "all"
       ? sortedShowtimes
@@ -186,30 +193,69 @@ export default function AdminShowtimeScheduler() {
           (showtime) => getDatePart(showtime.show_date) === calendarDate,
         );
 
-  // Group visible showtimes by screening date.
-  const groupedShowtimes = visibleShowtimes.reduce((groups, showtime) => {
+  // Calculate how many pages are needed for the filtered showtimes.
+  const totalPages = Math.ceil(visibleShowtimes.length / showtimesPerPage);
+
+  // Keep the page number within the available page range.
+  // Math.max ensures that the minimum page number is always 1.
+  const safeCurrentPage = Math.min(currentPage, Math.max(totalPages, 1));
+
+  // Calculate the index of the first showtime on the current page.
+  const startIndex = (safeCurrentPage - 1) * showtimesPerPage;
+
+  // Select only the showtimes that belong on the current page.
+  const paginatedShowtimes = visibleShowtimes.slice(
+    startIndex,
+    startIndex + showtimesPerPage,
+  );
+
+  // Calculate the first and last displayed showtime numbers.
+  const firstDisplayedShowtime =
+    visibleShowtimes.length === 0 ? 0 : startIndex + 1;
+
+  const lastDisplayedShowtime = Math.min(
+    startIndex + showtimesPerPage,
+    visibleShowtimes.length,
+  );
+
+  // Group only the showtimes on the current page by screening date.
+  // This preserves the date headings without displaying more than five cards.
+  const groupedShowtimes = paginatedShowtimes.reduce((groups, showtime) => {
     const date = getDatePart(showtime.show_date);
 
-    if (!groups[date]) {
-      groups[date] = [];
-    }
+    // Create a new date group if one does not already exist.
+    if (!groups[date]) groups[date] = [];
 
+    // Add this showtime to its date group.
     groups[date].push(showtime);
 
     return groups;
   }, {});
 
+  // If filtering or deleting reduces the number of pages,
+  // move the administrator back to the last available page.
+  useEffect(() => {
+    if (currentPage !== safeCurrentPage) {
+      setCurrentPage(safeCurrentPage);
+    }
+  }, [currentPage, safeCurrentPage]);
+
+  // Handle the creation of a new showtime.
   async function handleSubmit(event) {
+    // Prevent the browser from refreshing the page when the form is submitted.
     event.preventDefault();
 
+    // Clear previous messages.
     setError("");
     setSuccess("");
 
+    // Check that all required fields have been completed.
     if (!movieId || !auditoriumId || !showDate || !startTime) {
       setError("Please complete all scheduling fields.");
       return;
     }
 
+    // Check that the selected date is within the allowed scheduling period.
     if (
       dateRange &&
       (showDate < dateRange.firstDate || showDate > dateRange.lastDate)
@@ -218,9 +264,11 @@ export default function AdminShowtimeScheduler() {
       return;
     }
 
+    // Indicate that the form is being submitted.
     setSubmitting(true);
 
     try {
+      // Send the new showtime details to the backend.
       const result = await createAdminShowtime({
         movieId: Number(movieId),
         auditoriumId,
@@ -228,67 +276,83 @@ export default function AdminShowtimeScheduler() {
         startTime,
       });
 
+      // Display the success message returned by the backend.
       setSuccess(result.message || "Showtime created successfully.");
 
-      // Refresh the showtime list after creation.
+      // Reload the scheduler so the new showtime appears.
       await loadSchedulerData();
 
-      // Keep the All Dates view active.
+      // Show all dates after successfully creating a showtime.
       setCalendarDate("all");
+
+      // Return to the first page so the administrator starts at the beginning.
+      setCurrentPage(1);
     } catch (err) {
+      // Log the error for debugging.
       console.error("Showtime creation error:", err);
 
+      // Handle auditorium scheduling conflicts separately.
       if (err.status === 409) {
         setError(
           "This auditorium already has a showtime during that period. Please choose another time or auditorium.",
         );
       } else {
+        // Display other errors returned by the backend.
         setError(err.message || "Failed to create showtime.");
       }
     } finally {
+      // Allow the form to be submitted again.
       setSubmitting(false);
     }
   }
 
-  /**
-   * Delete a scheduled showtime.
-   *
-   * @param {number} showtimeId - ID of the showtime to delete.
-   */
+  // Handle the deletion of an existing showtime.
   async function handleDeleteShowtime(showtimeId) {
+    // Ask the administrator to confirm the deletion.
     const confirmed = window.confirm(
       "Are you sure you want to delete this showtime? This action cannot be undone.",
     );
 
+    // Stop if the administrator cancels the confirmation.
     if (!confirmed) return;
 
+    // Clear previous messages.
     setError("");
     setSuccess("");
+
+    // Store the ID of the showtime currently being deleted.
     setDeletingId(showtimeId);
 
     try {
+      // Send the deletion request to the backend.
       const result = await deleteAdminShowtime(showtimeId);
 
+      // Display the success message returned by the backend.
       setSuccess(result.message || "Showtime deleted successfully.");
 
-      // Refresh the calendar after deletion.
+      // Reload the showtimes after deletion.
+      // The pagination effect above will correct the page if necessary.
       await loadSchedulerData();
     } catch (err) {
+      // Log the error for debugging.
       console.error("Showtime deletion error:", err);
 
+      // Handle showtimes with existing bookings separately.
       if (err.status === 409) {
         setError(
           "This showtime cannot be deleted because it has existing bookings.",
         );
       } else {
+        // Display any other deletion error.
         setError(err.message || "Failed to delete showtime.");
       }
     } finally {
+      // Clear the deleting state.
       setDeletingId(null);
     }
   }
 
-  // Loading screen uses the same shared admin navigation.
+  // Display a loading message while the scheduler data is being fetched.
   if (loading) {
     return (
       <div className="admin-page">
@@ -303,12 +367,11 @@ export default function AdminShowtimeScheduler() {
     );
   }
 
+  // Render the scheduler after the data has finished loading.
   return (
     <div className="admin-page">
-      {/* Shared admin heading and navigation */}
       <AdminNavigation />
 
-      {/* Page-specific scheduler content */}
       <main className="admin-page-content">
         <h1 className="page-title admin-title">Schedule Showtimes</h1>
 
@@ -317,105 +380,51 @@ export default function AdminShowtimeScheduler() {
           bookings are handled separately.
         </p>
 
+        {/* Display an error message when an operation fails. */}
         {error && (
           <div className="state-message error" role="alert">
             {error}
           </div>
         )}
 
+        {/* Display a success message when an operation succeeds. */}
         {success && (
-          <div
-            className="state-message"
-            role="status"
-            style={{
-              backgroundColor: "#d1e7dd",
-              color: "#0f5132",
-              borderColor: "#badbcc",
-            }}
-          >
+          <div className="state-message success" role="status">
             {success}
           </div>
         )}
 
+        {/* Warn the administrator if the scheduling date range is unavailable. */}
         {!dateRange && (
-          <div
-            className="card-panel"
-            style={{
-              color: "#856404",
-              backgroundColor: "#fff3cd",
-              borderColor: "#ffeeba",
-              marginBottom: "20px",
-            }}
-          >
+          <div className="card-panel warning-panel">
             The scheduling date range could not be loaded.
           </div>
         )}
 
+        {/* Warn the administrator if there are no movies available. */}
         {movies.length === 0 && (
-          <div
-            className="card-panel"
-            style={{
-              color: "#856404",
-              backgroundColor: "#fff3cd",
-              borderColor: "#ffeeba",
-              marginBottom: "20px",
-            }}
-          >
+          <div className="card-panel warning-panel">
             There are currently no enabled movies available for scheduling.
             Import and enable a movie before creating showtimes.
           </div>
         )}
 
+        {/* Display the two-column scheduler when movies and date range are available. */}
         {movies.length > 0 && dateRange && (
-          <div
-            className="row g-4"
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "24px",
-              margin: 0,
-            }}
-          >
-            {/* CREATE SHOWTIME */}
-            <div style={{ flex: "1 1 350px", minWidth: "300px" }}>
-              <section
-                className="card-panel"
-                style={{ height: "100%", marginBottom: 0 }}
-              >
-                <h2
-                  className="h4 mb-3"
-                  style={{
-                    fontSize: "1.25rem",
-                    fontWeight: "bold",
-                    marginBottom: "16px",
-                  }}
-                >
-                  Create a Showtime
-                </h2>
+          <div className="scheduler-layout">
+            {/* LEFT COLUMN: Create a new showtime. */}
+            <div className="scheduler-create-column">
+              <section className="card-panel scheduler-panel">
+                <h2 className="scheduler-heading">Create a Showtime</h2>
 
                 <form onSubmit={handleSubmit}>
-                  <div className="mb-3" style={{ marginBottom: "16px" }}>
-                    <label
-                      htmlFor="scheduler-movie"
-                      className="form-label"
-                      style={{
-                        display: "block",
-                        marginBottom: "6px",
-                        fontWeight: "500",
-                      }}
-                    >
-                      Movie
-                    </label>
+                  {/* Movie selection field. */}
+                  <div className="scheduler-field">
+                    <label htmlFor="scheduler-movie">Movie</label>
 
                     <select
                       id="scheduler-movie"
-                      className="form-select"
-                      style={{
-                        width: "100%",
-                        padding: "8px 12px",
-                        borderRadius: "4px",
-                        border: "1px solid #ced4da",
-                      }}
+                      className="scheduler-control"
                       value={movieId}
                       onChange={(event) => setMovieId(event.target.value)}
                       required
@@ -428,29 +437,14 @@ export default function AdminShowtimeScheduler() {
                     </select>
                   </div>
 
-                  <div className="mb-3" style={{ marginBottom: "16px" }}>
-                    <label
-                      htmlFor="scheduler-date"
-                      className="form-label"
-                      style={{
-                        display: "block",
-                        marginBottom: "6px",
-                        fontWeight: "500",
-                      }}
-                    >
-                      Screening date
-                    </label>
+                  {/* Screening date field. */}
+                  <div className="scheduler-field">
+                    <label htmlFor="scheduler-date">Screening date</label>
 
                     <input
                       id="scheduler-date"
                       type="date"
-                      className="form-control"
-                      style={{
-                        width: "100%",
-                        padding: "8px 12px",
-                        borderRadius: "4px",
-                        border: "1px solid #ced4da",
-                      }}
+                      className="scheduler-control"
                       value={showDate}
                       min={dateRange.firstDate}
                       max={dateRange.lastDate}
@@ -458,71 +452,33 @@ export default function AdminShowtimeScheduler() {
                       required
                     />
 
-                    <small
-                      className="text-muted"
-                      style={{
-                        display: "block",
-                        marginTop: "4px",
-                        fontSize: "0.85rem",
-                        color: "#6c757d",
-                      }}
-                    >
+                    <small className="scheduler-help">
                       Allowed dates: {dateRange.firstDate} to{" "}
                       {dateRange.lastDate}
                     </small>
                   </div>
 
-                  <div className="mb-3" style={{ marginBottom: "16px" }}>
-                    <label
-                      htmlFor="scheduler-time"
-                      className="form-label"
-                      style={{
-                        display: "block",
-                        marginBottom: "6px",
-                        fontWeight: "500",
-                      }}
-                    >
-                      Start time
-                    </label>
+                  {/* Screening start time field. */}
+                  <div className="scheduler-field">
+                    <label htmlFor="scheduler-time">Start time</label>
 
                     <input
                       id="scheduler-time"
                       type="time"
-                      className="form-control"
-                      style={{
-                        width: "100%",
-                        padding: "8px 12px",
-                        borderRadius: "4px",
-                        border: "1px solid #ced4da",
-                      }}
+                      className="scheduler-control"
                       value={startTime}
                       onChange={(event) => setStartTime(event.target.value)}
                       required
                     />
                   </div>
 
-                  <div className="mb-3" style={{ marginBottom: "16px" }}>
-                    <label
-                      htmlFor="scheduler-auditorium"
-                      className="form-label"
-                      style={{
-                        display: "block",
-                        marginBottom: "6px",
-                        fontWeight: "500",
-                      }}
-                    >
-                      Auditorium
-                    </label>
+                  {/* Auditorium selection field. */}
+                  <div className="scheduler-field">
+                    <label htmlFor="scheduler-auditorium">Auditorium</label>
 
                     <select
                       id="scheduler-auditorium"
-                      className="form-select"
-                      style={{
-                        width: "100%",
-                        padding: "8px 12px",
-                        borderRadius: "4px",
-                        border: "1px solid #ced4da",
-                      }}
+                      className="scheduler-control"
                       value={auditoriumId}
                       onChange={(event) => setAuditoriumId(event.target.value)}
                       required
@@ -535,86 +491,46 @@ export default function AdminShowtimeScheduler() {
                     </select>
                   </div>
 
+                  {/* Display the selected movie's ticket price information. */}
                   {selectedMovie && selectedPrice && (
-                    <div
-                      className="border rounded p-3 mb-3"
-                      style={{
-                        border: "1px solid #dee2e6",
-                        borderRadius: "6px",
-                        padding: "12px",
-                        marginBottom: "16px",
-                        backgroundColor: "#f8f9fa",
-                      }}
-                    >
-                      <h3
-                        className="h6"
-                        style={{
-                          fontSize: "1rem",
-                          fontWeight: "bold",
-                          marginBottom: "8px",
-                        }}
-                      >
-                        Ticket price
-                      </h3>
+                    <div className="price-preview">
+                      <h3>Ticket price</h3>
 
-                      <p className="mb-1" style={{ marginBottom: "4px" }}>
+                      <p>
                         Original price:{" "}
                         {currencyFormatter.format(selectedPrice.original)}
                       </p>
 
-                      <p className="mb-1" style={{ marginBottom: "4px" }}>
+                      <p>
                         15% increase:{" "}
                         {selectedPrice.increaseEnabled ? "Enabled" : "Disabled"}
                       </p>
 
-                      <strong style={{ display: "block", marginTop: "6px" }}>
+                      <strong>
                         Final price:{" "}
                         {currencyFormatter.format(selectedPrice.final)}
                       </strong>
 
-                      <small
-                        className="d-block text-muted mt-2"
-                        style={{
-                          display: "block",
-                          marginTop: "6px",
-                          fontSize: "0.8rem",
-                          color: "#6c757d",
-                        }}
-                      >
+                      <small>
                         The backend calculates and saves the authoritative
                         price.
                       </small>
                     </div>
                   )}
 
+                  {/* Display the movie runtime when it is available. */}
                   {selectedMovie?.runtime_minutes && (
-                    <p
-                      className="text-muted"
-                      style={{
-                        fontSize: "0.85rem",
-                        color: "#6c757d",
-                        marginBottom: "16px",
-                      }}
-                    >
+                    <p className="scheduler-runtime">
                       Movie runtime: {selectedMovie.runtime_minutes} minutes.
                       The auditorium is reserved for an additional 15 minutes
                       after the movie.
                     </p>
                   )}
 
+                  {/* Submit button for creating a showtime. */}
                   <button
                     type="submit"
-                    className="btn btn-primary w-100"
-                    style={{
-                      width: "100%",
-                      padding: "10px",
-                      backgroundColor: "#0d6efd",
-                      color: "white",
-                      border: "none",
-                      borderRadius: "4px",
-                      fontWeight: "bold",
-                      cursor: "pointer",
-                    }}
+                    className="scheduler-submit"
                     disabled={
                       submitting ||
                       !movieId ||
@@ -629,227 +545,132 @@ export default function AdminShowtimeScheduler() {
               </section>
             </div>
 
-            {/* EXISTING SHOWTIMES */}
-            <div style={{ flex: "1.4 1 400px", minWidth: "300px" }}>
-              <section
-                className="card-panel"
-                style={{ height: "100%", marginBottom: 0 }}
-              >
-                <h2
-                  className="h4 mb-3"
-                  style={{
-                    fontSize: "1.25rem",
-                    fontWeight: "bold",
-                    marginBottom: "16px",
-                  }}
-                >
-                  Existing Showtimes
-                </h2>
+            {/* RIGHT COLUMN: View, filter and delete existing showtimes. */}
+            <div className="scheduler-list-column">
+              <section className="card-panel scheduler-panel">
+                <h2 className="scheduler-heading">Existing Showtimes</h2>
 
-                <div className="mb-3" style={{ marginBottom: "16px" }}>
-                  <label
-                    htmlFor="calendar-date"
-                    className="form-label"
-                    style={{
-                      display: "block",
-                      marginBottom: "6px",
-                      fontWeight: "500",
-                    }}
-                  >
-                    Filter by date
-                  </label>
+                {/* Date filter for the existing showtimes. */}
+                <div className="scheduler-field">
+                  <label htmlFor="calendar-date">Filter by date</label>
 
-                  <div
-                    className="d-flex gap-2 align-items-center"
-                    style={{
-                      display: "flex",
-                      gap: "10px",
-                      alignItems: "center",
-                    }}
-                  >
+                  <div className="date-filter-row">
+                    {/* Selecting All Dates resets the filter and pagination. */}
                     <button
                       type="button"
-                      className={`btn ${
-                        calendarDate === "all"
-                          ? "btn-primary"
-                          : "btn-outline-primary"
+                      className={`date-filter-button ${
+                        calendarDate === "all" ? "active" : ""
                       }`}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "4px",
-                        fontWeight: "500",
-                        cursor: "pointer",
-                        backgroundColor:
-                          calendarDate === "all" ? "#0d6efd" : "transparent",
-                        color: calendarDate === "all" ? "white" : "#0d6efd",
-                        border: "1px solid #0d6efd",
+                      onClick={() => {
+                        setCalendarDate("all");
+                        setCurrentPage(1);
                       }}
-                      onClick={() => setCalendarDate("all")}
                     >
                       All Dates
                     </button>
 
+                    {/* Selecting a date filters showtimes to that date. */}
                     <input
                       id="calendar-date"
                       type="date"
-                      className="form-control"
-                      style={{
-                        flex: 1,
-                        padding: "8px 12px",
-                        borderRadius: "4px",
-                        border: "1px solid #ced4da",
-                      }}
+                      className="scheduler-control date-filter-input"
                       value={calendarDate === "all" ? "" : calendarDate}
                       min={dateRange.firstDate}
                       max={dateRange.lastDate}
-                      onChange={(event) =>
-                        setCalendarDate(event.target.value || "all")
-                      }
+                      onChange={(event) => {
+                        setCalendarDate(event.target.value || "all");
+
+                        // Always return to page 1 after changing the filter.
+                        setCurrentPage(1);
+                      }}
                     />
                   </div>
                 </div>
 
-                <p
-                  className="text-muted"
-                  style={{ color: "#6c757d", marginBottom: "16px" }}
-                >
-                  Showing {visibleShowtimes.length} of {showtimes.length}{" "}
-                  scheduled showtimes.
+                {/* Display how many showtimes are visible on this page. */}
+                <p className="scheduler-count">
+                  Showing {firstDisplayedShowtime}-{lastDisplayedShowtime} of{" "}
+                  {visibleShowtimes.length} filtered showtimes (
+                  {showtimes.length} scheduled in total).
                 </p>
 
+                {/* Display an empty-state message when no showtimes match the filter. */}
                 {visibleShowtimes.length === 0 ? (
-                  <p className="text-muted" style={{ color: "#6c757d" }}>
+                  <p className="scheduler-empty">
                     No showtimes have been scheduled for this period.
                   </p>
                 ) : (
-                  Object.entries(groupedShowtimes).map(
-                    ([date, dateShowtimes]) => (
-                      <div
-                        key={date}
-                        className="mb-4"
-                        style={{ marginBottom: "20px" }}
-                      >
-                        <h3
-                          className="h5 border-bottom pb-2 mb-3"
-                          style={{
-                            fontSize: "1.1rem",
-                            fontWeight: "bold",
-                            borderBottom: "1px solid #dee2e6",
-                            paddingBottom: "8px",
-                            marginBottom: "12px",
-                          }}
-                        >
-                          {formatDateHeading(date)}
-                        </h3>
+                  <>
+                    {/* Render only the showtimes belonging to the current page. */}
+                    {Object.entries(groupedShowtimes).map(
+                      ([date, dateShowtimes]) => (
+                        <div className="scheduler-date-group" key={date}>
+                          {/* Display the date heading for this group. */}
+                          <h3 className="scheduler-date-heading">
+                            {formatDateHeading(date)}
+                          </h3>
 
-                        <div
-                          className="list-group"
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "8px",
-                          }}
-                        >
-                          {dateShowtimes.map((showtime) => (
-                            <div
-                              className="list-group-item"
-                              key={showtime.id}
-                              style={{
-                                padding: "12px",
-                                borderRadius: "6px",
-                                border: "1px solid #dee2e6",
-                                backgroundColor: "#fff",
-                              }}
-                            >
+                          <div className="scheduler-showtime-list">
+                            {/* Render the showtime cards for this date. */}
+                            {dateShowtimes.map((showtime) => (
                               <div
-                                className="d-flex justify-content-between flex-wrap gap-2"
-                                style={{
-                                  display: "flex",
-                                  justifyContent: "space-between",
-                                  alignItems: "center",
-                                }}
+                                className="scheduler-showtime-card"
+                                key={showtime.id}
                               >
-                                <strong style={{ fontSize: "0.95rem" }}>
-                                  {showtime.movie_title}
-                                </strong>
+                                {/* Movie title and ticket price. */}
+                                <div className="showtime-card-topline">
+                                  <strong>{showtime.movie_title}</strong>
 
-                                <span
-                                  style={{
-                                    fontWeight: "600",
-                                    color: "#198754",
-                                  }}
-                                >
-                                  {currencyFormatter.format(
-                                    Number(showtime.price),
+                                  <span className="showtime-price">
+                                    {currencyFormatter.format(
+                                      Number(showtime.price),
+                                    )}
+                                  </span>
+                                </div>
+
+                                {/* Auditorium name. */}
+                                <div className="showtime-auditorium">
+                                  {showtime.auditorium_name}
+                                </div>
+
+                                {/* Screening start and end times. */}
+                                <div className="showtime-time">
+                                  {getTimePart(showtime.start_time)}
+
+                                  {showtime.ends_at && (
+                                    <> – {formatEndTime(showtime.ends_at)}</>
                                   )}
-                                </span>
-                              </div>
+                                </div>
 
-                              <div
-                                className="small text-muted mt-2"
-                                style={{
-                                  fontSize: "0.85rem",
-                                  color: "#6c757d",
-                                  marginTop: "4px",
-                                }}
-                              >
-                                {showtime.auditorium_name}
+                                {/* Delete button for this showtime. */}
+                                <div className="showtime-delete-row">
+                                  <button
+                                    type="button"
+                                    className="showtime-delete-button"
+                                    onClick={() =>
+                                      handleDeleteShowtime(showtime.id)
+                                    }
+                                    disabled={deletingId !== null}
+                                  >
+                                    {deletingId === showtime.id
+                                      ? "Deleting..."
+                                      : "Delete Showtime"}
+                                  </button>
+                                </div>
                               </div>
-
-                              <div
-                                className="small mt-1"
-                                style={{
-                                  fontSize: "0.85rem",
-                                  marginTop: "4px",
-                                }}
-                              >
-                                {getTimePart(showtime.start_time)}
-                                {showtime.ends_at && (
-                                  <>
-                                    {" – "}
-                                    {formatEndTime(showtime.ends_at)}
-                                  </>
-                                )}
-                              </div>
-
-                              <div
-                                style={{
-                                  marginTop: "12px",
-                                  textAlign: "right",
-                                }}
-                              >
-                                <button
-                                  type="button"
-                                  className="btn btn-danger btn-sm"
-                                  style={{
-                                    padding: "6px 12px",
-                                    backgroundColor: "#dc3545",
-                                    color: "white",
-                                    border: "none",
-                                    borderRadius: "4px",
-                                    cursor:
-                                      deletingId === showtime.id
-                                        ? "not-allowed"
-                                        : "pointer",
-                                    opacity:
-                                      deletingId === showtime.id ? 0.65 : 1,
-                                  }}
-                                  onClick={() =>
-                                    handleDeleteShowtime(showtime.id)
-                                  }
-                                  disabled={deletingId !== null}
-                                >
-                                  {deletingId === showtime.id
-                                    ? "Deleting..."
-                                    : "Delete Showtime"}
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    ),
-                  )
+                      ),
+                    )}
+
+                    {/* Show pagination only when there is more than one page. */}
+                    <Pagination
+                      currentPage={safeCurrentPage}
+                      totalPages={totalPages}
+                      onPageChange={setCurrentPage}
+                    />
+                  </>
                 )}
               </section>
             </div>

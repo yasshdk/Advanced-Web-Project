@@ -245,6 +245,101 @@ function userRouter(pool) {
     }
   });
 
+  // --------------------------------------------------
+  // USER MOVIE NOTIFICATIONS
+  // --------------------------------------------------
+
+  // Subscribe the logged-in user to notifications for a movie
+  router.post("/notifications", requireAuth, async (req, res) => {
+    try {
+      const userId = req.session.userId;
+      const { movieId } = req.body;
+
+      if (!Number.isInteger(Number(movieId)) || !movieId) {
+        return res.status(400).json({
+          success: false,
+          message: "A valid movie ID is required.",
+        });
+      }
+
+      const result = await pool.query(
+        `INSERT INTO public.notifications (user_id, movie_id)
+         VALUES ($1, $2)
+         ON CONFLICT (user_id, movie_id)
+         DO UPDATE SET
+           status = CASE
+             WHEN notifications.status = 'cancelled' THEN 'pending'
+             ELSE notifications.status
+           END,
+           notified_at = CASE
+             WHEN notifications.status = 'cancelled' THEN NULL
+             ELSE notifications.notified_at
+           END
+         RETURNING *`,
+        [userId, Number(movieId)],
+      );
+
+      return res.status(201).json({
+        success: true,
+        message: "Movie notification subscription saved successfully.",
+        notification: result.rows[0],
+      });
+    } catch (err) {
+      console.error("Subscribe to movie notification error:", err);
+
+      if (err.code === "23503") {
+        return res.status(404).json({
+          success: false,
+          message: "Movie not found.",
+        });
+      }
+
+      return res.status(500).json({
+        success: false,
+        message: "Server error subscribing to movie notifications.",
+      });
+    }
+  });
+
+  // Check whether the logged-in user subscribed to a specific movie
+  router.get("/notifications/movie/:movieId", requireAuth, async (req, res) => {
+    try {
+      const userId = req.session.userId;
+      const movieId = Number(req.params.movieId);
+
+      if (!Number.isInteger(movieId) || movieId <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid movie ID.",
+        });
+      }
+
+      const result = await pool.query(
+        `SELECT id, movie_id, status, created_at, notified_at
+         FROM public.notifications
+         WHERE user_id = $1
+           AND movie_id = $2`,
+        [userId, movieId],
+      );
+
+      const notification = result.rows[0] || null;
+
+      return res.status(200).json({
+        success: true,
+        subscribed:
+          notification !== null && notification.status !== "cancelled",
+        notification,
+      });
+    } catch (err) {
+      console.error("Check movie notification error:", err);
+
+      return res.status(500).json({
+        success: false,
+        message: "Server error checking movie notification.",
+      });
+    }
+  });
+
   return router;
 }
 
