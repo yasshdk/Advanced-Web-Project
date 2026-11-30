@@ -396,6 +396,7 @@ export async function createAdminShowtime({
   auditoriumId,
   showDate,
   startTime,
+  isPrivate = false,
 }) {
   const response = await fetch(`${API_BASE_URL}/api/showtimes/admin`, {
     method: "POST",
@@ -408,6 +409,7 @@ export async function createAdminShowtime({
       auditoriumId,
       showDate,
       startTime,
+      isPrivate,
     }),
   });
 

@@ -6,9 +6,14 @@ import {
   cancelIndividualBooking,
   createReservationStripeCheckoutSession,
 } from "../../../services/api";
+import LoyaltyRewards from "./LoyaltyRewards";
 
 export default function Profile() {
   const [bookings, setBookings] = useState([]);
+  const [loyalty, setLoyalty] = useState({
+    ticketCount: 0,
+    rewardsAvailable: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -47,11 +52,19 @@ export default function Profile() {
 
       try {
         const data = await fetchUserProfileBookings();
+
         const latestBookings = Array.isArray(data) ? data : data.bookings || [];
 
         if (cancelled) return;
 
         setBookings(latestBookings);
+
+        if (data.loyalty) {
+          setLoyalty({
+            ticketCount: Number(data.loyalty.ticketCount) || 0,
+            rewardsAvailable: Number(data.loyalty.rewardsAvailable) || 0,
+          });
+        }
 
         const groupBookings = latestBookings.filter(
           (booking) =>
@@ -102,6 +115,13 @@ export default function Profile() {
       const data = await fetchUserProfileBookings();
 
       setBookings(Array.isArray(data) ? data : data.bookings || []);
+
+      if (data.loyalty) {
+        setLoyalty({
+          ticketCount: Number(data.loyalty.ticketCount) || 0,
+          rewardsAvailable: Number(data.loyalty.rewardsAvailable) || 0,
+        });
+      }
     } catch (err) {
       console.error("Failed to load profile bookings", err);
       setError("Failed to load your reservations. Please try again later.");
@@ -109,8 +129,6 @@ export default function Profile() {
       setLoading(false);
     }
   }
-
-  // Handle Pay Action for Pay-Later Reservations
 
   // Handle Pay Action for Existing Reservations
   const handlePay = async (group) => {
@@ -215,8 +233,6 @@ export default function Profile() {
   const now = new Date();
 
   // Safely combine the API date and showtime.
-  // The API date may already contain a time component,
-  // so extract only YYYY-MM-DD before adding start_time.
   const getShowDateTime = (group) => {
     if (!group.show_date) return null;
 
@@ -259,8 +275,6 @@ export default function Profile() {
   const allGroups = Array.from(groupedMap.values());
 
   // Separate into Upcoming vs Passed.
-  // Keep groups with invalid/missing dates visible
-  // instead of silently excluding them.
   const upcomingBookings = allGroups.filter((group) => {
     const showDateTime = getShowDateTime(group);
 
@@ -306,6 +320,12 @@ export default function Profile() {
           ← Back to Movies
         </button>
       </div>
+
+      {/* Loyalty Rewards */}
+      <LoyaltyRewards
+        loyaltyCount={loyalty.ticketCount}
+        rewardsAvailable={loyalty.rewardsAvailable}
+      />
 
       <div className="row mb-4">
         <div className="col-md-12">
@@ -374,9 +394,7 @@ export default function Profile() {
               <tbody>
                 {currentBookings.map((group, idx) => {
                   const showDateTime = getShowDateTime(group);
-
                   const isUpcoming = showDateTime && showDateTime >= now;
-
                   const isReserved = group.status === "reserved";
 
                   return (

@@ -90,8 +90,9 @@ function userRouter(pool) {
     try {
       const userId = req.session.userId;
 
-      const userEmail =
-        (await getUserEmail(pool, userId)) || req.session.email || "";
+      const userData = await getUserEmail(pool, userId);
+
+      const userEmail = userData.email || req.session.email || "";
 
       const bookings = await getUserBookings(pool, userId, userEmail);
 
@@ -103,6 +104,10 @@ function userRouter(pool) {
       return res.status(200).json({
         success: true,
         bookings,
+        loyalty: {
+          ticketCount: userData.loyalty_ticket_count,
+          rewardsAvailable: userData.loyalty_rewards_available,
+        },
       });
     } catch (err) {
       console.error("User bookings route error:", err);

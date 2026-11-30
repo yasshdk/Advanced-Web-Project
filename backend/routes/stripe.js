@@ -5,7 +5,13 @@ const { randomUUID } = require("crypto");
 const stripe = Stripe(process.env.STRIPE_KEY);
 
 const {
+  calculateTicketPrice,
+  getBaseTicketPrice,
+} = require("../services/PricingRules");
+
+const {
   calculateTicketPricing,
+  calculateLoyaltyDiscount,
   getCheckoutHoldExpiration,
 } = require("../services/BookingRules");
 
@@ -101,6 +107,10 @@ module.exports = (pool) => {
   router.post("/create-checkout-session", async (req, res) => {
     let reservationGroupId = null;
     let checkoutSession = null;
+    let checkoutTotalPrice = null;
+    let loyaltyDiscountAmount = 0;
+    let loyaltyRewardClaimed = false;
+    let pricing = null;
 
     try {
       const {
@@ -108,7 +118,6 @@ module.exports = (pool) => {
         seatNumbers: requestedSeatNumbers,
         seatNumber,
         seats,
-        basePrice = 12,
         childCount = 0,
       } = req.body;
 
@@ -144,14 +153,7 @@ module.exports = (pool) => {
         });
       }
 
-      const normalizedBasePrice = Number(basePrice);
       const normalizedChildCount = Number(childCount);
-
-      if (!Number.isFinite(normalizedBasePrice) || normalizedBasePrice <= 0) {
-        return res.status(400).json({
-          error: "Invalid ticket price.",
-        });
-      }
 
       if (
         !Number.isInteger(normalizedChildCount) ||
@@ -186,13 +188,7 @@ module.exports = (pool) => {
         });
       }
 
-      // 4. Calculate ticket pricing.
-      const pricing = calculateTicketPricing(
-        normalizedBasePrice,
-        seatNumbers.length,
-        normalizedChildCount,
-      );
-
+      // 4 skipped
       // 5. Validate selected seats.
       await validateSeatsForShowtime(
         pool,
@@ -214,6 +210,41 @@ module.exports = (pool) => {
 
       try {
         await client.query("BEGIN");
+
+        // Get the screening type and price increase setting.
+        const showtimeResult = await client.query(
+          `SELECT
+     screening_type,
+     price_increase_enabled
+   FROM public.showtimes
+   WHERE id = $1
+   FOR UPDATE`,
+          [showtimeId],
+        );
+
+        if (showtimeResult.rowCount !== 1) {
+          const error = new Error("Showtime not found.");
+          error.statusCode = 404;
+          throw error;
+        }
+
+        const showtime = showtimeResult.rows[0];
+
+        // Get the standard ticket price from business_rules.
+        const basePrice = await getBaseTicketPrice(client);
+
+        // Calculate the adult ticket price.
+        const adultPricing = calculateTicketPrice(
+          basePrice,
+          showtime.price_increase_enabled,
+        );
+
+        // Calculate adult and child totals using existing BookingRules.
+        pricing = calculateTicketPricing(
+          adultPricing.finalPrice,
+          seatNumbers.length,
+          normalizedChildCount,
+        );
 
         await client.query(
           `
@@ -356,6 +387,59 @@ module.exports = (pool) => {
           }
         }
 
+        // Automatically use one loyalty reward for a registered
+        // customer booking a public screening.
+        if (loggedInUserId && showtime.screening_type === "public") {
+          // Atomically claim one reward.
+          // Concurrent checkouts cannot spend the same reward.
+          const rewardClaimResult = await client.query(
+            `UPDATE public.users
+     SET loyalty_rewards_available = loyalty_rewards_available - 1
+     WHERE id = $1
+       AND loyalty_rewards_available > 0
+     RETURNING id`,
+            [loggedInUserId],
+          );
+
+          if (rewardClaimResult.rowCount === 1) {
+            const reward = calculateLoyaltyDiscount(basePrice, 1);
+
+            loyaltyDiscountAmount = Math.min(
+              reward.discountAmount,
+              pricing.totalPrice,
+            );
+
+            loyaltyRewardClaimed = reward.rewardUsed;
+
+            checkoutTotalPrice = Number(
+              (pricing.totalPrice - loyaltyDiscountAmount).toFixed(2),
+            );
+
+            // Mark every seat in this reservation group as having
+            // claimed one reward. The restoration code counts groups,
+            // not individual seats.
+            const markRewardResult = await client.query(
+              `UPDATE public.bookings
+              SET loyalty_reward_claimed = TRUE,
+              total_price = $1
+              WHERE reservation_group_id = $2
+              AND status = 'reserved'
+              RETURNING id`,
+              [checkoutTotalPrice, reservationGroupId],
+            );
+
+            if (markRewardResult.rowCount !== seatNumbers.length) {
+              throw new Error(
+                "Could not associate the loyalty reward with all reservations.",
+              );
+            }
+          }
+        }
+
+        if (checkoutTotalPrice === null) {
+          checkoutTotalPrice = pricing.totalPrice;
+        }
+
         await client.query("COMMIT");
       } catch (dbError) {
         await client.query("ROLLBACK");
@@ -391,7 +475,7 @@ module.exports = (pool) => {
                   `(${pricing.adultCount} adult, ` +
                   `${pricing.childCount} child)`,
               },
-              unit_amount: Math.round(pricing.totalPrice * 100),
+              unit_amount: Math.round(checkoutTotalPrice * 100),
             },
             quantity: 1,
           },
@@ -402,7 +486,9 @@ module.exports = (pool) => {
           seatNumbers: JSON.stringify(seatNumbers),
           adultCount: String(pricing.adultCount),
           childCount: String(pricing.childCount),
-          totalPrice: String(pricing.totalPrice),
+          totalPrice: String(checkoutTotalPrice),
+          loyaltyRewardClaimed: String(loyaltyRewardClaimed),
+          loyaltyDiscountAmount: String(loyaltyDiscountAmount),
           reservationGroupId,
         },
       });
@@ -434,45 +520,75 @@ module.exports = (pool) => {
 
       // 11. Safely clean up reservations if Stripe created a session
       // but checkout setup did not complete successfully.
-      if (checkoutSession && reservationGroupId) {
+      // Restore reservations and any claimed loyalty reward
+      // when checkout creation fails.
+      if (reservationGroupId) {
         try {
-          try {
-            await stripe.checkout.sessions.expire(checkoutSession.id);
-          } catch (expireError) {
-            console.error(
-              "Stripe session expiry attempt failed:",
-              expireError.message,
+          let safeToDelete = !checkoutSession;
+
+          if (checkoutSession) {
+            try {
+              await stripe.checkout.sessions.expire(checkoutSession.id);
+            } catch (expireError) {
+              console.error(
+                "Stripe session expiry attempt failed:",
+                expireError.message,
+              );
+            }
+
+            const latestSession = await stripe.checkout.sessions.retrieve(
+              checkoutSession.id,
             );
+
+            safeToDelete =
+              latestSession.status === "expired" &&
+              latestSession.payment_status !== "paid";
           }
 
-          const latestSession = await stripe.checkout.sessions.retrieve(
-            checkoutSession.id,
-          );
-
-          if (
-            latestSession.status === "expired" &&
-            latestSession.payment_status !== "paid"
-          ) {
+          if (safeToDelete) {
             const cleanupResult = await pool.query(
-              `
-              DELETE FROM public.bookings
-              WHERE reservation_group_id = $1
-                AND (
-                  stripe_checkout_session_id IS NULL
-                  OR stripe_checkout_session_id = $2
-                )
-                AND status = 'reserved'
-                AND payment_id IS NULL
-              `,
-              [reservationGroupId, checkoutSession.id],
+              `WITH deleted AS (
+          DELETE FROM public.bookings
+          WHERE reservation_group_id = $1
+            AND (
+              $2::text IS NULL
+              OR stripe_checkout_session_id IS NULL
+              OR stripe_checkout_session_id = $2
+            )
+            AND status = 'reserved'
+            AND payment_id IS NULL
+          RETURNING
+            user_id,
+            reservation_group_id,
+            loyalty_reward_claimed
+        ),
+        rewards_to_restore AS (
+          SELECT
+            user_id,
+            COUNT(DISTINCT reservation_group_id)::int AS reward_count
+          FROM deleted
+          WHERE loyalty_reward_claimed = TRUE
+            AND user_id IS NOT NULL
+          GROUP BY user_id
+        ),
+        restored AS (
+          UPDATE public.users u
+          SET loyalty_rewards_available =
+            u.loyalty_rewards_available + r.reward_count
+          FROM rewards_to_restore r
+          WHERE u.id = r.user_id
+          RETURNING u.id
+        )
+        SELECT * FROM deleted`,
+              [reservationGroupId, checkoutSession?.id || null],
             );
 
             console.warn(
-              `Released ${cleanupResult.rowCount} reservations from failed Stripe checkout group ${reservationGroupId}.`,
+              `Cleaned up ${cleanupResult.rowCount} reservations from failed checkout ${reservationGroupId}.`,
             );
           } else {
             console.error(
-              "Stripe session was not confirmed expired and unpaid. Reservations have been left untouched.",
+              "Stripe session is not confirmed expired and unpaid. Reservations and reward claim were left untouched.",
             );
           }
         } catch (cleanupError) {
@@ -482,7 +598,6 @@ module.exports = (pool) => {
           );
         }
       }
-
       if (error.code === "23505") {
         return res.status(409).json({
           error: "One or more selected seats are no longer available.",

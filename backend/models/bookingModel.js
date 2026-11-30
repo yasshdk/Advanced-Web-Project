@@ -416,14 +416,34 @@ async function deleteExpiredStripeReservations(
   stripeCheckoutSessionId,
 ) {
   const result = await dbOrClient.query(
-    `DELETE FROM public.bookings
-     WHERE reservation_group_id = $1
-       AND stripe_checkout_session_id = $2
-       AND status = 'reserved'
-       AND payment_id IS NULL
-       AND expires_at IS NOT NULL
-       AND expires_at <= NOW()
-     RETURNING *`,
+    `WITH deleted AS (
+      DELETE FROM public.bookings
+      WHERE reservation_group_id = $1
+        AND stripe_checkout_session_id = $2
+        AND status = 'reserved'
+        AND payment_id IS NULL
+        AND expires_at IS NOT NULL
+        AND expires_at <= NOW()
+      RETURNING user_id, reservation_group_id, loyalty_reward_claimed
+    ),
+    rewards_to_restore AS (
+      SELECT
+        user_id,
+        COUNT(DISTINCT reservation_group_id)::int AS reward_count
+      FROM deleted
+      WHERE loyalty_reward_claimed = TRUE
+        AND user_id IS NOT NULL
+      GROUP BY user_id
+    ),
+    restored AS (
+      UPDATE public.users u
+      SET loyalty_rewards_available =
+        u.loyalty_rewards_available + r.reward_count
+      FROM rewards_to_restore r
+      WHERE u.id = r.user_id
+      RETURNING u.id
+    )
+    SELECT * FROM deleted`,
     [reservationGroupId, stripeCheckoutSessionId],
   );
 
@@ -440,18 +460,37 @@ async function deleteFailedStripeReservations(
   stripeCheckoutSessionId,
 ) {
   const result = await dbOrClient.query(
-    `DELETE FROM public.bookings
-     WHERE reservation_group_id = $1
-       AND stripe_checkout_session_id = $2
-       AND status = 'reserved'
-       AND payment_id IS NULL
-     RETURNING *`,
+    `WITH deleted AS (
+      DELETE FROM public.bookings
+      WHERE reservation_group_id = $1
+        AND stripe_checkout_session_id = $2
+        AND status = 'reserved'
+        AND payment_id IS NULL
+      RETURNING user_id, reservation_group_id, loyalty_reward_claimed
+    ),
+    rewards_to_restore AS (
+      SELECT
+        user_id,
+        COUNT(DISTINCT reservation_group_id)::int AS reward_count
+      FROM deleted
+      WHERE loyalty_reward_claimed = TRUE
+        AND user_id IS NOT NULL
+      GROUP BY user_id
+    ),
+    restored AS (
+      UPDATE public.users u
+      SET loyalty_rewards_available =
+        u.loyalty_rewards_available + r.reward_count
+      FROM rewards_to_restore r
+      WHERE u.id = r.user_id
+      RETURNING u.id
+    )
+    SELECT * FROM deleted`,
     [reservationGroupId, stripeCheckoutSessionId],
   );
 
   return result.rows;
 }
-
 /**
  * Release temporary reservations belonging to a reservation group.
  * Confirmed bookings are never deleted by this function.

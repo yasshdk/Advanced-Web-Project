@@ -1,10 +1,21 @@
 async function getUserEmail(pool, userId) {
   const result = await pool.query(
-    `SELECT email FROM public.users WHERE id = $1`,
+    `SELECT
+       email,
+       loyalty_ticket_count,
+       loyalty_rewards_available
+     FROM public.users
+     WHERE id = $1`,
     [userId],
   );
 
-  return result.rows[0]?.email || "";
+  return (
+    result.rows[0] || {
+      email: "",
+      loyalty_ticket_count: 0,
+      loyalty_rewards_available: 0,
+    }
+  );
 }
 
 async function getUserBookings(pool, userId, userEmail) {
