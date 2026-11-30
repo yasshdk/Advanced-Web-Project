@@ -96,18 +96,21 @@ module.exports = (pool) => {
 
     try {
       await client.query("BEGIN");
-
       const reservationResult = await client.query(
         `SELECT
-         id,
-         showtime_id,
-         seat_number,
-         status,
-         payment_id,
-         stripe_checkout_session_id
-       FROM public.bookings
-       WHERE reservation_group_id = $1
-       FOR UPDATE`,
+     b.id,
+     b.showtime_id,
+     b.seat_number,
+     b.status,
+     b.payment_id,
+     b.stripe_checkout_session_id,
+     b.user_id,
+     b.expires_at,
+     s.screening_type
+   FROM public.bookings b
+   JOIN public.showtimes s ON s.id = b.showtime_id
+   WHERE b.reservation_group_id = $1
+   FOR UPDATE OF b`,
         [reservationGroupId],
       );
 
@@ -171,6 +174,18 @@ module.exports = (pool) => {
         return;
       }
 
+      const hasExpiredReservation = reservations.some(
+        (reservation) =>
+          reservation.expires_at === null ||
+          new Date(reservation.expires_at).getTime() <= Date.now(),
+      );
+
+      if (hasExpiredReservation) {
+        throw new Error(
+          `Reservation group ${reservationGroupId} has expired. Cannot confirm booking.`,
+        );
+      }
+
       const allReserved = reservations.every(
         (reservation) => reservation.status === "reserved",
       );
@@ -189,6 +204,39 @@ module.exports = (pool) => {
 
       if (confirmedReservations.length !== reservations.length) {
         throw new Error("Not all reservations could be confirmed.");
+      }
+
+      // Award loyalty tickets only for registered users
+      // booking public screenings.
+      const userId = reservations[0]?.user_id;
+
+      const isEligibleForLoyalty =
+        userId !== null &&
+        userId !== undefined &&
+        reservations.every(
+          (reservation) =>
+            String(reservation.user_id) === String(userId) &&
+            reservation.screening_type === "public",
+        );
+
+      if (isEligibleForLoyalty) {
+        const ticketCount = confirmedReservations.length;
+
+        const loyaltyResult = await client.query(
+          `UPDATE public.users
+           SET
+             loyalty_rewards_available =
+               loyalty_rewards_available +
+               FLOOR((loyalty_ticket_count + $2)::numeric / 10)::int,
+             loyalty_ticket_count =
+               MOD(loyalty_ticket_count + $2, 10)
+           WHERE id = $1`,
+          [userId, ticketCount],
+        );
+
+        if (loyaltyResult.rowCount !== 1) {
+          throw new Error("Could not update customer loyalty points.");
+        }
       }
 
       await client.query("COMMIT");

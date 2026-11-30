@@ -6,15 +6,15 @@ import AgeVerification from "./AgeVerification";
 export default function TicketConfirmation({
   movie = {},
   showtime = {},
-  seatNumber, // Can be a single seat number or an array of selected seats
+  seatNumber,
   onPay,
   onBack,
   user = null,
+  loyalty = {},
 }) {
   const isLoggedIn = Boolean(user && user.email);
 
   const requiresAgeVerification = movie.requires_age_verification === true;
-
   const requiredAge = Number(movie.finnish_certification);
 
   const [ageVerified, setAgeVerified] = useState(false);
@@ -27,12 +27,13 @@ export default function TicketConfirmation({
 
   const navigate = useNavigate();
 
-  // Normalize selected seats to compute exact total ticket count
+  // Normalize selected seats
   const seatsArray = Array.isArray(seatNumber)
     ? seatNumber
     : seatNumber
       ? [seatNumber]
       : [];
+
   const totalTickets = seatsArray.length || 1;
   const displaySeats = seatsArray.join(", ");
 
@@ -44,6 +45,7 @@ export default function TicketConfirmation({
 
   const formatReadableDate = (dateString) => {
     if (!dateString) return "";
+
     const parts = String(dateString).slice(0, 10).split("-");
     if (parts.length !== 3) return dateString;
 
@@ -64,6 +66,7 @@ export default function TicketConfirmation({
 
   const handleChildrenChange = (e) => {
     const val = parseInt(e.target.value, 10);
+
     if (isNaN(val) || val < 0) {
       setChildrenCount(0);
     } else if (val > totalTickets) {
@@ -73,22 +76,46 @@ export default function TicketConfirmation({
     }
   };
 
-  // Price Calculation: Adult = full price, Child = half price (50% off)
+  // --------------------------------------------------
+  // TICKET PRICING
+  // --------------------------------------------------
+
   const unitPrice = Number(showtime.price || 0);
+
   const adultCount = totalTickets - childrenCount;
+
   const adultTotal = adultCount * unitPrice;
   const childTotal = childrenCount * (unitPrice * 0.5);
-  const calculatedTotalPrice = (adultTotal + childTotal).toFixed(2);
+
+  const regularTotal = adultTotal + childTotal;
+
+  // Loyalty reward: 50% off one regular adult ticket.
+  // Only registered customers can use loyalty rewards.
+  const availableRewards = Number(loyalty?.rewardsAvailable || 0);
+
+  const loyaltyDiscountAmount =
+    isLoggedIn && availableRewards > 0 && regularTotal > 0
+      ? Math.min(unitPrice * 0.5, regularTotal)
+      : 0;
+
+  const finalTotal = Math.max(0, regularTotal - loyaltyDiscountAmount);
+
+  const calculatedTotalPrice = finalTotal.toFixed(2);
+
+  // --------------------------------------------------
+  // PAYMENT
+  // --------------------------------------------------
 
   const handlePayClick = async (e) => {
     e.preventDefault();
     setBookingError("");
+
     const finalEmail = isLoggedIn ? user.email : email;
 
     if (validateEmail(finalEmail) && onPay) {
       try {
         setIsSubmitting(true);
-        // PASS DATA AS AN OBJECT PAYLOAD SO SEATS ARE NEVER LOST
+
         await onPay({
           email: finalEmail,
           seats: seatsArray,
@@ -106,6 +133,10 @@ export default function TicketConfirmation({
     }
   };
 
+  // --------------------------------------------------
+  // AGE VERIFICATION
+  // --------------------------------------------------
+
   const handleAgeVerify = () => {
     setAgeVerified(true);
     setAgeDenied(false);
@@ -117,14 +148,18 @@ export default function TicketConfirmation({
     navigate("/");
   };
 
+  // --------------------------------------------------
+  // RESERVE & PAY LATER
+  // --------------------------------------------------
+
   const handleReserveClick = async () => {
     if (!isLoggedIn) return;
+
     setBookingError("");
 
     try {
       setIsSubmitting(true);
 
-      // Call the API helper function directly for reserve & pay later flow
       await createSeatReservation({
         showtimeId: showtime.id || showtime.showtime_id,
         seatNumbers: seatsArray,
@@ -133,7 +168,6 @@ export default function TicketConfirmation({
         totalPrice: Number(calculatedTotalPrice),
       });
 
-      // Redirect user to their profile / bookings page to see the active reservation
       navigate("/profile");
     } catch (err) {
       setBookingError(
@@ -144,6 +178,10 @@ export default function TicketConfirmation({
     }
   };
 
+  // --------------------------------------------------
+  // MOVIE POSTER
+  // --------------------------------------------------
+
   const posterSrc =
     movie.poster_url ||
     (movie.poster_path
@@ -153,6 +191,10 @@ export default function TicketConfirmation({
   const payButtonText = isSubmitting
     ? "Processing..."
     : `Pay €${calculatedTotalPrice} & Proceed to Checkout`;
+
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
 
   return (
     <div className="mb-5 p-4 bg-dark rounded shadow border border-secondary text-light">
@@ -172,24 +214,48 @@ export default function TicketConfirmation({
             className="ticket-poster rounded shadow-sm border border-secondary"
           />
         )}
+
         <div>
           <h5 className="text-warning fw-bold mb-1">
             {movie.title || "Selected Movie"}
           </h5>
+
           <div className="small text-light opacity-75">
             📅 {formatReadableDate(showtime.show_date)} at ⏰{" "}
             {showtime.start_time?.slice(0, 5)}
           </div>
+
           <div className="small text-light opacity-75">
             📍 {showtime.auditorium_name} | 💺 Seat(s): {displaySeats} (
             {totalTickets} {totalTickets === 1 ? "Ticket" : "Tickets"})
           </div>
-          <div className="small text-info fw-bold mt-1">
-            💶 Total Price: €{calculatedTotalPrice}
+
+          {/* PRICE BREAKDOWN */}
+          <div className="small mt-2">
+            <div className="text-info fw-bold">
+              Ticket total: €{regularTotal.toFixed(2)}
+            </div>
+
             {childrenCount > 0 && (
-              <span className="ms-2 text-warning fw-normal">
-                (Includes 50% child discount)
-              </span>
+              <div className="text-warning">Includes 50% child discount</div>
+            )}
+
+            {loyaltyDiscountAmount > 0 && (
+              <div className="text-success fw-bold mt-1">
+                🎁 Loyalty reward: -€
+                {loyaltyDiscountAmount.toFixed(2)}
+              </div>
+            )}
+
+            <div className="text-info fw-bold mt-1">
+              Final total: €{calculatedTotalPrice}
+            </div>
+
+            {isLoggedIn && availableRewards > 0 && (
+              <div className="text-success small mt-1">
+                You have {availableRewards} loyalty{" "}
+                {availableRewards === 1 ? "reward" : "rewards"} available.
+              </div>
             )}
           </div>
         </div>
@@ -206,7 +272,7 @@ export default function TicketConfirmation({
         )}
 
       <form onSubmit={handlePayClick}>
-        {/* Guest Users Only: Show Email Input */}
+        {/* GUEST EMAIL */}
         {!isLoggedIn && (
           <div className="mb-3">
             <label
@@ -215,6 +281,7 @@ export default function TicketConfirmation({
             >
               Email Address <span className="text-danger">*</span>
             </label>
+
             <input
               type="email"
               id="customerEmail"
@@ -224,6 +291,7 @@ export default function TicketConfirmation({
               onChange={(e) => setEmail(e.target.value)}
               required
             />
+
             {!isEmailValid && email.length > 0 && (
               <div className="text-danger small mt-1">
                 Please enter a valid email format (e.g. name@domain.com).
@@ -232,7 +300,7 @@ export default function TicketConfirmation({
           </div>
         )}
 
-        {/* Both Registered & Non-Registered Users: Compact Children Ticket Selector */}
+        {/* CHILD TICKET SELECTOR */}
         <div className="mb-4">
           <div className="d-inline-block" style={{ maxWidth: "260px" }}>
             <label
@@ -241,6 +309,7 @@ export default function TicketConfirmation({
             >
               Number of children (MAX {totalTickets})
             </label>
+
             <input
               type="number"
               id="childrenCount"
@@ -251,18 +320,20 @@ export default function TicketConfirmation({
               onChange={handleChildrenChange}
             />
           </div>
+
           <div className="small text-light opacity-75 mt-1 d-flex flex-wrap align-items-center gap-2">
             <span>
               Adults: <strong>{adultCount}</strong> | Children:{" "}
               <strong>{childrenCount}</strong>
             </span>
+
             <span className="text-warning fst-italic">
               *(Children means 12 and younger — 50% off)*
             </span>
           </div>
         </div>
 
-        {/* Action Buttons */}
+        {/* ACTION BUTTONS */}
         <div className="d-flex flex-wrap gap-2">
           {onBack && (
             <button
@@ -291,7 +362,7 @@ export default function TicketConfirmation({
             {payButtonText}
           </button>
 
-          {/* Registered Users Only: Yellow-Gold Reserve Seat Button with Bold Black Text */}
+          {/* REGISTERED USERS: RESERVE SEATS */}
           {isLoggedIn && (
             <button
               type="button"

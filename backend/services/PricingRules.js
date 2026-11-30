@@ -30,7 +30,29 @@ function calculateTicketPrice(originalPrice, increaseEnabled = false) {
   };
 }
 
+// Get the standard adult ticket price from the database.
+async function getBaseTicketPrice(db) {
+  const result = await db.query(
+    `SELECT standard_ticket_price
+     FROM public.business_rules
+     WHERE id = 1`,
+  );
+
+  if (result.rowCount !== 1) {
+    throw new Error("Business ticket pricing rules not found.");
+  }
+
+  const basePrice = Number(result.rows[0].standard_ticket_price);
+
+  if (!Number.isFinite(basePrice) || basePrice <= 0) {
+    throw new Error("Invalid standard ticket price.");
+  }
+
+  return basePrice;
+}
+
 module.exports = {
   calculateTicketPrice,
+  getBaseTicketPrice,
   PRICE_INCREASE_PERCENTAGE,
 };

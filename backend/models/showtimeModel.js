@@ -15,7 +15,7 @@ async function getShowtimesByMovieId(pool, movieId, auditoriumId) {
       a.capacity
     FROM showtimes s
     JOIN auditoriums a ON s.auditorium_id = a.id
-    WHERE s.movie_id = $1
+    WHERE s.movie_id = $1 AND s.screening_type = 'public'
       AND (
         s.show_date > (NOW() AT TIME ZONE 'Europe/Helsinki')::date
         OR (
@@ -111,7 +111,14 @@ async function getAdminShowtimesByDateRange(pool, fromDate, toDate) {
 // This prevents disabled movies from receiving new showtimes.
 async function createShowtime(
   pool,
-  { movieId, auditoriumId, showDate, startTime, pricing },
+  {
+    movieId,
+    auditoriumId,
+    showDate,
+    startTime,
+    pricing,
+    screeningType = "public",
+  },
 ) {
   const query = `
     WITH inserted AS (
@@ -131,9 +138,9 @@ async function createShowtime(
         $3::date,
         $4::time,
         $5,
-        'public',
         $6,
-        $7
+        $7,
+        $8
       FROM movies m
       WHERE m.tmdb_id = $1
         AND m.is_active = TRUE
@@ -164,6 +171,7 @@ async function createShowtime(
     showDate,
     startTime,
     pricing.finalPrice,
+    screeningType,
     pricing.originalPrice,
     pricing.increaseEnabled,
   ];

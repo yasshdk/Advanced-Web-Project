@@ -71,6 +71,35 @@ function calculateTicketPricing(
 }
 
 /**
+ * Calculates the automatic loyalty reward discount.
+ * One reward gives 50% off one regular adult ticket.
+ *
+ * @param {number} regularAdultTicketPrice
+ * @param {number} availableRewards
+ * @returns {{ discountAmount: number, rewardUsed: boolean }}
+ */
+function calculateLoyaltyDiscount(
+  regularAdultTicketPrice,
+  availableRewards = 0,
+) {
+  const ticketPrice = Number(regularAdultTicketPrice);
+  const rewards = Number(availableRewards);
+
+  if (!Number.isFinite(ticketPrice) || ticketPrice <= 0) {
+    return { discountAmount: 0, rewardUsed: false };
+  }
+
+  if (!Number.isFinite(rewards) || rewards < 1) {
+    return { discountAmount: 0, rewardUsed: false };
+  }
+
+  return {
+    discountAmount: Number((ticketPrice * 0.5).toFixed(2)),
+    rewardUsed: true,
+  };
+}
+
+/**
  * Validates whether a reservation can be made based on the time remaining until showtime.
  * Enforces the configurable reservation closure period.
  *
@@ -314,13 +343,41 @@ function getCheckoutHoldExpiration(
   return new Date(Date.now() + durationMinutes * 60 * 1000);
 }
 
+/**
+ * Gets the maximum seats allowed per booking from the database.
+ *
+ * @param {Object} client - PostgreSQL pool or transaction client.
+ * @returns {Promise<number>}
+ */
+async function getMaxSeatsPerBooking(client) {
+  const result = await client.query(
+    `SELECT max_seats_per_booking
+     FROM public.business_rules
+     WHERE id = 1`,
+  );
+
+  if (result.rowCount !== 1) {
+    throw new Error("Booking rules not found.");
+  }
+
+  const maxSeats = Number(result.rows[0].max_seats_per_booking);
+
+  if (!Number.isInteger(maxSeats) || maxSeats < 1) {
+    throw new Error("Invalid maximum seats per booking setting.");
+  }
+
+  return maxSeats;
+}
+
 module.exports = {
   applyBookingRules,
   validateSeatSelection,
   calculateTicketPricing,
+  calculateLoyaltyDiscount,
   validateReservationTiming,
   getRowSeats,
   hasOrphanSeatViolation,
+  getMaxSeatsPerBooking,
   validateBookingRequest,
 
   // Temporary seat hold rules

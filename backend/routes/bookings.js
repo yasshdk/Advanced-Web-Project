@@ -22,6 +22,7 @@ const {
   getSeatHoldExpiration,
   CHECKOUT_HOLD_EXTENSION_MINUTES,
   getCheckoutHoldExpiration,
+  getMaxSeatsPerBooking,
 } = require("../services/BookingRules");
 
 module.exports = function (pool) {
@@ -179,14 +180,12 @@ module.exports = function (pool) {
       !Number.isInteger(Number(showtimeId)) ||
       Number(showtimeId) <= 0 ||
       seatNumbers.length === 0 ||
-      seatNumbers.length > 6 ||
       seatNumbers.includes(11) ||
       seatNumbers.some((seat) => !Number.isInteger(seat) || seat <= 0) ||
       new Set(seatNumbers).size !== seatNumbers.length
     ) {
       return res.status(400).json({
-        message:
-          "Provide between 1 and 6 unique valid seat numbers. Seat 11 is reserved.",
+        message: "Provide unique valid seat numbers. Seat 11 is reserved.",
       });
     }
 
@@ -195,6 +194,14 @@ module.exports = function (pool) {
     try {
       client = await pool.connect();
       await client.query("BEGIN");
+      const maxSeatsPerBooking = await getMaxSeatsPerBooking(client);
+
+      if (seatNumbers.length > maxSeatsPerBooking) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          message: `You can hold a maximum of ${maxSeatsPerBooking} seats per showtime.`,
+        });
+      }
 
       const showtime = await client.query(
         `SELECT id
@@ -236,11 +243,11 @@ module.exports = function (pool) {
       const allUserSeats = new Set([...existingSeatNumbers, ...seatNumbers]);
 
       // Enforce the six-seat limit across this user's active holds.
-      if (allUserSeats.size > 6) {
+      if (allUserSeats.size > maxSeatsPerBooking) {
         await client.query("ROLLBACK");
 
         return res.status(400).json({
-          message: "You cannot hold more than 6 seats for one showtime.",
+          message: `You cannot hold more than ${maxSeatsPerBooking} seats for one showtime.`,
         });
       }
 
@@ -319,45 +326,6 @@ module.exports = function (pool) {
           message:
             "The selected seats would leave an isolated seat. Please choose different seats.",
         });
-      }
-
-      // Enforce the six-seat-per-email limit across other active bookings.
-      if (customerEmail) {
-        const emailCountResult = await client.query(
-          `SELECT COUNT(*) AS count
-         FROM public.bookings
-         WHERE showtime_id = $1
-           AND LOWER(customer_email) = LOWER($2)
-           AND (
-             status = 'confirmed'
-             OR (status = 'reserved' AND expires_at > NOW())
-           )
-           AND NOT (
-             ($3::int IS NOT NULL
-               AND user_id = $3
-               AND reservation_group_id IS NULL
-               AND payment_id IS NULL)
-             OR
-             ($4::uuid IS NOT NULL
-               AND guest_session_id = $4
-               AND user_id IS NULL
-               AND reservation_group_id IS NULL
-               AND payment_id IS NULL)
-           )`,
-          [showtimeId, customerEmail, userId, guestSessionId],
-        );
-
-        const existingEmailBookingsCount = Number(
-          emailCountResult.rows[0].count,
-        );
-
-        if (existingEmailBookingsCount + allUserSeats.size > 6) {
-          await client.query("ROLLBACK");
-
-          return res.status(400).json({
-            message: "You cannot book more than 6 seats for one showtime.",
-          });
-        }
       }
 
       // Reuse the earliest expiration across all existing holds.
@@ -1639,10 +1607,10 @@ module.exports = function (pool) {
 
       // Lock the showtime to help prevent concurrent seat changes.
       const showtimeResult = await client.query(
-        `SELECT id
-       FROM showtimes
-       WHERE id = $1
-       FOR UPDATE`,
+        `SELECT id, screening_type
+   FROM public.showtimes
+   WHERE id = $1
+   FOR UPDATE`,
         [actualShowtimeId],
       );
 
@@ -1891,6 +1859,38 @@ module.exports = function (pool) {
 
       if (confirmationResult.rowCount !== reservationRows.length) {
         throw new Error("Could not confirm all reservation seats.");
+      }
+
+      // Award loyalty tickets only to registered customers
+      // paying for public screenings.
+      const userId = firstBooking.user_id;
+
+      const isEligibleForLoyalty =
+        userId !== null &&
+        userId !== undefined &&
+        showtimeResult.rows[0].screening_type === "public" &&
+        reservationRows.every(
+          (booking) => String(booking.user_id) === String(userId),
+        );
+
+      if (isEligibleForLoyalty) {
+        const ticketCount = confirmationResult.rows.length;
+
+        const loyaltyResult = await client.query(
+          `UPDATE public.users
+   SET
+     loyalty_rewards_available =
+       loyalty_rewards_available +
+       FLOOR((loyalty_ticket_count + $2)::numeric / 10)::int,
+     loyalty_ticket_count =
+       MOD(loyalty_ticket_count + $2, 10)
+   WHERE id = $1`,
+          [userId, ticketCount],
+        );
+
+        if (loyaltyResult.rowCount !== 1) {
+          throw new Error("Could not update customer loyalty points.");
+        }
       }
 
       await client.query("COMMIT");

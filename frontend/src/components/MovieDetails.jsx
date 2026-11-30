@@ -6,6 +6,7 @@ import {
   fetchMovieShowtimes,
   createStripeCheckoutSession,
   checkAuthStatus,
+  fetchUserProfileBookings,
 } from "../../services/api";
 
 import ShowtimeSelector from "../components/ShowtimeSelector";
@@ -26,6 +27,10 @@ export default function MovieDetails() {
   const [selectedSeat, setSelectedSeat] = useState(null);
   const [checkoutStep, setCheckoutStep] = useState("showtimes");
   const [user, setUser] = useState(null);
+  const [loyalty, setLoyalty] = useState({
+    ticketCount: 0,
+    rewardsAvailable: 0,
+  });
 
   useEffect(() => {
     let isMounted = true;
@@ -71,6 +76,19 @@ export default function MovieDetails() {
 
         if (authData && (authData.email || authData.user)) {
           setUser(authData.user || authData);
+
+          try {
+            const bookingsData = await fetchUserProfileBookings();
+
+            setLoyalty(
+              bookingsData.loyalty || {
+                ticketCount: 0,
+                rewardsAvailable: 0,
+              },
+            );
+          } catch (loyaltyError) {
+            console.error("Could not load loyalty information:", loyaltyError);
+          }
         }
       } catch (err) {
         console.error("User not logged in", err);
@@ -306,6 +324,7 @@ export default function MovieDetails() {
           onPay={handlePayment}
           onBack={() => setCheckoutStep("seats")}
           user={user}
+          loyalty={loyalty}
         />
       )}
 

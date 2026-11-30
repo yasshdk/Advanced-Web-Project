@@ -57,7 +57,9 @@ export default function AdminShowtimeScheduler() {
   const [showDate, setShowDate] = useState("");
 
   // Store the selected screening start time.
-  const [startTime, setStartTime] = useState("18:00");
+  const [startTime, setStartTime] = useState("10:00");
+
+  const [isPrivate, setIsPrivate] = useState(false);
 
   // Store the selected date filter. "all" means show every date.
   const [calendarDate, setCalendarDate] = useState("all");
@@ -274,8 +276,8 @@ export default function AdminShowtimeScheduler() {
         auditoriumId,
         showDate,
         startTime,
+        isPrivate,
       });
-
       // Display the success message returned by the backend.
       setSuccess(result.message || "Showtime created successfully.");
 
@@ -489,6 +491,17 @@ export default function AdminShowtimeScheduler() {
                         </option>
                       ))}
                     </select>
+                  </div>
+
+                  {/* Private screening option. */}
+                  <div className="private-screening-option">
+                    <input
+                      id="scheduler-private"
+                      type="checkbox"
+                      checked={isPrivate}
+                      onChange={(event) => setIsPrivate(event.target.checked)}
+                    />
+                    <label htmlFor="scheduler-private">Private screening</label>
                   </div>
 
                   {/* Display the selected movie's ticket price information. */}
