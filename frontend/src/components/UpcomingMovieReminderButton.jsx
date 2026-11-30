@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   checkAuthStatus,
@@ -8,6 +8,16 @@ import {
 
 export default function UpcomingMovieReminderButton({ movieId, className }) {
   const [status, setStatus] = useState("");
+  const buttonRef = useRef(null);
+
+  useEffect(() => {
+    if (!["guest", "success", "alreadyRegistered"].includes(status)) return;
+    const dismissOutside = (event) => {
+      if (!buttonRef.current?.contains(event.target)) setStatus("");
+    };
+    document.addEventListener("mousedown", dismissOutside);
+    return () => document.removeEventListener("mousedown", dismissOutside);
+  }, [status]);
 
   const handleReminder = async () => {
     if (status === "loading") return;
@@ -42,7 +52,7 @@ export default function UpcomingMovieReminderButton({ movieId, className }) {
   }[status];
 
   return (
-    <>
+    <div className="reminder-button-container" ref={buttonRef}>
       <button
         type="button"
         className={className}
@@ -50,8 +60,27 @@ export default function UpcomingMovieReminderButton({ movieId, className }) {
         disabled={status === "loading"}
       >
         REMIND ME
+        <svg className={`reminder-button-bell${status === "success" || status === "alreadyRegistered" ? " is-ringing" : ""}`} aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+        </svg>
       </button>
-      {status && createPortal(
+      {status === "guest" && (
+        <div className="reminder-inline-message" role="status">
+          <span>Please register to use this facility.</span>
+          <button type="button" onClick={close} aria-label="Dismiss message">×</button>
+        </div>
+      )}
+      {status === "success" && (
+        <div className="reminder-inline-message reminder-set-message" role="status">
+          <span>Reminder set</span>
+        </div>
+      )}
+      {status === "alreadyRegistered" && (
+        <div className="reminder-inline-message reminder-set-message" role="status">
+          <span>Reminder already registered</span>
+        </div>
+      )}
+      {status && !["guest", "success", "alreadyRegistered"].includes(status) && createPortal(
         <div className="reminder-popup-backdrop" onClick={close}>
           <div
             className="reminder-popup-card"
@@ -73,6 +102,6 @@ export default function UpcomingMovieReminderButton({ movieId, className }) {
         </div>,
         document.body,
       )}
-    </>
+    </div>
   );
 }

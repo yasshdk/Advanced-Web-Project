@@ -896,7 +896,7 @@ footer,
 
   display: grid !important;
   grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr);
-  grid-template-rows: auto auto auto auto auto;
+  grid-template-rows: auto auto 162px auto;
   align-items: start;
   column-gap: 35px;
   row-gap: 12px;
@@ -926,6 +926,12 @@ footer,
 .home-carousel-copy h1 {
   grid-column: 1;
   grid-row: 3;
+  height: 162px;
+  max-height: 162px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   margin: 0 !important;
   font-size: clamp(28px, 4vw, 48px);
   line-height: 1.12;
@@ -1027,6 +1033,8 @@ footer,
 
   .home-carousel-copy h1 {
     font-size: 30px;
+    height: 102px;
+    max-height: 102px;
   }
 
   .home-carousel-overview {
@@ -3371,6 +3379,52 @@ body .cinema-curtain-banner {
 
 
 /* Upcoming movie reminder popup */
+.reminder-button-container { position: relative; width: 100%; min-width: 0; }
+.home-carousel-copy > .reminder-button-container {
+  grid-column: 2;
+  grid-row: 4;
+  justify-self: start;
+  align-self: start;
+  width: fit-content;
+  margin: 0;
+}
+.reminder-button-bell {
+  width: 18px;
+  height: 18px;
+  margin-left: 7px;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.reminder-button-bell.is-ringing { animation: reminder-bell-ring .7s ease-in-out; }
+.reminder-set-message { padding: 9px 12px; text-align: center; }
+.reminder-inline-message {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  bottom: calc(100% + 10px);
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 12px 34px 12px 14px;
+  border: 1px solid #ffc700;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #292929, #141414);
+  color: #eee;
+  box-shadow: 0 6px 18px #0009;
+  animation: reminder-inline-in .2s ease-out;
+}
+.reminder-inline-message strong { color: #ffc700; }
+.reminder-inline-message span { font-size: .9em; }
+.reminder-inline-message button { position: absolute; top: 5px; right: 8px; border: 0; background: none; color: #ffc700; font-size: 1.2rem; cursor: pointer; }
+.reminder-inline-message::after { content: ""; position: absolute; top: 100%; left: calc(50% - 6px); border: 6px solid transparent; border-top-color: #ffc700; }
+@keyframes reminder-inline-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
 .reminder-popup-backdrop {
   position: fixed;
   inset: 0;
