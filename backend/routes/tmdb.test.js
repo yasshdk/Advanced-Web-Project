@@ -59,14 +59,26 @@ describe("TMDB Movie Routes", () => {
       const res = await request(app).get("/api/movies/now-playing");
 
       expect(res.statusCode).toBe(200);
-      expect(res.body).toEqual(movies);
+      expect(res.body).toEqual([
+        {
+          ...movies[0],
+          finnish_certification: null,
+        },
+      ]);
 
       expect(movieModel.getApprovedMoviesByCategory).toHaveBeenCalledWith(
         mockPool,
         "on-screen",
       );
 
-      expect(global.fetch).not.toHaveBeenCalled();
+      expect(global.fetch).toHaveBeenCalledWith(
+        "https://api.themoviedb.org/3/movie/101/release_dates",
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            accept: "application/json",
+          }),
+        }),
+      );
     });
 
     it("should return 500 if the database query fails", async () => {
@@ -90,7 +102,12 @@ describe("TMDB Movie Routes", () => {
       const res = await request(app).get("/api/movies/upcoming");
 
       expect(res.statusCode).toBe(200);
-      expect(res.body).toEqual(movies);
+      expect(res.body).toEqual([
+        {
+          ...movies[0],
+          finnish_certification: null,
+        },
+      ]);
 
       expect(movieModel.getApprovedMoviesByCategory).toHaveBeenCalledWith(
         mockPool,
@@ -113,7 +130,13 @@ describe("TMDB Movie Routes", () => {
       );
 
       expect(res.statusCode).toBe(200);
-      expect(res.body).toEqual(candidates);
+      expect(res.body).toEqual([
+        {
+          ...candidates[0],
+          finnish_certification: null,
+          kavi_data: null,
+        },
+      ]);
       expect(global.fetch).toHaveBeenCalled();
     });
   });
