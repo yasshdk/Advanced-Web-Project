@@ -1,5 +1,6 @@
 const express = require("express");
 const Stripe = require("stripe");
+const { randomUUID } = require("crypto");
 
 const stripe = Stripe(process.env.STRIPE_KEY);
 
@@ -11,11 +12,16 @@ const {
   getShowtimeDateTime,
   getShowtimeCapacity,
   deleteReservationsByGroup,
+  getUnpaidReservationCount,
 } = require("../models/bookingModel");
 
 const {
   validateReservationTiming,
   hasOrphanSeatViolation,
+  SEAT_HOLD_DURATION_MINUTES,
+  getSeatHoldExpiration,
+  CHECKOUT_HOLD_EXTENSION_MINUTES,
+  getCheckoutHoldExpiration,
 } = require("../services/BookingRules");
 
 module.exports = function (pool) {
@@ -30,6 +36,34 @@ module.exports = function (pool) {
     return res.status(401).json({
       error: "Unauthorized: Please log in to reserve seats.",
     });
+  };
+
+  // Create a guest session when the customer is not logged in.
+  const ensureGuestSession = (req, res, next) => {
+    if (!req.session.userId && !req.session.guestSessionId) {
+      req.session.guestSessionId = randomUUID();
+    }
+
+    next();
+  };
+
+  // Allow either a registered user or a guest session to hold seats.
+  const requireBookingIdentity = (req, res, next) => {
+    if (req.session?.userId) {
+      return next();
+    }
+
+    if (!req.session) {
+      return res.status(500).json({
+        error: "Session could not be initialized.",
+      });
+    }
+
+    if (!req.session.guestSessionId) {
+      req.session.guestSessionId = randomUUID();
+    }
+
+    return next();
   };
 
   // Normalize supported frontend seat input formats.
@@ -65,28 +99,450 @@ module.exports = function (pool) {
     );
   };
 
-  // Delete expired temporary reservations for the requested seats.
-  // Required because the database has a unique constraint on
-  // (showtime_id, seat_number).
+  // Delete only expired, unpaid reservations for the requested seats.
+  // This frees the seat so a new reservation can be created.
   const deleteExpiredReservations = async (client, showtimeId, seatNumbers) => {
     await client.query(
       `
-      DELETE FROM public.bookings
-      WHERE showtime_id = $1
-        AND seat_number = ANY($2::int[])
-        AND status = 'reserved'
-        AND expires_at <= NOW()
-      `,
+    DELETE FROM public.bookings
+    WHERE showtime_id = $1
+      AND seat_number = ANY($2::int[])
+      AND status = 'reserved'
+      AND payment_id IS NULL
+      AND expires_at IS NOT NULL
+      AND expires_at <= NOW()
+    `,
       [showtimeId, seatNumbers],
     );
   };
 
   /**
    * @swagger
+   * /api/bookings/hold:
+   *   post:
+   *     summary: Temporarily hold seats for a showtime
+   *     description: >
+   *       Temporarily reserves selected seats for a registered user or guest.
+   *       Holds expire after 3 minutes. Adding more seats does not reset
+   *       the original expiration time. A maximum of 6 seats can be held
+   *       per showtime. Seat 11 is reserved for staff and cannot be selected.
+   *     tags:
+   *       - Bookings
+   *     security:
+   *       - cookieAuth: []
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - showtimeId
+   *               - seatNumbers
+   *             properties:
+   *               showtimeId:
+   *                 type: integer
+   *                 example: 52
+   *               seatNumbers:
+   *                 type: array
+   *                 minItems: 1
+   *                 maxItems: 6
+   *                 uniqueItems: true
+   *                 items:
+   *                   type: integer
+   *                 example: [12, 13]
+   *               email:
+   *                 type: string
+   *                 format: email
+   *                 description: Optional guest customer email.
+   *     responses:
+   *       201:
+   *         description: Seats successfully held for 3 minutes
+   *       400:
+   *         description: Invalid seat selection or booking rules violated
+   *       409:
+   *         description: One or more seats are unavailable
+   *       500:
+   *         description: Internal server error
+   */
+  router.post("/hold", requireBookingIdentity, async (req, res) => {
+    const { showtimeId } = req.body;
+    const userId = req.session.userId || null;
+    const guestSessionId = userId ? null : req.session.guestSessionId;
+    const customerEmail =
+      req.session.email || req.body.email || req.body.customerEmail || null;
+
+    const rawSeats = req.body.seatNumbers ?? [req.body.seatNumber];
+    const seatNumbers = Array.isArray(rawSeats) ? rawSeats.map(Number) : [];
+
+    if (
+      !Number.isInteger(Number(showtimeId)) ||
+      Number(showtimeId) <= 0 ||
+      seatNumbers.length === 0 ||
+      seatNumbers.length > 6 ||
+      seatNumbers.includes(11) ||
+      seatNumbers.some((seat) => !Number.isInteger(seat) || seat <= 0) ||
+      new Set(seatNumbers).size !== seatNumbers.length
+    ) {
+      return res.status(400).json({
+        message:
+          "Provide between 1 and 6 unique valid seat numbers. Seat 11 is reserved.",
+      });
+    }
+
+    let client;
+
+    try {
+      client = await pool.connect();
+      await client.query("BEGIN");
+
+      const showtime = await client.query(
+        `SELECT id
+       FROM public.showtimes
+       WHERE id = $1
+       FOR UPDATE`,
+        [showtimeId],
+      );
+
+      if (showtime.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ message: "Showtime not found." });
+      }
+
+      await deleteExpiredReservations(client, showtimeId, seatNumbers);
+
+      // Get all active temporary holds belonging to this user or guest.
+      const existingHolds = await client.query(
+        `SELECT seat_number, expires_at
+       FROM public.bookings
+       WHERE showtime_id = $1
+         AND status = 'reserved'
+         AND reservation_group_id IS NULL
+         AND payment_id IS NULL
+         AND expires_at > NOW()
+         AND (
+           ($2::int IS NOT NULL AND user_id = $2)
+           OR
+           ($3::uuid IS NOT NULL AND guest_session_id = $3 AND user_id IS NULL)
+         )`,
+        [showtimeId, userId, guestSessionId],
+      );
+
+      const existingSeatNumbers = new Set(
+        existingHolds.rows.map((row) => Number(row.seat_number)),
+      );
+
+      // Combine existing holds with newly requested seats.
+      const allUserSeats = new Set([...existingSeatNumbers, ...seatNumbers]);
+
+      // Enforce the six-seat limit across this user's active holds.
+      if (allUserSeats.size > 6) {
+        await client.query("ROLLBACK");
+
+        return res.status(400).json({
+          message: "You cannot hold more than 6 seats for one showtime.",
+        });
+      }
+
+      // Check auditorium capacity.
+      const capacity = Number(await getShowtimeCapacity(client, showtimeId));
+
+      if (!Number.isFinite(capacity) || capacity <= 0) {
+        throw new Error("Could not verify auditorium capacity.");
+      }
+
+      const invalidSeats = [...allUserSeats].filter(
+        (seat) => seat > capacity + 11,
+      );
+
+      if (invalidSeats.length > 0) {
+        await client.query("ROLLBACK");
+
+        return res.status(400).json({
+          message: `Invalid seat number(s): ${invalidSeats.join(", ")}.`,
+        });
+      }
+
+      // Check seats occupied by other customers.
+      const occupiedResult = await client.query(
+        `SELECT seat_number
+       FROM public.bookings
+       WHERE showtime_id = $1
+         AND status IN ('reserved', 'confirmed')
+         AND (
+           status = 'confirmed'
+           OR expires_at > NOW()
+         )
+         AND NOT (
+           ($2::int IS NOT NULL
+             AND user_id = $2
+             AND reservation_group_id IS NULL
+             AND payment_id IS NULL)
+           OR
+           ($3::uuid IS NOT NULL
+             AND guest_session_id = $3
+             AND user_id IS NULL
+             AND reservation_group_id IS NULL
+             AND payment_id IS NULL)
+         )`,
+        [showtimeId, userId, guestSessionId],
+      );
+
+      const occupiedSeats = occupiedResult.rows.map((row) =>
+        Number(row.seat_number),
+      );
+
+      // Seat 11 is always reserved for staff.
+      if (!occupiedSeats.includes(11)) {
+        occupiedSeats.push(11);
+      }
+
+      // Check requested seats against existing occupied seats.
+      const unavailableSeats = seatNumbers.filter((seat) =>
+        occupiedSeats.includes(seat),
+      );
+
+      if (unavailableSeats.length > 0) {
+        await client.query("ROLLBACK");
+
+        return res.status(409).json({
+          message: "One or more selected seats are no longer available.",
+          unavailableSeats,
+        });
+      }
+
+      // Apply the shared orphan-seat rule from BookingRules.js.
+      if (hasOrphanSeatViolation(capacity, occupiedSeats, [...allUserSeats])) {
+        await client.query("ROLLBACK");
+
+        return res.status(400).json({
+          message:
+            "The selected seats would leave an isolated seat. Please choose different seats.",
+        });
+      }
+
+      // Enforce the six-seat-per-email limit across other active bookings.
+      if (customerEmail) {
+        const emailCountResult = await client.query(
+          `SELECT COUNT(*) AS count
+         FROM public.bookings
+         WHERE showtime_id = $1
+           AND LOWER(customer_email) = LOWER($2)
+           AND (
+             status = 'confirmed'
+             OR (status = 'reserved' AND expires_at > NOW())
+           )
+           AND NOT (
+             ($3::int IS NOT NULL
+               AND user_id = $3
+               AND reservation_group_id IS NULL
+               AND payment_id IS NULL)
+             OR
+             ($4::uuid IS NOT NULL
+               AND guest_session_id = $4
+               AND user_id IS NULL
+               AND reservation_group_id IS NULL
+               AND payment_id IS NULL)
+           )`,
+          [showtimeId, customerEmail, userId, guestSessionId],
+        );
+
+        const existingEmailBookingsCount = Number(
+          emailCountResult.rows[0].count,
+        );
+
+        if (existingEmailBookingsCount + allUserSeats.size > 6) {
+          await client.query("ROLLBACK");
+
+          return res.status(400).json({
+            message: "You cannot book more than 6 seats for one showtime.",
+          });
+        }
+      }
+
+      // Reuse the earliest expiration across all existing holds.
+      // Adding seats never restarts the 3-minute timer.
+      const expiresAt =
+        existingHolds.rows.length > 0
+          ? new Date(
+              Math.min(
+                ...existingHolds.rows.map((hold) =>
+                  new Date(hold.expires_at).getTime(),
+                ),
+              ),
+            )
+          : getSeatHoldExpiration();
+
+      const createdSeats = [];
+
+      for (const seatNumber of seatNumbers) {
+        if (existingSeatNumbers.has(seatNumber)) {
+          continue;
+        }
+
+        await createReservation(client, {
+          userId,
+          guestSessionId,
+          reservationGroupId: null,
+          showtimeId: Number(showtimeId),
+          seatNumber,
+          customerEmail,
+          expiresAt,
+        });
+
+        createdSeats.push(seatNumber);
+      }
+
+      await client.query("COMMIT");
+
+      return res.status(201).json({
+        message: `Seats held successfully for ${SEAT_HOLD_DURATION_MINUTES} minutes.`,
+        showtimeId: Number(showtimeId),
+        seatNumbers,
+        createdSeats,
+        existingSeats: seatNumbers.filter((seat) =>
+          existingSeatNumbers.has(seat),
+        ),
+        expiresAt,
+        holdDurationMinutes: SEAT_HOLD_DURATION_MINUTES,
+      });
+    } catch (error) {
+      if (client) {
+        await client.query("ROLLBACK").catch(() => {});
+      }
+
+      if (error.code === "23505") {
+        return res.status(409).json({
+          message: "One or more selected seats are no longer available.",
+        });
+      }
+
+      console.error("Temporary seat hold error:", error);
+
+      return res.status(500).json({
+        message: "Failed to hold seats.",
+      });
+    } finally {
+      if (client) client.release();
+    }
+  });
+
+  /**
+   * @swagger
+   * /api/bookings/hold:
+   *   delete:
+   *     summary: Release multiple temporary seat holds
+   *     description: >
+   *       Releases one or more temporary seat holds belonging
+   *       to the current registered user or guest session.
+   *       It cannot release another customer's holds, Pay Later reservations,
+   *       or confirmed bookings.
+   *     tags:
+   *       - Bookings
+   *     security:
+   *       - cookieAuth: []
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - showtimeId
+   *               - seatNumbers
+   *             properties:
+   *               showtimeId:
+   *                 type: integer
+   *                 example: 1
+   *               seatNumbers:
+   *                 type: array
+   *                 minItems: 1
+   *                 uniqueItems: true
+   *                 items:
+   *                   type: integer
+   *                 example: [12, 13, 14]
+   *     responses:
+   *       200:
+   *         description: Temporary seat holds processed successfully.
+   *       400:
+   *         description: Invalid showtime or seat numbers.
+   *       500:
+   *         description: Server error.
+   */
+  router.delete("/hold", requireBookingIdentity, async (req, res) => {
+    const { showtimeId } = req.body;
+    const userId = req.session.userId || null;
+    const guestSessionId = userId ? null : req.session.guestSessionId;
+
+    // Support both single-seat and multiple-seat requests.
+    const rawSeats = req.body.seatNumbers ?? [req.body.seatNumber];
+    const seatNumbers = Array.isArray(rawSeats) ? rawSeats.map(Number) : [];
+
+    if (
+      !Number.isInteger(Number(showtimeId)) ||
+      Number(showtimeId) <= 0 ||
+      seatNumbers.length === 0 ||
+      seatNumbers.some((seat) => !Number.isInteger(seat) || seat <= 0) ||
+      new Set(seatNumbers).size !== seatNumbers.length
+    ) {
+      return res.status(400).json({
+        message: "A valid showtimeId and unique seatNumbers are required.",
+      });
+    }
+
+    let client;
+
+    try {
+      client = await pool.connect();
+      await client.query("BEGIN");
+
+      // Delete only this user's or guest's own temporary holds.
+      const result = await client.query(
+        `DELETE FROM public.bookings
+       WHERE showtime_id = $1
+         AND seat_number = ANY($2::int[])
+         AND status = 'reserved'
+         AND reservation_group_id IS NULL
+         AND payment_id IS NULL
+         AND (
+           ($3::int IS NOT NULL AND user_id = $3)
+           OR
+           ($4::uuid IS NOT NULL AND guest_session_id = $4 AND user_id IS NULL)
+         )
+       RETURNING seat_number`,
+        [showtimeId, seatNumbers, userId, guestSessionId],
+      );
+
+      await client.query("COMMIT");
+
+      const releasedSeats = result.rows.map((row) => Number(row.seat_number));
+
+      return res.status(200).json({
+        message: "Temporary seat holds processed.",
+        releasedSeats,
+        releasedCount: releasedSeats.length,
+      });
+    } catch (error) {
+      if (client) {
+        await client.query("ROLLBACK").catch(() => {});
+      }
+
+      console.error("Release seat holds error:", error);
+
+      return res.status(500).json({
+        message: "Failed to release seat holds.",
+      });
+    } finally {
+      if (client) client.release();
+    }
+  });
+
+  /**
+   * @swagger
    * /api/bookings/showtime/{showtimeId}:
    *   get:
    *     summary: Fetch booked and reserved seats for a showtime
-   *     description: Returns active reservations and confirmed bookings for the selected showtime.
+   *     description: Returns active reservations and confirmed bookings for the selected showtime, identifying the current user's or guest's own temporary holds.
    *     tags:
    *       - Bookings
    *     parameters:
@@ -101,13 +557,15 @@ module.exports = function (pool) {
    *       500:
    *         description: Failed to retrieve bookings.
    */
-  router.get("/showtime/:showtimeId", async (req, res) => {
+  router.get("/showtime/:showtimeId", ensureGuestSession, async (req, res) => {
     try {
       const { showtimeId } = req.params;
 
       const detailedBookings = await getDetailedBookingsByShowtimeId(
         pool,
         showtimeId,
+        req.session?.userId || null,
+        req.session?.userId ? null : req.session?.guestSessionId || null,
       );
 
       return res.json(detailedBookings);
@@ -125,7 +583,7 @@ module.exports = function (pool) {
    * /api/bookings/reservations:
    *   post:
    *     summary: Create a Pay Later seat reservation
-   *     description: Creates temporary reservations for authenticated customers. Reservations expire two hours before showtime, subject to the existing four-hour reservation cutoff.
+   *     description: Converts the authenticated customer's active 5-minute seat holds into normal Pay Later reservations. Reservations expire two hours before showtime, subject to the existing four-hour reservation cutoff.
    *     tags:
    *       - Bookings
    *     requestBody:
@@ -158,7 +616,7 @@ module.exports = function (pool) {
    *       401:
    *         description: Authentication required.
    *       409:
-   *         description: One or more seats are unavailable.
+   *         description: One or more seats are unavailable or their temporary holds have expired.
    */
   router.post("/reservations", requireAuth, async (req, res) => {
     try {
@@ -181,7 +639,6 @@ module.exports = function (pool) {
 
       const userId = req.session.userId;
       const customerEmail = req.session.email || "user@riocinema.fi";
-      const { randomUUID } = require("crypto");
       const reservationGroupId = randomUUID();
 
       // Preserve the existing four-hour reservation cutoff.
@@ -189,12 +646,22 @@ module.exports = function (pool) {
 
       validateReservationTiming(showtimeDateTime);
 
+      // Count the user's existing unpaid reserved seats for this showtime.
+      const existingUnpaidReservationsCount = await getUnpaidReservationCount(
+        pool,
+        showtimeId,
+        userId,
+        seatNumbers,
+      );
+
       // Check seat availability and existing cinema booking rules.
       await validateSeatsForShowtime(
         pool,
         showtimeId,
         seatNumbers,
         customerEmail,
+        userId,
+        existingUnpaidReservationsCount,
       );
 
       // Pay Later reservations expire two hours before showtime.
@@ -208,10 +675,72 @@ module.exports = function (pool) {
       try {
         await client.query("BEGIN");
 
-        // Remove expired rows before inserting new reservations.
+        // Remove expired rows before processing reservations.
         await deleteExpiredReservations(client, showtimeId, seatNumbers);
 
-        for (const seat of seatNumbers) {
+        // Find this user's active temporary holds.
+        const existingHolds = await client.query(
+          `SELECT id, seat_number
+           FROM public.bookings
+           WHERE showtime_id = $1
+             AND user_id = $2
+             AND seat_number = ANY($3::int[])
+             AND status = 'reserved'
+             AND reservation_group_id IS NULL
+             AND payment_id IS NULL
+             AND expires_at > NOW()
+           FOR UPDATE`,
+          [showtimeId, userId, seatNumbers],
+        );
+
+        const heldSeats = existingHolds.rows.map((row) =>
+          Number(row.seat_number),
+        );
+
+        // Convert existing temporary holds into normal Pay Later reservations.
+        if (heldSeats.length > 0) {
+          const updatedReservations = await client.query(
+            `UPDATE public.bookings
+             SET reservation_group_id = $1,
+                 expires_at = $2,
+                 customer_email = $3,
+                 adult_count = $4,
+                 child_count = $5,
+                 total_price = $6
+             WHERE showtime_id = $7
+               AND user_id = $8
+               AND seat_number = ANY($9::int[])
+               AND status = 'reserved'
+               AND reservation_group_id IS NULL
+               AND payment_id IS NULL
+               AND expires_at > NOW()
+             RETURNING *`,
+            [
+              reservationGroupId,
+              expiresAt,
+              customerEmail,
+              adultCount,
+              childCount,
+              totalPrice,
+              showtimeId,
+              userId,
+              heldSeats,
+            ],
+          );
+
+          if (updatedReservations.rowCount !== heldSeats.length) {
+            throw new Error("Some temporary seat holds have expired.");
+          }
+
+          savedReservations.push(...updatedReservations.rows);
+        }
+
+        // Create reservations only for seats without an existing temporary hold.
+        const seatsToCreate = seatNumbers.filter(
+          (seat) => !heldSeats.includes(Number(seat)),
+        );
+
+        for (const seat of seatsToCreate) {
           const reservation = await createReservation(client, {
             userId,
             reservationGroupId,
@@ -518,7 +1047,6 @@ module.exports = function (pool) {
    *       500:
    *         description: Failed to create cashier booking.
    */
-
   router.post("/", async (req, res) => {
     // Only cashiers and admins can create cashier bookings.
     if (!["cashier", "admin"].includes(req.session?.role)) {

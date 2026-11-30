@@ -7,7 +7,8 @@ const { createPaymentRecord } = require("../models/stripeModel");
 
 const {
   confirmReservationsByGroup,
-  deleteReservationsByGroup,
+  deleteExpiredStripeReservations,
+  deleteFailedStripeReservations,
 } = require("../models/bookingModel");
 
 const { sendBookingConfirmationEmail } = require("../services/emailService");
@@ -52,32 +53,24 @@ module.exports = (pool) => {
    * Verifies that Stripe metadata matches the saved reservation group.
    */
   async function handleSuccessfulPayment(eventSession) {
-    // Retrieve the latest Checkout Session directly from Stripe.
     const session = await stripe.checkout.sessions.retrieve(eventSession.id);
 
-    if (session.mode !== "payment") {
-      throw new Error(
-        `Checkout Session ${session.id} is not a payment session.`,
-      );
-    }
-
-    // Never confirm unless Stripe currently reports successful payment.
-    if (session.payment_status !== "paid") {
-      console.log(
-        `Session ${session.id} is not paid. Waiting for payment confirmation.`,
-      );
+    if (session.mode !== "payment" || session.payment_status !== "paid") {
+      console.log("Checkout Session is not paid. Skipping.");
       return;
     }
 
-    const metadata = session.metadata || {};
-    const reservationGroupId = metadata.reservationGroupId;
-    const showtimeId = metadata.showtimeId;
-    const seatNumbers = parseSeatNumbers(metadata);
+    const reservationGroupId = session.metadata?.reservationGroupId;
+    const showtimeId = Number(session.metadata?.showtimeId);
+    const seatNumbers = parseSeatNumbers(session.metadata);
 
-    if (!reservationGroupId || !showtimeId || seatNumbers.length === 0) {
-      throw new Error(
-        `Missing or invalid reservation metadata for Checkout Session ${session.id}.`,
-      );
+    if (
+      !reservationGroupId ||
+      !Number.isInteger(showtimeId) ||
+      !seatNumbers ||
+      seatNumbers.length === 0
+    ) {
+      throw new Error("Invalid reservation metadata in Checkout Session.");
     }
 
     const paymentIntentId =
@@ -86,9 +79,7 @@ module.exports = (pool) => {
         : session.payment_intent?.id;
 
     if (!paymentIntentId) {
-      throw new Error(
-        `Missing PaymentIntent ID for Checkout Session ${session.id}.`,
-      );
+      throw new Error("Checkout Session has no PaymentIntent ID.");
     }
 
     const customerEmail =
@@ -96,69 +87,71 @@ module.exports = (pool) => {
       session.customer_email ||
       "user@riocinema.fi";
 
-    const amount = Number(session.amount_total || 0) / 100;
+    const amount = session.amount_total / 100;
     const currency = session.currency || "eur";
 
     const client = await pool.connect();
 
-    let confirmedBookings = [];
-    let paymentId;
+    let confirmedReservations = [];
 
     try {
       await client.query("BEGIN");
 
-      // Lock the reservation group to coordinate with browser confirmation.
-      const groupResult = await client.query(
-        `
-        SELECT
-          id,
-          showtime_id,
-          seat_number,
-          status,
-          payment_id
-        FROM public.bookings
-        WHERE reservation_group_id = $1
-        ORDER BY seat_number
-        FOR UPDATE
-        `,
+      const reservationResult = await client.query(
+        `SELECT
+         id,
+         showtime_id,
+         seat_number,
+         status,
+         payment_id,
+         stripe_checkout_session_id
+       FROM public.bookings
+       WHERE reservation_group_id = $1
+       FOR UPDATE`,
         [reservationGroupId],
       );
 
-      const groupRows = groupResult.rows;
+      const reservations = reservationResult.rows;
 
-      if (groupRows.length === 0) {
+      if (reservations.length !== seatNumbers.length) {
         throw new Error(
-          `No reservations found for group ${reservationGroupId}. Payment requires review.`,
+          "Reservation count does not match Checkout Session metadata.",
         );
       }
 
-      // Verify the database reservation group belongs to the same
-      // showtime and contains exactly the seats in Stripe metadata.
-      const databaseShowtimeIds = new Set(
-        groupRows.map((row) => String(row.showtime_id)),
+      const allMatchShowtime = reservations.every(
+        (reservation) => Number(reservation.showtime_id) === showtimeId,
       );
 
-      const databaseSeats = groupRows
-        .map((row) => Number(row.seat_number))
-        .sort((a, b) => a - b);
-
-      const metadataSeats = [...seatNumbers].sort((a, b) => a - b);
-
-      const seatsMatch =
-        databaseSeats.length === metadataSeats.length &&
-        databaseSeats.every((seat, index) => seat === metadataSeats[index]);
-
-      if (
-        databaseShowtimeIds.size !== 1 ||
-        !databaseShowtimeIds.has(String(showtimeId)) ||
-        !seatsMatch
-      ) {
+      if (!allMatchShowtime) {
         throw new Error(
-          `Stripe metadata does not match reservation group ${reservationGroupId}.`,
+          "Reservation showtime does not match Checkout Session.",
         );
       }
 
-      // Create or retrieve the payment record.
+      const reservedSeats = reservations
+        .map((reservation) => Number(reservation.seat_number))
+        .sort((a, b) => a - b);
+
+      const expectedSeats = [...seatNumbers].sort((a, b) => a - b);
+
+      if (JSON.stringify(reservedSeats) !== JSON.stringify(expectedSeats)) {
+        throw new Error(
+          "Reserved seats do not match Checkout Session metadata.",
+        );
+      }
+
+      // Verify that every reservation belongs to this exact Stripe session.
+      const allMatchCheckoutSession = reservations.every(
+        (reservation) => reservation.stripe_checkout_session_id === session.id,
+      );
+
+      if (!allMatchCheckoutSession) {
+        throw new Error(
+          "Checkout Session ID does not match the stored reservations.",
+        );
+      }
+
       const payment = await createPaymentRecord(client, {
         stripePaymentIntentId: paymentIntentId,
         customerEmail,
@@ -167,40 +160,35 @@ module.exports = (pool) => {
         status: "succeeded",
       });
 
-      paymentId = payment.id;
-
-      const allAlreadyConfirmed = groupRows.every(
-        (row) =>
-          row.status === "confirmed" &&
-          Number(row.payment_id) === Number(payment.id),
+      const allAlreadyConfirmed = reservations.every(
+        (reservation) =>
+          reservation.status === "confirmed" &&
+          Number(reservation.payment_id) === Number(payment.id),
       );
 
       if (allAlreadyConfirmed) {
-        // Another request already confirmed this group for this payment.
-        confirmedBookings = [];
-      } else {
-        const allStillReserved = groupRows.every(
-          (row) => row.status === "reserved",
+        await client.query("COMMIT");
+        return;
+      }
+
+      const allReserved = reservations.every(
+        (reservation) => reservation.status === "reserved",
+      );
+
+      if (!allReserved) {
+        throw new Error(
+          "Reservations are not all in a valid state for confirmation.",
         );
+      }
 
-        if (!allStillReserved) {
-          throw new Error(
-            `Reservation group ${reservationGroupId} is not in a valid state for confirmation.`,
-          );
-        }
+      confirmedReservations = await confirmReservationsByGroup(
+        client,
+        reservationGroupId,
+        payment.id,
+      );
 
-        // Confirm existing reservation rows. Do not insert new bookings.
-        confirmedBookings = await confirmReservationsByGroup(
-          client,
-          reservationGroupId,
-          payment.id,
-        );
-
-        if (confirmedBookings.length !== groupRows.length) {
-          throw new Error(
-            `Not all reservations in group ${reservationGroupId} could be confirmed.`,
-          );
-        }
+      if (confirmedReservations.length !== reservations.length) {
+        throw new Error("Not all reservations could be confirmed.");
       }
 
       await client.query("COMMIT");
@@ -211,27 +199,11 @@ module.exports = (pool) => {
       client.release();
     }
 
-    // Only send an email when this request actually confirmed
-    // the temporary reservation rows.
-    if (confirmedBookings.length > 0) {
-      try {
-        await sendBookingConfirmationEmail(customerEmail, {
-          showtime_id: showtimeId,
-          seat_numbers: seatNumbers,
-          id: paymentId,
-        });
-      } catch (emailError) {
-        // Email failure must not undo a successful payment.
-        console.error(
-          "Booking was confirmed, but confirmation email failed:",
-          emailError,
-        );
-      }
+    try {
+      await sendBookingConfirmationEmail(customerEmail, confirmedReservations);
+    } catch (emailError) {
+      console.error("Failed to send booking confirmation email:", emailError);
     }
-
-    console.log(
-      `Payment ${paymentIntentId} processed. Reservation group ${reservationGroupId} confirmed.`,
-    );
   }
 
   /**
@@ -241,34 +213,50 @@ module.exports = (pool) => {
    * Retrieves the latest session from Stripe before deleting anything.
    * Only reserved rows belonging to this reservation group are deleted.
    */
-  async function handleUnsuccessfulPayment(eventSession) {
+  async function handleUnsuccessfulPayment(eventSession, eventType) {
     const session = await stripe.checkout.sessions.retrieve(eventSession.id);
+
+    if (session.payment_status === "paid") {
+      console.log(
+        `Checkout Session ${session.id} is paid. Reservations will be kept.`,
+      );
+      return;
+    }
 
     const reservationGroupId = session.metadata?.reservationGroupId;
 
     if (!reservationGroupId) {
       console.warn(
-        `Missing reservationGroupId for Checkout Session ${session.id}.`,
+        `Checkout Session ${session.id} has no reservation group ID.`,
       );
       return;
     }
 
-    // Protect against releasing seats if payment has succeeded.
-    if (session.payment_status === "paid") {
-      console.log(
-        `Session ${session.id} is paid. Reservations will not be released.`,
-      );
-      return;
-    }
+    let deletedReservations = [];
 
-    // Delete only temporary reservations belonging to this group.
-    const deletedReservations = await deleteReservationsByGroup(
-      pool,
-      reservationGroupId,
-    );
+    if (eventType === "checkout.session.expired") {
+      if (session.status !== "expired") {
+        console.log(
+          `Checkout Session ${session.id} is not confirmed expired. Reservations will be kept.`,
+        );
+        return;
+      }
+
+      deletedReservations = await deleteExpiredStripeReservations(
+        pool,
+        reservationGroupId,
+        session.id,
+      );
+    } else if (eventType === "checkout.session.async_payment_failed") {
+      deletedReservations = await deleteFailedStripeReservations(
+        pool,
+        reservationGroupId,
+        session.id,
+      );
+    }
 
     console.log(
-      `Released ${deletedReservations.length} reservation(s) from group ${reservationGroupId}.`,
+      `Released ${deletedReservations.length} reservations for Checkout Session ${session.id}.`,
     );
   }
 
@@ -352,11 +340,8 @@ module.exports = (pool) => {
           break;
 
         case "checkout.session.expired":
-          await handleUnsuccessfulPayment(session);
-          break;
-
         case "checkout.session.async_payment_failed":
-          await handleUnsuccessfulPayment(session);
+          await handleUnsuccessfulPayment(session, event.type);
           break;
 
         default:

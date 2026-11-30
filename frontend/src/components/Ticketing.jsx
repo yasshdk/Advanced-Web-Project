@@ -27,6 +27,7 @@ export default function Ticketing() {
 
   const [formData, setFormData] = useState({
     auditoriumId: "",
+    movieId: "",
     movieTitle: "",
     posterPath: "",
     preferredDate: "",
@@ -44,6 +45,7 @@ export default function Ticketing() {
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
+      setError("");
 
       try {
         const [movieData, auditoriumData] = await Promise.all([
@@ -51,9 +53,18 @@ export default function Ticketing() {
           fetchAuditoriums(),
         ]);
 
-        setMovies(movieData);
-        setAuditoriums(auditoriumData);
+        // Only include movies with valid positive integer TMDB IDs.
+        const validMovies = (Array.isArray(movieData) ? movieData : []).filter(
+          (movie) => {
+            const id = Number(movie.tmdb_id);
+            return Number.isSafeInteger(id) && id > 0;
+          },
+        );
+
+        setMovies(validMovies);
+        setAuditoriums(Array.isArray(auditoriumData) ? auditoriumData : []);
       } catch (err) {
+        console.error("Unable to load private screening data:", err);
         setError("Unable to load movies and screens. Please refresh the page.");
       } finally {
         setLoading(false);
@@ -73,7 +84,8 @@ export default function Ticketing() {
 
         return {
           ...previous,
-          movieTitle: value,
+          movieId: selectedMovie ? String(selectedMovie.tmdb_id) : "",
+          movieTitle: selectedMovie?.title || "",
           posterPath: selectedMovie?.poster_path || "",
         };
       }
@@ -99,6 +111,7 @@ export default function Ticketing() {
 
     const requiredFields = [
       "auditoriumId",
+      "movieId",
       "movieTitle",
       "preferredDate",
       "preferredStartTime",
@@ -117,6 +130,15 @@ export default function Ticketing() {
       }
     }
 
+    const selectedMovie = movies.find(
+      (movie) => String(movie.tmdb_id) === String(formData.movieId),
+    );
+
+    if (!selectedMovie) {
+      setError("Please select a valid movie.");
+      return;
+    }
+
     if (formData.preferredDate < minDate()) {
       setError("Please select a date at least 14 days ahead.");
       return;
@@ -124,12 +146,17 @@ export default function Ticketing() {
 
     const guestCount = Number(formData.guestCount);
 
-    if (!Number.isInteger(guestCount) || guestCount < 1) {
+    if (!Number.isSafeInteger(guestCount) || guestCount < 1) {
       setError("Please enter a valid number of guests.");
       return;
     }
 
-    if (selectedAuditorium && guestCount > selectedAuditorium.capacity) {
+    if (!selectedAuditorium) {
+      setError("Please select a valid screen.");
+      return;
+    }
+
+    if (guestCount > Number(selectedAuditorium.capacity)) {
       setError(
         `This screen can accommodate up to ${selectedAuditorium.capacity} guests.`,
       );
@@ -141,16 +168,38 @@ export default function Ticketing() {
 
   // Submit private screening request
   const handleSubmit = async () => {
+    if (submitting) return;
+
+    const selectedMovie = movies.find(
+      (movie) => String(movie.tmdb_id) === String(formData.movieId),
+    );
+
+    if (!selectedMovie) {
+      setError("Please select a valid movie before submitting.");
+      setStep("form");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
 
     try {
-      const result = await submitPrivateScreeningRequest({
-        ...formData,
+      const requestData = {
+        auditoriumId: formData.auditoriumId,
+        movieId: Number(selectedMovie.tmdb_id),
+        requestedMovieTitle: selectedMovie.title,
+        preferredDate: formData.preferredDate,
+        preferredStartTime: formData.preferredStartTime,
         guestCount: Number(formData.guestCount),
+        companyName: formData.companyName.trim(),
+        contactPerson: formData.contactPerson.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
         refreshments: formData.refreshments === "yes",
-        requestedMovieTitle: formData.movieTitle,
-      });
+        additionalNotes: formData.additionalNotes.trim(),
+      };
+
+      const result = await submitPrivateScreeningRequest(requestData);
 
       setSuccess(
         result.message || "Your private screening request has been submitted.",
@@ -158,6 +207,8 @@ export default function Ticketing() {
 
       setStep("success");
     } catch (err) {
+      console.error("Private screening submission error:", err);
+
       setError(
         err.message || "Failed to submit your request. Please try again.",
       );
@@ -254,6 +305,7 @@ export default function Ticketing() {
               value={formData.auditoriumId}
               onChange={handleChange}
               required
+              disabled={loading}
             >
               <option value="">
                 {loading ? "Loading screens..." : "Select a screen"}
@@ -274,18 +326,21 @@ export default function Ticketing() {
               value={formData.movieTitle}
               onChange={handleChange}
               required
+              disabled={loading || movies.length === 0}
             >
-              <option value="">Select a movie</option>
+              <option value="">
+                {loading
+                  ? "Loading movies..."
+                  : movies.length === 0
+                    ? "No movies with valid IDs available"
+                    : "Select a movie"}
+              </option>
 
               {movies.map((movie) => (
-                <option key={movie.id} value={movie.title}>
+                <option key={movie.tmdb_id} value={movie.title}>
                   {movie.title}
                 </option>
               ))}
-
-              <option value="Other / discuss with cinema">
-                Other / discuss with cinema
-              </option>
             </select>
           </label>
 
@@ -428,7 +483,12 @@ export default function Ticketing() {
           <button
             type="submit"
             className="booking-submit"
-            disabled={loading || auditoriums.length === 0}
+            disabled={
+              loading ||
+              submitting ||
+              auditoriums.length === 0 ||
+              movies.length === 0
+            }
           >
             Review screening request
           </button>

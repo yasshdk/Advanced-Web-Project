@@ -15,7 +15,8 @@ import AdminMovieImport from "./components/pages/AdminMovieImport";
 import AdminMovieManagement from "./components/pages/AdminMovieManagement";
 import AdminShowtimeScheduler from "./components/pages/AdminShowtimeScheduler";
 import AdminPrivateScreenings from "./components/pages/AdminPrivateScreenings";
-import AdminMasterTimeLine from "./components/pages/AdminMasterTimeLine"; // Adjust path to match where your file lives
+import AdminMasterTimeLine from "./components/pages/AdminMasterTimeLine";
+import BusinessRules from "./components/pages/BusinessRules";
 
 import CashierDashboard from "./components/pages/CashierDashboard";
 import UserProfile from "./components/pages/UserProfile";
@@ -70,6 +71,8 @@ export default function App() {
             path="/admin/master-schedule"
             element={<AdminMasterTimeLine />}
           />
+
+          <Route path="admin/business-rules" element={<BusinessRules />} />
 
           {/* Other role-based pages */}
           <Route path="cashier/dashboard" element={<CashierDashboard />} />

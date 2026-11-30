@@ -62,6 +62,7 @@ module.exports = function (pool) {
       runtime: movie.runtime_minutes || 0,
       vote_average: Number(movie.tmdb_rating) || 0,
       finnish_certification: movie.finnish_certification || null,
+      requires_age_verification: movie.requires_age_verification,
       tmdb_rating: movie.tmdb_rating ?? null,
       kavi_data: movie.kavi_data || null,
       genres: [],
@@ -160,7 +161,7 @@ module.exports = function (pool) {
    * /api/movies/now-playing:
    *   get:
    *     summary: Get currently showing movies
-   *     description: Returns approved movies currently showing in the cinema.
+   *     description: Returns approved movies currently showing in the cinema. Uses stored Finnish age classification when available, otherwise retrieves Finnish or estimated classification from TMDB.
    *     tags:
    *       - Movies
    *     responses:
@@ -177,7 +178,17 @@ module.exports = function (pool) {
    */
   router.get("/now-playing", async (req, res) => {
     try {
-      const movies = await getApprovedMoviesByCategory(pool, "on-screen");
+      const data = await getApprovedMoviesByCategory(pool, "on-screen");
+
+      const movies = await Promise.all(
+        data.map(async (movie) => ({
+          ...movie,
+          finnish_certification:
+            movie.finnish_certification ||
+            (await getFinnishTmdbCertification(movie.tmdb_id)),
+        })),
+      );
+
       return res.json(movies);
     } catch (error) {
       console.error("Failed to fetch on-screen movies:", error);
@@ -193,7 +204,7 @@ module.exports = function (pool) {
    * /api/movies/upcoming:
    *   get:
    *     summary: Get upcoming movies
-   *     description: Returns approved movies in the upcoming category.
+   *     description: Returns approved upcoming movies. Uses stored Finnish age classification when available, otherwise retrieves Finnish or estimated classification from TMDB.
    *     tags:
    *       - Movies
    *     responses:
@@ -210,7 +221,17 @@ module.exports = function (pool) {
    */
   router.get("/upcoming", async (req, res) => {
     try {
-      const movies = await getApprovedMoviesByCategory(pool, "upcoming");
+      const data = await getApprovedMoviesByCategory(pool, "upcoming");
+
+      const movies = await Promise.all(
+        data.map(async (movie) => ({
+          ...movie,
+          finnish_certification:
+            movie.finnish_certification ||
+            (await getFinnishTmdbCertification(movie.tmdb_id)),
+        })),
+      );
+
       return res.json(movies);
     } catch (error) {
       console.error("Failed to fetch upcoming movies:", error);
@@ -249,6 +270,7 @@ module.exports = function (pool) {
    *       502:
    *         description: TMDB service unavailable.
    */
+
   router.get(
     "/admin/candidates/now-playing",
     requireAdmin,
@@ -258,7 +280,14 @@ module.exports = function (pool) {
           "/movie/now_playing?language=en-US&page=1",
         );
 
-        return res.json(data.results || []);
+        const movies = await Promise.all(
+          (data.results || []).map(async (movie) => ({
+            ...movie,
+            ...(await getMovieClassificationData(movie)),
+          })),
+        );
+
+        return res.json(movies);
       } catch (error) {
         console.error("Failed to fetch TMDB candidates:", error);
 
@@ -298,13 +327,18 @@ module.exports = function (pool) {
     try {
       const data = await fetchTmdb("/movie/upcoming?language=en-US&page=1");
 
-      return res.json(data.results || []);
-    } catch (error) {
-      console.error("Failed to fetch upcoming TMDB candidates:", error);
+      const movies = await Promise.all(
+        (data.results || []).map(async (movie) => ({
+          ...movie,
+          ...(await getMovieClassificationData(movie)),
+        })),
+      );
 
+      return res.json(movies);
+    } catch (error) {
+      console.error("Error fetching upcoming candidates:", error);
       return res.status(502).json({
-        error: "Could not fetch TMDB candidates.",
-        message: error.message,
+        error: "Failed to fetch movie candidates from TMDB.",
       });
     }
   });
@@ -491,7 +525,13 @@ module.exports = function (pool) {
    */
   router.post("/admin/import", requireAdmin, async (req, res) => {
     try {
-      const { tmdbId, category, originalPrice, increaseEnabled } = req.body;
+      const {
+        tmdbId,
+        category,
+        originalPrice,
+        increaseEnabled,
+        finnishCertification: adminCertification,
+      } = req.body;
 
       const parsedTmdbId = Number(tmdbId);
 
@@ -522,14 +562,13 @@ module.exports = function (pool) {
         });
       }
 
-      let kaviData = null;
-      let finnishCertification = null;
+      const classificationData = await getMovieClassificationData(movie);
+
+      let kaviData = classificationData.kavi_data;
+      let finnishCertification = classificationData.finnish_certification;
 
       // 2. KAVI is the primary source.
       try {
-        kaviData = await fetchKaviFinnishCertification(movie);
-        finnishCertification = getKaviCertification(kaviData);
-
         if (kaviData) {
           console.log(
             `KAVI record found for ${movie.title}; age limit: ${
@@ -546,52 +585,19 @@ module.exports = function (pool) {
         );
       }
 
-      // 3. TMDB is the fallback if KAVI has no usable age classification.
-      if (!finnishCertification) {
-        try {
-          const releaseData = await fetchTmdb(
-            `/movie/${parsedTmdbId}/release_dates`,
-          );
+      // Use the admin's selected classification when provided.
+      if (adminCertification !== undefined && adminCertification !== null) {
+        const selectedCertification = String(adminCertification)
+          .trim()
+          .toUpperCase();
 
-          const finnishRelease = releaseData.results?.find(
-            (country) => country.iso_3166_1 === "FI",
-          );
-
-          const finnishReleaseDates = finnishRelease?.release_dates || [];
-
-          const certificationPriority = [3, 2, 1, 4, 5, 6];
-
-          for (const releaseType of certificationPriority) {
-            const matchingRelease = finnishReleaseDates.find(
-              (release) =>
-                release.type === releaseType &&
-                typeof release.certification === "string" &&
-                release.certification.trim() !== "",
-            );
-
-            if (matchingRelease) {
-              finnishCertification = matchingRelease.certification.trim();
-              break;
-            }
-          }
-
-          // Fallback to any available Finnish certification.
-          if (!finnishCertification) {
-            const anyCertification = finnishReleaseDates.find(
-              (release) =>
-                typeof release.certification === "string" &&
-                release.certification.trim() !== "",
-            );
-
-            finnishCertification =
-              anyCertification?.certification.trim() || null;
-          }
-        } catch (error) {
-          console.warn(
-            "TMDB Finnish certification lookup failed:",
-            error.message,
-          );
+        if (!["S", "7", "12", "16", "18"].includes(selectedCertification)) {
+          return res.status(400).json({
+            error: "Invalid Finnish age classification.",
+          });
         }
+
+        finnishCertification = selectedCertification;
       }
 
       // 4. Pass both values to movieModel.js for storage.
@@ -695,6 +701,7 @@ module.exports = function (pool) {
           details: {
             ...details,
             finnish_certification: approvedMovie.finnish_certification || null,
+            requires_age_verification: approvedMovie.requires_age_verification,
             tmdb_rating:
               approvedMovie.tmdb_rating ?? details.vote_average ?? null,
             kavi_data: approvedMovie.kavi_data || null,
@@ -861,6 +868,96 @@ module.exports = function (pool) {
       });
     }
   });
+
+  //Helper function to get finnish rating , incase unavailable convert american rating to finnish
+  async function getFinnishTmdbCertification(movieId) {
+    try {
+      const data = await fetchTmdb(`/movie/${movieId}/release_dates`);
+      const results = data.results || [];
+
+      const certificationPriority = [3, 2, 1, 4, 5, 6];
+
+      // Helper to get the preferred certification from a country
+      function getCertification(countryCode) {
+        const country = results.find((item) => item.iso_3166_1 === countryCode);
+
+        const releases = country?.release_dates || [];
+
+        for (const releaseType of certificationPriority) {
+          const match = releases.find(
+            (release) =>
+              release.type === releaseType &&
+              typeof release.certification === "string" &&
+              release.certification.trim() !== "",
+          );
+
+          if (match) return match.certification.trim();
+        }
+
+        const fallback = releases.find(
+          (release) =>
+            typeof release.certification === "string" &&
+            release.certification.trim() !== "",
+        );
+
+        return fallback?.certification.trim() || null;
+      }
+
+      // 1. Prefer official Finnish certification
+      const finnishRating = getCertification("FI");
+
+      if (finnishRating) {
+        return finnishRating;
+      }
+
+      // 2. Get US certification
+      const usRating = getCertification("US");
+
+      if (!usRating) {
+        return null;
+      }
+
+      // 3. Approximate US rating as a Finnish age category
+
+      const usToFinnish = {
+        G: "S",
+        PG: "7",
+        "PG-13": "12",
+        R: "16",
+        "NC-17": "18",
+      };
+
+      return usToFinnish[usRating.toUpperCase()] || null;
+    } catch (error) {
+      console.warn(
+        `Could not get movie certification for ${movieId}:`,
+        error.message,
+      );
+
+      return null;
+    }
+  }
+
+  async function getMovieClassificationData(movie) {
+    let kaviData = null;
+    let finnishCertification = null;
+
+    try {
+      kaviData = await fetchKaviFinnishCertification(movie);
+      finnishCertification = getKaviCertification(kaviData);
+    } catch (error) {
+      console.warn(`KAVI lookup failed for ${movie.title}:`, error.message);
+    }
+
+    if (!finnishCertification) {
+      finnishCertification = await getFinnishTmdbCertification(movie.id);
+    }
+
+    return {
+      finnish_certification: finnishCertification,
+      kavi_data: kaviData,
+    };
+  }
 
   return router;
 };

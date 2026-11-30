@@ -104,6 +104,23 @@ export default function CashierSellTickets() {
 
   // Select a movie.
   async function chooseMovie(selectedMovie) {
+    // Clicking the already selected movie closes its theater section.
+    if (
+      movie &&
+      String(getMovieId(movie)) === String(getMovieId(selectedMovie))
+    ) {
+      setMovie(null);
+      setShowtimes([]);
+      setSelectedAuditorium("");
+      setSelectedShowtime(null);
+      setShowSeatModal(false);
+      setSelectedSeats([]);
+      setShowPaymentForm(false);
+      setSaleError("");
+      setSaleResult(null);
+      return;
+    }
+
     setMovie(selectedMovie);
     setSelectedAuditorium("");
     setSelectedShowtime(null);
@@ -113,6 +130,11 @@ export default function CashierSellTickets() {
     setShowPaymentForm(false);
     setSaleError("");
     setSaleResult(null);
+
+    setPaymentMethod("cash");
+    setCustomerEmail("");
+    setExternalReference("");
+    setPaymentConfirmed(false);
 
     await loadShowtimes(getMovieId(selectedMovie));
   }
@@ -251,6 +273,45 @@ export default function CashierSellTickets() {
     setSelectedShowtime(null);
   }
 
+  // Theater and showtimes displayed underneath the selected movie.
+  const selectedMovieContent = (
+    <section className="cashier-panel">
+      <h2>Showtimes for {movie?.title}</h2>
+
+      <div className="cashier-auditorium-filter mb-4">
+        <label
+          htmlFor="cashier-auditorium-filter"
+          className="form-label fw-bold text-warning"
+        >
+          📍 Select Theater:
+        </label>
+
+        <select
+          id="cashier-auditorium-filter"
+          className="form-select bg-dark text-light border-secondary"
+          value={selectedAuditorium}
+          onChange={handleAuditoriumChange}
+          disabled={showtimesLoading}
+        >
+          <option value="">All Theaters</option>
+          <option value="oulu-pohjola">Oulu: Pohjola Sali</option>
+          <option value="oulu-revontuli">Oulu: Revontuli Studio</option>
+          <option value="tampere-hervanta">Tampere: Hervanta Arena</option>
+          <option value="tampere-koski">Tampere: Koski Studio</option>
+        </select>
+      </div>
+
+      {showtimesError && <p className="error">{showtimesError}</p>}
+
+      <ShowtimeSelector
+        showtimes={showtimes}
+        loading={showtimesLoading}
+        selectedShowtimeId={selectedShowtime?.id}
+        onSelectShowtime={chooseShowtime}
+      />
+    </section>
+  );
+
   return (
     <div className="cashier-workspace">
       <header className="cashier-page-heading">
@@ -262,52 +323,15 @@ export default function CashierSellTickets() {
         </div>
       </header>
 
-      {/* Movie selection */}
+      {/* Movie selection with theater section underneath selected movie */}
       <CashierMovieList
         movies={movies}
         loading={moviesLoading}
         error={moviesError}
         onSelectMovie={chooseMovie}
+        selectedMovieId={getMovieId(movie)}
+        selectedContent={selectedMovieContent}
       />
-
-      {/* Auditorium and showtime selection */}
-      {movie && (
-        <section className="cashier-panel">
-          <h2>Showtimes for {movie.title}</h2>
-
-          <div className="cashier-auditorium-filter mb-4">
-            <label
-              htmlFor="cashier-auditorium-filter"
-              className="form-label fw-bold text-warning"
-            >
-              📍 Select Theater:
-            </label>
-
-            <select
-              id="cashier-auditorium-filter"
-              className="form-select bg-dark text-light border-secondary"
-              value={selectedAuditorium}
-              onChange={handleAuditoriumChange}
-              disabled={showtimesLoading}
-            >
-              <option value="">All Theaters</option>
-              <option value="oulu-pohjola">Oulu: Pohjola Sali</option>
-              <option value="oulu-revontuli">Oulu: Revontuli Studio</option>
-              <option value="tampere-hervanta">Tampere: Hervanta Arena</option>
-              <option value="tampere-koski">Tampere: Koski Studio</option>
-            </select>
-          </div>
-
-          {showtimesError && <p className="error">{showtimesError}</p>}
-
-          <ShowtimeSelector
-            showtimes={showtimes}
-            loading={showtimesLoading}
-            selectedShowtimeId={selectedShowtime?.id}
-            onSelectShowtime={chooseShowtime}
-          />
-        </section>
-      )}
 
       {/* Seat selection and payment modal */}
       {showSeatModal && selectedShowtime && (

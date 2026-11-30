@@ -8,7 +8,12 @@ const {
  * Fetch all currently occupied seat numbers for a showtime.
  * Expired temporary reservations do not block seats.
  */
-async function getBookedSeatsByShowtimeId(pool, showtimeId) {
+async function getBookedSeatsByShowtimeId(
+  pool,
+  showtimeId,
+  currentUserId = null,
+  guestSessionId = null,
+) {
   const result = await pool.query(
     `SELECT seat_number
      FROM bookings
@@ -16,13 +21,28 @@ async function getBookedSeatsByShowtimeId(pool, showtimeId) {
        AND (
          status = 'confirmed'
          OR (status = 'reserved' AND expires_at > NOW())
+       )
+       AND NOT (
+         (
+           $2::int IS NOT NULL
+           AND user_id = $2::int
+           AND reservation_group_id IS NULL
+           AND payment_id IS NULL
+         )
+         OR
+         (
+           $3::uuid IS NOT NULL
+           AND guest_session_id = $3::uuid
+           AND user_id IS NULL
+           AND reservation_group_id IS NULL
+           AND payment_id IS NULL
+         )
        )`,
-    [showtimeId],
+    [showtimeId, currentUserId, guestSessionId],
   );
 
   const bookedSeats = result.rows.map((row) => Number(row.seat_number));
 
-  // Apply business rules (injects staff seat #11 as reserved).
   return applyBookingRules(bookedSeats);
 }
 
@@ -30,7 +50,12 @@ async function getBookedSeatsByShowtimeId(pool, showtimeId) {
  * Fetch detailed booking objects for the frontend seat map.
  */
 
-async function getDetailedBookingsByShowtimeId(pool, showtimeId) {
+async function getDetailedBookingsByShowtimeId(
+  pool,
+  showtimeId,
+  currentUserId = null,
+  guestSessionId = null,
+) {
   const result = await pool.query(
     `SELECT
        id,
@@ -38,14 +63,24 @@ async function getDetailedBookingsByShowtimeId(pool, showtimeId) {
        status,
        customer_email,
        reservation_group_id,
-       expires_at
-     FROM bookings
+       payment_id,
+       expires_at,
+       CASE
+         WHEN $2::int IS NOT NULL AND user_id = $2 THEN true
+         WHEN $3::uuid IS NOT NULL
+           AND guest_session_id = $3::uuid
+           AND user_id IS NULL
+           AND reservation_group_id IS NULL
+           AND payment_id IS NULL THEN true
+         ELSE false
+       END AS is_mine
+     FROM public.bookings
      WHERE showtime_id = $1
        AND (
          status = 'confirmed'
          OR (status = 'reserved' AND expires_at > NOW())
        )`,
-    [showtimeId],
+    [showtimeId, currentUserId, guestSessionId],
   );
 
   const bookings = result.rows.map((row) => ({
@@ -54,7 +89,9 @@ async function getDetailedBookingsByShowtimeId(pool, showtimeId) {
     status: row.status,
     customer_email: row.customer_email,
     reservation_group_id: row.reservation_group_id,
+    payment_id: row.payment_id,
     expires_at: row.expires_at,
+    is_mine: row.is_mine,
   }));
 
   const hasSeat11 = bookings.some((booking) => booking.seat_number === 11);
@@ -66,7 +103,9 @@ async function getDetailedBookingsByShowtimeId(pool, showtimeId) {
       status: "reserved",
       customer_email: "staff@riocinema.fi",
       reservation_group_id: null,
+      payment_id: null,
       expires_at: null,
+      is_mine: false,
     });
   }
 
@@ -163,9 +202,18 @@ async function validateSeatsForShowtime(
   showtimeId,
   seatNumbers,
   customerEmail,
+  userId = null,
+  existingUnpaidReservationsCount = 0,
+  guestSessionId = null,
 ) {
   const capacity = await getShowtimeCapacity(pool, showtimeId);
-  const bookedSeats = await getBookedSeatsByShowtimeId(pool, showtimeId);
+
+  const bookedSeats = await getBookedSeatsByShowtimeId(
+    pool,
+    showtimeId,
+    userId,
+    guestSessionId,
+  );
 
   const existingEmailBookingsCount = await getBookingCountByEmail(
     pool,
@@ -178,6 +226,7 @@ async function validateSeatsForShowtime(
     bookedSeats,
     capacity,
     existingEmailBookingsCount,
+    existingUnpaidReservationsCount,
   });
 }
 
@@ -283,6 +332,7 @@ async function createReservation(
   dbOrClient,
   {
     userId,
+    guestSessionId = null,
     reservationGroupId,
     showtimeId,
     seatNumber,
@@ -298,6 +348,7 @@ async function createReservation(
   const query = `
     INSERT INTO bookings (
       user_id,
+      guest_session_id,
       reservation_group_id,
       showtime_id,
       seat_number,
@@ -309,12 +360,13 @@ async function createReservation(
       child_count,
       total_price
     )
-    VALUES ($1, $2, $3, $4, $5, NULL, 'reserved', $6, $7, $8, $9)
+    VALUES ($1, $2, $3, $4, $5, $6, NULL, 'reserved', $7, $8, $9, $10)
     RETURNING *;
   `;
 
   const values = [
     userId || null,
+    guestSessionId || null,
     reservationGroupId || null,
     showtimeId,
     Number(seatNumber),
@@ -348,6 +400,53 @@ async function confirmReservationsByGroup(
        AND status = 'reserved'
      RETURNING *`,
     [paymentId, reservationGroupId],
+  );
+
+  return result.rows;
+}
+
+/**
+ * Release expired Stripe Checkout reservations.
+ * Only unpaid, temporary reservations linked to the specified
+ * Stripe Checkout Session are deleted.
+ */
+async function deleteExpiredStripeReservations(
+  dbOrClient,
+  reservationGroupId,
+  stripeCheckoutSessionId,
+) {
+  const result = await dbOrClient.query(
+    `DELETE FROM public.bookings
+     WHERE reservation_group_id = $1
+       AND stripe_checkout_session_id = $2
+       AND status = 'reserved'
+       AND payment_id IS NULL
+       AND expires_at IS NOT NULL
+       AND expires_at <= NOW()
+     RETURNING *`,
+    [reservationGroupId, stripeCheckoutSessionId],
+  );
+
+  return result.rows;
+}
+
+/**
+ * Release reservations after Stripe reports an asynchronous payment failure.
+ * Only unpaid reservations linked to that exact Checkout Session are deleted.
+ */
+async function deleteFailedStripeReservations(
+  dbOrClient,
+  reservationGroupId,
+  stripeCheckoutSessionId,
+) {
+  const result = await dbOrClient.query(
+    `DELETE FROM public.bookings
+     WHERE reservation_group_id = $1
+       AND stripe_checkout_session_id = $2
+       AND status = 'reserved'
+       AND payment_id IS NULL
+     RETURNING *`,
+    [reservationGroupId, stripeCheckoutSessionId],
   );
 
   return result.rows;
@@ -392,6 +491,33 @@ async function deleteReservationsByGroup(
   return result.rows;
 }
 
+/**
+ * Count a user's active unpaid reserved seats for a specific showtime.
+ * Selected seats are excluded because they will be added to the new request.
+ */
+async function getUnpaidReservationCount(
+  pool,
+  showtimeId,
+  userId,
+  seatNumbers = [],
+) {
+  if (!userId) return 0;
+
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS count
+     FROM public.bookings
+     WHERE showtime_id = $1
+       AND user_id = $2
+       AND status = 'reserved'
+       AND payment_id IS NULL
+       AND expires_at > NOW()
+       AND NOT (seat_number = ANY($3::int[]))`,
+    [showtimeId, userId, seatNumbers],
+  );
+
+  return result.rows[0]?.count || 0;
+}
+
 module.exports = {
   getBookedSeatsByShowtimeId,
   getDetailedBookingsByShowtimeId,
@@ -406,4 +532,7 @@ module.exports = {
   createReservation,
   confirmReservationsByGroup,
   deleteReservationsByGroup,
+  getUnpaidReservationCount,
+  deleteExpiredStripeReservations,
+  deleteFailedStripeReservations,
 };

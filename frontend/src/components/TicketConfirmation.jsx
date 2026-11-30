@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createSeatReservation } from "../../services/api";
+import AgeVerification from "./AgeVerification";
 
 export default function TicketConfirmation({
   movie = {},
@@ -11,10 +12,19 @@ export default function TicketConfirmation({
   user = null,
 }) {
   const isLoggedIn = Boolean(user && user.email);
+
+  const requiresAgeVerification = movie.requires_age_verification === true;
+
+  const requiredAge = Number(movie.finnish_certification);
+
+  const [ageVerified, setAgeVerified] = useState(false);
+  const [ageDenied, setAgeDenied] = useState(false);
+
   const [email, setEmail] = useState(user?.email || "");
   const [childrenCount, setChildrenCount] = useState(0);
   const [bookingError, setBookingError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
   const navigate = useNavigate();
 
   // Normalize selected seats to compute exact total ticket count
@@ -96,6 +106,17 @@ export default function TicketConfirmation({
     }
   };
 
+  const handleAgeVerify = () => {
+    setAgeVerified(true);
+    setAgeDenied(false);
+  };
+
+  const handleAgeDeny = () => {
+    setAgeDenied(true);
+    setAgeVerified(false);
+    navigate("/");
+  };
+
   const handleReserveClick = async () => {
     if (!isLoggedIn) return;
     setBookingError("");
@@ -174,6 +195,16 @@ export default function TicketConfirmation({
         </div>
       </div>
 
+      {requiresAgeVerification &&
+        [16, 18].includes(requiredAge) &&
+        !ageVerified && (
+          <AgeVerification
+            requiredAge={requiredAge}
+            onVerify={handleAgeVerify}
+            onDeny={handleAgeDeny}
+          />
+        )}
+
       <form onSubmit={handlePayClick}>
         {/* Guest Users Only: Show Email Input */}
         {!isLoggedIn && (
@@ -251,7 +282,11 @@ export default function TicketConfirmation({
                 ? "ticket-pay-btn-active"
                 : "ticket-pay-btn-disabled"
             }`}
-            disabled={!isEmailValid || isSubmitting}
+            disabled={
+              !isEmailValid ||
+              isSubmitting ||
+              (requiresAgeVerification && !ageVerified)
+            }
           >
             {payButtonText}
           </button>

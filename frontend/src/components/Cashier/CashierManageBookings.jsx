@@ -95,9 +95,22 @@ export default function CashierManageBookings() {
   }
 
   async function chooseMovie(selectedMovie) {
+    // Close the theater selector when clicking the same movie.
+    if (
+      movie &&
+      String(getMovieId(movie)) === String(getMovieId(selectedMovie))
+    ) {
+      setMovie(null);
+      setSelectedAuditorium("");
+      setShowtimes([]);
+      resetCurrentBooking();
+      return;
+    }
+
     setMovie(selectedMovie);
     setSelectedAuditorium("");
     resetCurrentBooking();
+
     await loadShowtimes(getMovieId(selectedMovie));
   }
 
@@ -237,53 +250,57 @@ export default function CashierManageBookings() {
         </div>
       </header>
 
+      {/* Movie selection with theater and showtimes underneath selected movie */}
       <CashierMovieList
         movies={movies}
         loading={moviesLoading}
         error={moviesError}
         onSelectMovie={chooseMovie}
+        selectedMovieId={getMovieId(movie)}
+        selectedContent={
+          <section className="cashier-panel">
+            <h2>Showtimes for {movie?.title}</h2>
+
+            <div className="cashier-auditorium-filter mb-4">
+              <label
+                htmlFor="manage-bookings-auditorium"
+                className="form-label fw-bold text-warning"
+              >
+                📍 Select Theater:
+              </label>
+
+              <select
+                id="manage-bookings-auditorium"
+                className="form-select bg-dark text-light border-secondary"
+                value={selectedAuditorium}
+                onChange={handleAuditoriumChange}
+                disabled={showtimesLoading}
+              >
+                <option value="">All Theaters</option>
+                <option value="oulu-pohjola">Oulu: Pohjola Sali</option>
+                <option value="oulu-revontuli">Oulu: Revontuli Studio</option>
+                <option value="tampere-hervanta">
+                  Tampere: Hervanta Arena
+                </option>
+                <option value="tampere-koski">Tampere: Koski Studio</option>
+              </select>
+            </div>
+
+            {showtimesError && (
+              <div className="alert alert-danger">{showtimesError}</div>
+            )}
+
+            <ShowtimeSelector
+              showtimes={showtimes}
+              loading={showtimesLoading}
+              selectedShowtimeId={selectedShowtime?.id}
+              onSelectShowtime={chooseShowtime}
+            />
+          </section>
+        }
       />
 
-      {movie && (
-        <section className="cashier-panel">
-          <h2>Showtimes for {movie.title}</h2>
-
-          <div className="cashier-auditorium-filter mb-4">
-            <label
-              htmlFor="manage-bookings-auditorium"
-              className="form-label fw-bold text-warning"
-            >
-              📍 Select Theater:
-            </label>
-
-            <select
-              id="manage-bookings-auditorium"
-              className="form-select bg-dark text-light border-secondary"
-              value={selectedAuditorium}
-              onChange={handleAuditoriumChange}
-              disabled={showtimesLoading}
-            >
-              <option value="">All Theaters</option>
-              <option value="oulu-pohjola">Oulu: Pohjola Sali</option>
-              <option value="oulu-revontuli">Oulu: Revontuli Studio</option>
-              <option value="tampere-hervanta">Tampere: Hervanta Arena</option>
-              <option value="tampere-koski">Tampere: Koski Studio</option>
-            </select>
-          </div>
-
-          {showtimesError && (
-            <div className="alert alert-danger">{showtimesError}</div>
-          )}
-
-          <ShowtimeSelector
-            showtimes={showtimes}
-            loading={showtimesLoading}
-            selectedShowtimeId={selectedShowtime?.id}
-            onSelectShowtime={chooseShowtime}
-          />
-        </section>
-      )}
-
+      {/* Seat selection and payment modal */}
       {showSeatModal && selectedShowtime && (
         <div
           className="modal fade show d-block cashier-sale-modal"

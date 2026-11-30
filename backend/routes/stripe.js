@@ -4,13 +4,12 @@ const { randomUUID } = require("crypto");
 
 const stripe = Stripe(process.env.STRIPE_KEY);
 
-const { calculateTicketPricing } = require("../services/BookingRules");
-
 const {
-  validateSeatsForShowtime,
-  createReservation,
-  deleteReservationsByGroup,
-} = require("../models/bookingModel");
+  calculateTicketPricing,
+  getCheckoutHoldExpiration,
+} = require("../services/BookingRules");
+
+const { validateSeatsForShowtime } = require("../models/bookingModel");
 
 module.exports = (pool) => {
   const router = express.Router();
@@ -20,7 +19,13 @@ module.exports = (pool) => {
    * /api/stripe/create-checkout-session:
    *   post:
    *     summary: Create a Stripe Checkout session and temporarily reserve seats
-   *     tags: [Stripe]
+   *     description: >
+   *       Validates selected seats and transfers existing temporary seat holds
+   *       belonging to either a registered user or guest session into a Stripe
+   *       reservation group. Calculates adult and child ticket prices and creates
+   *       a Stripe Checkout Session.
+   *     tags:
+   *       - Stripe
    *     requestBody:
    *       required: true
    *       content:
@@ -32,31 +37,65 @@ module.exports = (pool) => {
    *             properties:
    *               showtimeId:
    *                 type: integer
+   *                 example: 12
+   *                 description: ID of the selected showtime.
    *               seatNumbers:
    *                 type: array
    *                 items:
    *                   type: integer
+   *                 example: [1, 2, 3]
+   *                 description: Selected seat numbers.
    *               seatNumber:
    *                 type: integer
+   *                 example: 1
+   *                 description: Single-seat alternative to seatNumbers.
    *               seats:
    *                 type: array
    *                 items:
    *                   type: integer
+   *                 example: [1, 2]
+   *                 description: Alternative array format for selected seats.
    *               basePrice:
    *                 type: number
+   *                 default: 12
+   *                 example: 12
+   *                 description: Base adult ticket price in EUR.
    *               childCount:
    *                 type: integer
+   *                 default: 0
+   *                 example: 1
+   *                 description: Number of child tickets. Children receive the existing 50 percent discount.
    *               email:
    *                 type: string
+   *                 format: email
+   *                 example: customer@example.com
+   *                 description: Customer email if not available from the session.
+   *               customerEmail:
+   *                 type: string
+   *                 format: email
+   *                 example: customer@example.com
+   *                 description: Alternative customer email field.
    *     responses:
    *       200:
-   *         description: Checkout session created successfully
+   *         description: Stripe Checkout Session created successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 id:
+   *                   type: string
+   *                   example: cs_test_123456789
+   *                 url:
+   *                   type: string
+   *                   format: uri
+   *                   example: https://checkout.stripe.com/c/pay/cs_test_example
    *       400:
-   *         description: Invalid booking request
+   *         description: Invalid booking request, ticket price, child count, or missing customer email.
    *       409:
-   *         description: One or more selected seats are unavailable
+   *         description: One or more selected seats are unavailable, or the user's temporary holds have expired.
    *       500:
-   *         description: Failed to create Checkout session
+   *         description: Failed to create the Stripe Checkout Session or associate it with the reservations.
    */
 
   router.post("/create-checkout-session", async (req, res) => {
@@ -73,11 +112,7 @@ module.exports = (pool) => {
         childCount = 0,
       } = req.body;
 
-      // --------------------------------------------------
-      // 1. Normalize the different seat formats accepted
-      //    by the existing frontend.
-      // --------------------------------------------------
-
+      // 1. Normalize the different seat formats.
       let seatNumbers = requestedSeatNumbers || seats || seatNumber;
 
       if (!Array.isArray(seatNumbers)) {
@@ -92,10 +127,7 @@ module.exports = (pool) => {
         .filter((seat) => seat !== undefined && seat !== null && seat !== "")
         .map(Number);
 
-      // --------------------------------------------------
       // 2. Validate the request.
-      // --------------------------------------------------
-
       if (
         !showtimeId ||
         seatNumbers.length === 0 ||
@@ -131,12 +163,22 @@ module.exports = (pool) => {
         });
       }
 
-      // --------------------------------------------------
-      // 3. Resolve the customer email.
-      // --------------------------------------------------
-
+      // 3. Resolve customer identity and email.
       const customerEmail =
         req.session?.email || req.body.email || req.body.customerEmail;
+
+      const loggedInUserId = req.session?.userId || null;
+
+      // Guests must use the same session ID that owns their existing holds.
+      let guestSessionId = null;
+
+      if (!loggedInUserId) {
+        if (!req.session.guestSessionId) {
+          req.session.guestSessionId = randomUUID();
+        }
+
+        guestSessionId = req.session.guestSessionId;
+      }
 
       if (!customerEmail) {
         return res.status(400).json({
@@ -144,52 +186,35 @@ module.exports = (pool) => {
         });
       }
 
-      // --------------------------------------------------
-      // 4. Calculate adult and child ticket prices.
-      //    Children receive the existing 50% discount.
-      // --------------------------------------------------
-
+      // 4. Calculate ticket pricing.
       const pricing = calculateTicketPricing(
         normalizedBasePrice,
         seatNumbers.length,
         normalizedChildCount,
       );
 
-      // --------------------------------------------------
-      // 5. Validate the selected seats against existing
-      //    bookings and permanent booking rules.
-      // --------------------------------------------------
-
+      // 5. Validate selected seats.
       await validateSeatsForShowtime(
         pool,
         showtimeId,
         seatNumbers,
         customerEmail,
+        loggedInUserId,
+        0,
+        guestSessionId,
       );
 
-      // --------------------------------------------------
       // 6. Create a unique reservation group.
-      // --------------------------------------------------
-
       reservationGroupId = randomUUID();
 
-      // A provisional expiry is used while creating the
-      // Stripe session. It is updated to Stripe's actual
-      // expiry immediately after session creation.
-      const provisionalExpiresAt = new Date(Date.now() + 31 * 60 * 1000);
+      const provisionalExpiresAt = getCheckoutHoldExpiration();
 
-      // --------------------------------------------------
       // 7. Create temporary reservations in a transaction.
-      // --------------------------------------------------
-
       const client = await pool.connect();
 
       try {
         await client.query("BEGIN");
 
-        // Remove expired reservations for these exact seats.
-        // This is necessary because the database has a unique
-        // constraint on (showtime_id, seat_number).
         await client.query(
           `
           DELETE FROM public.bookings
@@ -201,19 +226,134 @@ module.exports = (pool) => {
           [showtimeId, seatNumbers],
         );
 
-        // Insert one temporary reservation per selected seat.
-        for (const seat of seatNumbers) {
-          await createReservation(client, {
-            userId: req.session?.userId || null,
-            reservationGroupId,
-            showtimeId,
-            seatNumber: seat,
-            customerEmail,
-            expiresAt: provisionalExpiresAt,
-            adultCount: pricing.adultCount,
-            childCount: pricing.childCount,
-            totalPrice: pricing.totalPrice,
-          });
+        if (loggedInUserId) {
+          const holds = await client.query(
+            `
+            SELECT id, seat_number
+            FROM public.bookings
+            WHERE showtime_id = $1
+              AND user_id = $2
+              AND seat_number = ANY($3::int[])
+              AND status = 'reserved'
+              AND reservation_group_id IS NULL
+              AND payment_id IS NULL
+              AND expires_at > NOW()
+            FOR UPDATE
+            `,
+            [showtimeId, loggedInUserId, seatNumbers],
+          );
+
+          if (holds.rowCount !== seatNumbers.length) {
+            const error = new Error(
+              "One or more of your seat reservations have expired. Please select your seats again.",
+            );
+            error.statusCode = 409;
+            throw error;
+          }
+
+          const updateResult = await client.query(
+            `
+            UPDATE public.bookings
+            SET reservation_group_id = $1,
+                expires_at = $2,
+                customer_email = $3,
+                adult_count = $4,
+                child_count = $5,
+                total_price = $6
+            WHERE showtime_id = $7
+              AND user_id = $8
+              AND seat_number = ANY($9::int[])
+              AND status = 'reserved'
+              AND reservation_group_id IS NULL
+              AND payment_id IS NULL
+              AND expires_at > NOW()
+            `,
+            [
+              reservationGroupId,
+              provisionalExpiresAt,
+              customerEmail,
+              pricing.adultCount,
+              pricing.childCount,
+              pricing.totalPrice,
+              showtimeId,
+              loggedInUserId,
+              seatNumbers,
+            ],
+          );
+
+          if (updateResult.rowCount !== seatNumbers.length) {
+            const error = new Error(
+              "Could not transfer all registered-user seat reservations into checkout.",
+            );
+            error.statusCode = 409;
+            throw error;
+          }
+        } else {
+          // Find this guest's existing temporary holds.
+          const holds = await client.query(
+            `
+            SELECT id, seat_number
+            FROM public.bookings
+            WHERE showtime_id = $1
+              AND guest_session_id = $2
+              AND user_id IS NULL
+              AND seat_number = ANY($3::int[])
+              AND status = 'reserved'
+              AND reservation_group_id IS NULL
+              AND payment_id IS NULL
+              AND expires_at > NOW()
+            FOR UPDATE
+            `,
+            [showtimeId, guestSessionId, seatNumbers],
+          );
+
+          if (holds.rowCount !== seatNumbers.length) {
+            const error = new Error(
+              "One or more of your seat reservations have expired. Please select your seats again.",
+            );
+            error.statusCode = 409;
+            throw error;
+          }
+
+          // Transfer the guest holds into the Stripe reservation group.
+          const updateResult = await client.query(
+            `
+            UPDATE public.bookings
+            SET reservation_group_id = $1,
+                expires_at = $2,
+                customer_email = $3,
+                adult_count = $4,
+                child_count = $5,
+                total_price = $6
+            WHERE showtime_id = $7
+              AND guest_session_id = $8
+              AND user_id IS NULL
+              AND seat_number = ANY($9::int[])
+              AND status = 'reserved'
+              AND reservation_group_id IS NULL
+              AND payment_id IS NULL
+              AND expires_at > NOW()
+            `,
+            [
+              reservationGroupId,
+              provisionalExpiresAt,
+              customerEmail,
+              pricing.adultCount,
+              pricing.childCount,
+              pricing.totalPrice,
+              showtimeId,
+              guestSessionId,
+              seatNumbers,
+            ],
+          );
+
+          if (updateResult.rowCount !== seatNumbers.length) {
+            const error = new Error(
+              "Could not transfer all guest seat reservations into checkout.",
+            );
+            error.statusCode = 409;
+            throw error;
+          }
         }
 
         await client.query("COMMIT");
@@ -224,117 +364,124 @@ module.exports = (pool) => {
         client.release();
       }
 
-      // --------------------------------------------------
-      // 8. Create the Stripe Checkout session.
-      // --------------------------------------------------
+      // 8. Create the Stripe Checkout Session.
+      const clientUrl = (
+        process.env.CLIENT_URL || "http://localhost:3000"
+      ).replace(/\/$/, "");
 
-      try {
-        // Stripe requires the expiry to be at least
-        // 30 minutes after Checkout Session creation.
-        const checkoutExpiresAt = Math.floor(Date.now() / 1000) + 30 * 60;
+      const checkoutExpiresAt = Math.floor(Date.now() / 1000) + 30 * 60;
 
-        const clientUrl = (
-          process.env.CLIENT_URL || "http://localhost:3000"
-        ).replace(/\/$/, "");
+      checkoutSession = await stripe.checkout.sessions.create({
+        payment_method_types: ["card"],
+        mode: "payment",
+        expires_at: checkoutExpiresAt,
 
-        checkoutSession = await stripe.checkout.sessions.create({
-          payment_method_types: ["card"],
+        success_url: `${clientUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${clientUrl}/cancel`,
 
-          mode: "payment",
+        customer_email: customerEmail,
 
-          expires_at: checkoutExpiresAt,
-
-          success_url: `${clientUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
-
-          cancel_url: `${clientUrl}/cancel`,
-
-          customer_email: customerEmail,
-
-          line_items: [
-            {
-              price_data: {
-                currency: "eur",
-
-                product_data: {
-                  name:
-                    `Rio Cinema tickets ` +
-                    `(${pricing.adultCount} adult, ` +
-                    `${pricing.childCount} child)`,
-                },
-
-                // Charge the exact calculated total.
-                // This avoids incorrect equal-price
-                // division between adult and child tickets.
-                unit_amount: Math.round(pricing.totalPrice * 100),
+        line_items: [
+          {
+            price_data: {
+              currency: "eur",
+              product_data: {
+                name:
+                  `Rio Cinema tickets ` +
+                  `(${pricing.adultCount} adult, ` +
+                  `${pricing.childCount} child)`,
               },
-
-              quantity: 1,
+              unit_amount: Math.round(pricing.totalPrice * 100),
             },
-          ],
-
-          metadata: {
-            showtimeId: String(showtimeId),
-
-            seatNumbers: JSON.stringify(seatNumbers),
-
-            adultCount: String(pricing.adultCount),
-
-            childCount: String(pricing.childCount),
-
-            totalPrice: String(pricing.totalPrice),
-
-            reservationGroupId,
+            quantity: 1,
           },
-        });
+        ],
 
-        // ------------------------------------------------
-        // 9. Synchronize database expiry with Stripe.
-        // ------------------------------------------------
+        metadata: {
+          showtimeId: String(showtimeId),
+          seatNumbers: JSON.stringify(seatNumbers),
+          adultCount: String(pricing.adultCount),
+          childCount: String(pricing.childCount),
+          totalPrice: String(pricing.totalPrice),
+          reservationGroupId,
+        },
+      });
 
-        // Stripe's returned expiry is authoritative.
-        // All reservations in this group receive the same
-        // expiry as the Checkout Session.
-        const stripeExpiresAt = new Date(checkoutSession.expires_at * 1000);
+      // 9. Save the Stripe Checkout Session ID.
+      const updateResult = await pool.query(
+        `
+        UPDATE public.bookings
+        SET stripe_checkout_session_id = $1
+        WHERE reservation_group_id = $2
+          AND status = 'reserved'
+        `,
+        [checkoutSession.id, reservationGroupId],
+      );
 
-        await pool.query(
-          `
-          UPDATE public.bookings
-          SET expires_at = $1
-          WHERE reservation_group_id = $2
-            AND status = 'reserved'
-          `,
-          [stripeExpiresAt, reservationGroupId],
+      if (updateResult.rowCount !== seatNumbers.length) {
+        throw new Error(
+          "Could not associate the Stripe Checkout Session with all reservations.",
         );
-      } catch (stripeError) {
-        // If Checkout creation or expiry synchronization
-        // fails, release only this reservation group.
-
-        if (checkoutSession?.id) {
-          try {
-            await stripe.checkout.sessions.expire(checkoutSession.id);
-          } catch (expireError) {
-            console.error(
-              "Could not expire Stripe Checkout session:",
-              expireError.message,
-            );
-          }
-        }
-
-        await deleteReservationsByGroup(pool, reservationGroupId);
-
-        throw stripeError;
       }
 
-      // --------------------------------------------------
-      // 10. Return the Checkout URL to the frontend.
-      // --------------------------------------------------
-
+      // 10. Return the Checkout URL.
       return res.status(200).json({
         id: checkoutSession.id,
         url: checkoutSession.url,
       });
     } catch (error) {
       console.error("Stripe Checkout creation error:", error);
+
+      // 11. Safely clean up reservations if Stripe created a session
+      // but checkout setup did not complete successfully.
+      if (checkoutSession && reservationGroupId) {
+        try {
+          try {
+            await stripe.checkout.sessions.expire(checkoutSession.id);
+          } catch (expireError) {
+            console.error(
+              "Stripe session expiry attempt failed:",
+              expireError.message,
+            );
+          }
+
+          const latestSession = await stripe.checkout.sessions.retrieve(
+            checkoutSession.id,
+          );
+
+          if (
+            latestSession.status === "expired" &&
+            latestSession.payment_status !== "paid"
+          ) {
+            const cleanupResult = await pool.query(
+              `
+              DELETE FROM public.bookings
+              WHERE reservation_group_id = $1
+                AND (
+                  stripe_checkout_session_id IS NULL
+                  OR stripe_checkout_session_id = $2
+                )
+                AND status = 'reserved'
+                AND payment_id IS NULL
+              `,
+              [reservationGroupId, checkoutSession.id],
+            );
+
+            console.warn(
+              `Released ${cleanupResult.rowCount} reservations from failed Stripe checkout group ${reservationGroupId}.`,
+            );
+          } else {
+            console.error(
+              "Stripe session was not confirmed expired and unpaid. Reservations have been left untouched.",
+            );
+          }
+        } catch (cleanupError) {
+          console.error(
+            "Stripe checkout cleanup could not be completed:",
+            cleanupError,
+          );
+        }
+      }
 
       if (error.code === "23505") {
         return res.status(409).json({

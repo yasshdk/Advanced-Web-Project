@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 // Adjust the relative import path based on where SeatSelection.jsx is located in src/components/
-import { fetchBookedSeats } from "../../services/api";
+import { fetchBookedSeats, holdSeats, releaseSeats } from "../../services/api";
 
 /**
  * CinemaSeatIcon
@@ -138,15 +138,15 @@ export default function SeatSelection({
   onSelectSeat,
   currentUserEmail,
 }) {
-  if (!showtime) return null;
-
   const [confirmedSeats, setConfirmedSeats] = useState([]);
   const [reservedSeats, setReservedSeats] = useState([]);
   const [userOwnedSeats, setUserOwnedSeats] = useState([]);
+  const [temporaryHeldSeats, setTemporaryHeldSeats] = useState([]);
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [validationError, setValidationError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [activePopupSeat, setActivePopupSeat] = useState(null);
 
   const capacity = showtime.capacity || 100;
   const seatsPerRow = 10;
@@ -154,6 +154,7 @@ export default function SeatSelection({
 
   useEffect(() => {
     console.log("Current Logged-in User Email:", currentUserEmail);
+    if (!showtime?.id) return;
 
     async function loadBookings() {
       try {
@@ -167,6 +168,7 @@ export default function SeatSelection({
         const confirmed = [];
         const reserved = [];
         const mine = [];
+        const temporaryHolds = [];
 
         const normalizedUserEmail = currentUserEmail
           ? String(currentUserEmail).trim().toLowerCase()
@@ -189,10 +191,18 @@ export default function SeatSelection({
               normalizedUserEmail && email && email === normalizedUserEmail;
 
             // If it belongs to you, track it as user owned
-            if (isMine) {
+            const isTemporaryHold =
+              isMine &&
+              status === "reserved" &&
+              item.reservation_group_id == null &&
+              !item.payment_id;
+
+            // Track your temporary holds separately from Pay Later reservations
+            if (isTemporaryHold) {
+              temporaryHolds.push(seatNum);
+            } else if (isMine) {
               mine.push(seatNum);
             }
-
             // Categorize confirmed vs reserved
             if (
               seatNum === 11 ||
@@ -213,6 +223,8 @@ export default function SeatSelection({
         setConfirmedSeats(confirmed);
         setReservedSeats(reserved);
         setUserOwnedSeats(mine);
+        setTemporaryHeldSeats(temporaryHolds);
+        setSelectedSeats(temporaryHolds);
       } catch (err) {
         console.error("Failed to load booked seats", err);
       } finally {
@@ -220,7 +232,9 @@ export default function SeatSelection({
       }
     }
     loadBookings();
-  }, [showtime.id, currentUserEmail]);
+  }, [showtime?.id, currentUserEmail]);
+
+  if (!showtime) return null;
 
   const getRowSeats = (rowIdx) => {
     if (rowIdx === -1) {
@@ -243,7 +257,7 @@ export default function SeatSelection({
     );
   };
 
-  const hasOrphanSeatViolation = (candidateSelectedSeats) => {
+  const hasOrphanSeatViolation = (candidateSelectedSeats, rowsToCheck = []) => {
     const totalTheaterSeats = capacity + 10;
     const allTakenCount =
       confirmedSeats.length + reservedSeats.length + userOwnedSeats.length;
@@ -261,7 +275,11 @@ export default function SeatSelection({
 
     for (const rIdx of allRowIndices) {
       const rowSeats = getRowSeats(rIdx);
-      if (!rowSeats.some((s) => candidateSelectedSeats.includes(s))) continue;
+      if (
+        !rowSeats.some((s) => candidateSelectedSeats.includes(s)) &&
+        !rowsToCheck.includes(rIdx)
+      )
+        continue;
 
       const occupancyMap = rowSeats.map(
         (seatNum) =>
@@ -289,22 +307,86 @@ export default function SeatSelection({
     return false;
   };
 
-  const handleSeatClick = (seatNumber, isDisabled) => {
+  const handleSeatClick = async (seatNumber, isDisabled) => {
     if (isDisabled || seatNumber === 11) return;
 
     setValidationError("");
     setSuccessMessage("");
 
-    if (selectedSeats.includes(seatNumber)) {
-      setSelectedSeats(selectedSeats.filter((s) => s !== seatNumber));
-    } else {
+    const isAlreadySelected = selectedSeats.includes(seatNumber);
+
+    try {
+      // Clicking your own temporary hold releases it
+      if (isAlreadySelected) {
+        const updatedSelectedSeats = selectedSeats.filter(
+          (seat) => seat !== seatNumber,
+        );
+        const affectedRowIndex = [
+          -1,
+          ...Array.from({ length: totalRows }, (_, i) => i),
+        ].find((rIdx) => getRowSeats(rIdx).includes(seatNumber));
+
+        if (hasOrphanSeatViolation(updatedSelectedSeats, [affectedRowIndex])) {
+          setValidationError(
+            "Please do not leave a single empty seat between your selection and another seat or the aisle.",
+          );
+          return;
+        }
+
+        if (temporaryHeldSeats.includes(seatNumber)) {
+          await releaseSeats(showtime.id, [seatNumber]);
+
+          setTemporaryHeldSeats((previous) =>
+            previous.filter((seat) => seat !== seatNumber),
+          );
+        }
+
+        setSelectedSeats((previous) =>
+          previous.filter((seat) => seat !== seatNumber),
+        );
+
+        // Close popup when seat is deselected
+        if (activePopupSeat === seatNumber) {
+          setActivePopupSeat(null);
+        }
+
+        return;
+      }
+
       if (selectedSeats.length >= 6) {
         setValidationError(
           "You can select a maximum of 6 seats per transaction.",
         );
         return;
       }
-      setSelectedSeats([...selectedSeats, seatNumber]);
+
+      const updatedSelectedSeats = [...selectedSeats, seatNumber];
+
+      if (hasOrphanSeatViolation(updatedSelectedSeats)) {
+        setValidationError(
+          "Please do not leave a single empty seat between your selection and another seat or the aisle.",
+        );
+        return;
+      }
+
+      // Create a server-side hold for both registered users and guests
+      await holdSeats(showtime.id, [seatNumber]);
+
+      setTemporaryHeldSeats((previous) => [...previous, seatNumber]);
+
+      const isFirstSeat = selectedSeats.length === 0;
+
+      setSelectedSeats((previous) => [...previous, seatNumber]);
+
+      if (isFirstSeat) {
+        setActivePopupSeat(seatNumber);
+      } else {
+        setActivePopupSeat(null);
+      }
+    } catch (error) {
+      setValidationError(
+        error.message || "Unable to reserve this seat. Please try again.",
+      );
     }
   };
 
@@ -340,9 +422,16 @@ export default function SeatSelection({
             .filter((n) => !isNaN(n))
         : [];
 
-      const alreadyTaken = selectedSeats.filter(
-        (seat) => Number(seat) !== 11 && allTaken.includes(Number(seat)),
-      );
+      const alreadyTaken = selectedSeats.filter((seat) => {
+        const seatNumber = Number(seat);
+
+        if (seatNumber === 11) return false;
+
+        // Your own temporary holds are allowed
+        if (temporaryHeldSeats.includes(seatNumber)) return false;
+
+        return allTaken.includes(seatNumber);
+      });
 
       if (alreadyTaken.length > 0) {
         setValidationError(
@@ -411,9 +500,15 @@ export default function SeatSelection({
       {loading ? (
         <p className="text-center text-muted">Loading auditorium layout...</p>
       ) : (
-        <div className="d-flex flex-column align-items-center overflow-auto pb-2">
+        <div
+          className="d-flex flex-column align-items-center pb-2"
+          style={{ overflow: "visible" }}
+        >
           {/* Handicap Accessible Row */}
-          <div className="w-100 mb-4 pb-3 border-bottom border-secondary">
+          <div
+            className="w-100 mb-4 pb-3 border-bottom border-secondary"
+            style={{ position: "relative", overflow: "visible", zIndex: 10 }}
+          >
             <div className="text-warning small fw-bold mb-2 text-center">
               ♿ Handicap Accessible Section (Top Row - Seats 1 to 10)
             </div>
@@ -425,7 +520,9 @@ export default function SeatSelection({
                 {Array.from({ length: 10 }).map((_, hIndex) => {
                   const handicapSeatNum = hIndex + 1;
                   const isConfirmed = confirmedSeats.includes(handicapSeatNum);
-                  const isReserved = reservedSeats.includes(handicapSeatNum);
+                  const isReserved =
+                    reservedSeats.includes(handicapSeatNum) &&
+                    !temporaryHeldSeats.includes(handicapSeatNum);
                   const isUserOwned = userOwnedSeats.includes(handicapSeatNum);
                   const isSelected = selectedSeats.includes(handicapSeatNum);
 
@@ -479,6 +576,36 @@ export default function SeatSelection({
                           isConfirmed={isConfirmed}
                         />
                       </button>
+
+                      {activePopupSeat === handicapSeatNum && (
+                        <div
+                          style={{
+                            position: "absolute",
+                            bottom: "100%",
+                            left: "50%",
+                            transform: "translateX(-50%)",
+                            zIndex: 1000,
+                            width: "190px",
+                            background: "#212529",
+                            color: "#fff",
+                            border: "1px solid #ffc107",
+                            borderRadius: "8px",
+                            padding: "10px",
+                            fontSize: "11px",
+                            textAlign: "center",
+                            marginBottom: "8px",
+                          }}
+                        >
+                          <strong style={{ color: "#ffc107" }}>
+                            ✓ Seat {handicapSeatNum} selected!
+                          </strong>
+                          <div style={{ marginTop: "5px" }}>
+                            Temporarily reserved exclusively for you for 3
+                            minutes.
+                          </div>
+                        </div>
+                      )}
+
                       {/* Small floating "YOU" badge for your seats (paid or reserved) */}
                       {isUserOwned && (
                         <span
@@ -523,7 +650,9 @@ export default function SeatSelection({
                     const isReservedSeat = currentSeatNum === 11;
                     const isConfirmed =
                       confirmedSeats.includes(currentSeatNum) || isReservedSeat;
-                    const isReserved = reservedSeats.includes(currentSeatNum);
+                    const isReserved =
+                      reservedSeats.includes(currentSeatNum) &&
+                      !temporaryHeldSeats.includes(currentSeatNum);
                     const isUserOwned = userOwnedSeats.includes(currentSeatNum);
                     const isSelected = selectedSeats.includes(currentSeatNum);
 
@@ -580,6 +709,35 @@ export default function SeatSelection({
                             isConfirmed={isConfirmed}
                           />
                         </button>
+
+                        {activePopupSeat === currentSeatNum && (
+                          <div
+                            style={{
+                              position: "absolute",
+                              bottom: "100%",
+                              left: "50%",
+                              transform: "translateX(-50%)",
+                              zIndex: 1000,
+                              width: "190px",
+                              background: "#212529",
+                              color: "#fff",
+                              border: "1px solid #ffc107",
+                              borderRadius: "8px",
+                              padding: "10px",
+                              fontSize: "11px",
+                              textAlign: "center",
+                              marginBottom: "8px",
+                            }}
+                          >
+                            <strong style={{ color: "#ffc107" }}>
+                              ✓ Seat {currentSeatNum} selected!
+                            </strong>
+                            <div style={{ marginTop: "5px" }}>
+                              Temporarily reserved exclusively for you for 3
+                              minutes.
+                            </div>
+                          </div>
+                        )}
                         {/* Small floating "YOU" badge for your seats (paid red X or pay-later) */}
                         {isUserOwned && (
                           <span

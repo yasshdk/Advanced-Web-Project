@@ -23,7 +23,7 @@ module.exports = function (pool) {
    * /api/private-screenings/requests:
    *   post:
    *     summary: Submit a private screening request
-   *     description: Submits a corporate or private screening request for an auditorium at least 14 days in advance.
+   *     description: Submits a corporate or private screening request for an auditorium at least 14 days in advance. The selected movie must exist and be active.
    *     tags:
    *       - Private Screenings
    *     requestBody:
@@ -34,6 +34,7 @@ module.exports = function (pool) {
    *             type: object
    *             required:
    *               - auditoriumId
+   *               - movieId
    *               - requestedMovieTitle
    *               - preferredDate
    *               - preferredStartTime
@@ -47,9 +48,14 @@ module.exports = function (pool) {
    *               auditoriumId:
    *                 type: string
    *                 description: Identifier of the requested auditorium.
+   *               movieId:
+   *                 type: integer
+   *                 description: TMDB ID of the selected movie from the movies table.
+   *                 example: 1400837
    *               requestedMovieTitle:
    *                 type: string
-   *                 description: Title of the movie requested.
+   *                 description: Title of the selected movie.
+   *                 example: Other Mommy
    *               preferredDate:
    *                 type: string
    *                 format: date
@@ -57,9 +63,11 @@ module.exports = function (pool) {
    *               preferredStartTime:
    *                 type: string
    *                 description: Preferred start time (HH:MM format).
+   *                 example: "14:00"
    *               guestCount:
    *                 type: integer
-   *                 description: Total number of guests attending (must be at least 1).
+   *                 minimum: 1
+   *                 description: Total number of guests attending.
    *               companyName:
    *                 type: string
    *                 description: Name of the organization or company.
@@ -83,7 +91,7 @@ module.exports = function (pool) {
    *       201:
    *         description: Private screening request submitted successfully.
    *       400:
-   *         description: Validation error (missing fields, invalid email, guest count, time, or date less than 14 days out).
+   *         description: Validation error, invalid movie, invalid email, guest count, time, or date less than 14 days out.
    *       500:
    *         description: Server error while submitting the request.
    */
@@ -91,6 +99,7 @@ module.exports = function (pool) {
     try {
       const {
         auditoriumId,
+        movieId,
         requestedMovieTitle,
         preferredDate,
         preferredStartTime,
@@ -125,6 +134,36 @@ module.exports = function (pool) {
       ) {
         return res.status(400).json({
           message: "Please fill in all required fields.",
+        });
+      }
+
+      // Validate movie ID
+      const numericMovieId = Number(movieId);
+
+      if (
+        movieId === undefined ||
+        movieId === null ||
+        String(movieId).trim() === "" ||
+        !Number.isSafeInteger(numericMovieId) ||
+        numericMovieId <= 0
+      ) {
+        return res.status(400).json({
+          message: "Please select a valid movie.",
+        });
+      }
+
+      // Check that the selected movie exists and is active
+      const movieResult = await pool.query(
+        `SELECT tmdb_id, title
+         FROM public.movies
+         WHERE tmdb_id = $1
+           AND is_active = TRUE`,
+        [numericMovieId],
+      );
+
+      if (movieResult.rows.length === 0) {
+        return res.status(400).json({
+          message: "Selected movie does not exist or is not available.",
         });
       }
 
@@ -183,6 +222,7 @@ module.exports = function (pool) {
 
       const requestData = {
         auditoriumId,
+        movieId: numericMovieId,
         requestedMovieTitle: requestedMovieTitle.trim(),
         preferredDate,
         preferredStartTime,
@@ -218,7 +258,7 @@ module.exports = function (pool) {
    * /api/private-screenings/admin/requests:
    *   get:
    *     summary: Get all private screening requests (Admin)
-   *     description: Retrieves a full list of all submitted corporate and group private screening requests for admin review. Requires administrator authentication.
+   *     description: Retrieves all submitted private screening requests. Requires administrator authentication.
    *     tags:
    *       - Private Screenings
    *     responses:
@@ -244,20 +284,26 @@ module.exports = function (pool) {
   });
 
   /**
-   * @openapi
+   * @swagger
    * /api/private-screenings/admin/requests/{id}/status:
    *   patch:
-   *     summary: Update private screening request status (Admin)
-   *     description: Updates the status (pending, approved, rejected, cancelled) and optional admin notes for a specific private screening request. Requires administrator authentication.
+   *     summary: Update a private screening request status
+   *     description: >
+   *       Approves, rejects, or cancels a private screening request.
+   *       When approving, the backend uses the movie_id saved in the request
+   *       if movieId is not provided. If privatePrice is not provided,
+   *       the movie's original_price is used.
    *     tags:
    *       - Private Screenings
+   *     security:
+   *       - cookieAuth: []
    *     parameters:
    *       - in: path
    *         name: id
    *         required: true
    *         schema:
    *           type: integer
-   *         description: ID of the private screening request.
+   *         description: Private screening request ID
    *     requestBody:
    *       required: true
    *       content:
@@ -269,48 +315,108 @@ module.exports = function (pool) {
    *             properties:
    *               status:
    *                 type: string
-   *                 enum: [pending, approved, rejected, cancelled]
-   *                 description: New status for the screening request.
+   *                 enum:
+   *                   - pending
+   *                   - approved
+   *                   - rejected
+   *                   - cancelled
+   *                 example: approved
    *               adminNotes:
    *                 type: string
-   *                 description: Optional administrative notes regarding the decision.
+   *                 nullable: true
+   *                 example: Approved for the requested date.
+   *               movieId:
+   *                 type: integer
+   *                 nullable: true
+   *                 description: >
+   *                   Optional movie ID. If omitted during approval,
+   *                   the movie ID saved in the private screening request is used.
+   *                 example: 1400837
+   *               privatePrice:
+   *                 type: number
+   *                 minimum: 0
+   *                 nullable: true
+   *                 description: >
+   *                   Optional private screening price. If omitted,
+   *                   the movie's original_price is used.
+   *                 example: 12.50
    *     responses:
    *       200:
-   *         description: Request status updated successfully.
+   *         description: Private screening request status updated successfully
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 message:
+   *                   type: string
+   *                   example: Request status updated successfully.
+   *                 request:
+   *                   type: object
+   *                   description: Updated private screening request, including created_showtime when approved.
    *       400:
-   *         description: Invalid status value provided.
+   *         description: Invalid request ID, status, or missing/invalid movie information
    *       401:
-   *         description: Unauthorized - User is not logged in.
+   *         description: Authentication required
    *       403:
-   *         description: Forbidden - User does not have administrator privileges.
+   *         description: Admin access required
    *       404:
-   *         description: Private screening request not found.
+   *         description: Private screening request not found
+   *       409:
+   *         description: Auditorium already has a screening scheduled during that time
    *       500:
-   *         description: Server error while updating the status.
+   *         description: Server error
    */
   router.patch("/admin/requests/:id/status", requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
-      const { status, adminNotes } = req.body;
+      const { status, adminNotes, movieId, privatePrice } = req.body;
 
       const validStatuses = ["pending", "approved", "rejected", "cancelled"];
+
+      // Validate request ID.
+      if (!/^\d+$/.test(id) || Number(id) <= 0) {
+        return res.status(400).json({
+          message: "Invalid request ID.",
+        });
+      }
+
+      // Validate status.
       if (!validStatuses.includes(status)) {
-        return res.status(400).json({ message: "Invalid status value." });
+        return res.status(400).json({
+          message: "Invalid status value.",
+        });
       }
 
       const updatedRequest = await updatePrivateScreeningStatus(
         pool,
-        id,
+        Number(id),
         status,
         adminNotes,
+        movieId,
+        privatePrice,
       );
 
-      return res.json({
+      return res.status(200).json({
         message: "Request status updated successfully.",
         request: updatedRequest,
       });
     } catch (error) {
-      console.error("Error updating screening request status:", error);
+      console.error("Error updating screening request status:", {
+        message: error.message,
+        code: error.code,
+        constraint: error.constraint,
+        detail: error.detail,
+      });
+
+      // Handle PostgreSQL auditorium overlap constraint.
+      if (error.code === "23P01") {
+        return res.status(409).json({
+          message:
+            "This auditorium already has a screening scheduled during that time.",
+        });
+      }
+
       return res.status(error.status || 500).json({
         message: error.message || "Failed to update request status.",
       });

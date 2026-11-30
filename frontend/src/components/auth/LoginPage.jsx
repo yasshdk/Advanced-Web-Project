@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useLocation } from "react-router-dom";
 import UserRegitration from "./UserRegitration";
+import { Turnstile } from "@marsidev/react-turnstile";
 
 export default function LoginPage() {
   const [isRegistering, setIsRegistering] = useState(false);
@@ -8,6 +9,10 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaWidgetKey, setCaptchaWidgetKey] = useState(0);
+
+  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
   const location = useLocation();
 
@@ -19,12 +24,15 @@ export default function LoginPage() {
     setMessage("");
 
     if (isRegistering) return;
+    if (!captchaToken) {
+      return setMessage("Please complete the CAPTCHA verification.");
+    }
 
     // Existing login logic
     const res = await fetch(`${API_URL}/api/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, captchaToken }),
       credentials: "include",
     });
 
@@ -47,6 +55,8 @@ export default function LoginPage() {
       window.location.href = targetUrl;
     } else {
       setError(data.message || "Login failed");
+      setCaptchaToken("");
+      setCaptchaWidgetKey((key) => key + 1);
     }
   };
 
@@ -78,6 +88,31 @@ export default function LoginPage() {
                 required
               />
             </div>
+
+            <div className="login-form-group" style={{ marginTop: 20 }}>
+              {siteKey ? (
+                <Turnstile
+                  key={captchaWidgetKey}
+                  siteKey={siteKey}
+                  onSuccess={(token) => {
+                    setCaptchaToken(token);
+                    setMessage("");
+                  }}
+                  onExpire={() => setCaptchaToken("")}
+                  onError={() => {
+                    setCaptchaToken("");
+                    setMessage(
+                      "CAPTCHA could not load. Please refresh and try again.",
+                    );
+                  }}
+                  options={{ theme: "dark" }}
+                />
+              ) : (
+                <p className="login-error-msg">
+                  CAPTCHA is not configured. Please contact the cinema.
+                </p>
+              )}
+            </div>
             {error && <p className="login-error-msg">{error}</p>}
             {message && (
               <p
@@ -91,7 +126,11 @@ export default function LoginPage() {
               </p>
             )}
 
-            <button type="submit" className="login-submit-btn">
+            <button
+              type="submit"
+              className="login-submit-btn"
+              disabled={!captchaToken || !siteKey}
+            >
               Login
             </button>
           </form>
