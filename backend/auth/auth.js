@@ -14,7 +14,7 @@ function authRouter(pool) {
    * /register:
    *   post:
    *     summary: Register a new user
-   *     description: Creates a new user account with a securely hashed password.
+   *     description: Creates a new user account after verifying the Cloudflare Turnstile CAPTCHA.
    *     tags:
    *       - Authentication
    *     requestBody:
@@ -26,43 +26,34 @@ function authRouter(pool) {
    *             required:
    *               - email
    *               - password
+   *               - captchaToken
    *             properties:
    *               email:
    *                 type: string
    *                 format: email
-   *                 example: user@example.com
    *               phone:
    *                 type: string
    *                 example: "+358401234567"
-   *                 description: Optional phone number. Currently not stored by this route.
    *               password:
    *                 type: string
    *                 format: password
-   *                 example: Password@123
-   *                 description: Minimum 8 characters, including uppercase, lowercase, and a special character.
+   *               captchaToken:
+   *                 type: string
+   *                 description: Cloudflare Turnstile verification token.
    *     responses:
    *       201:
    *         description: Registration successful
-   *         content:
-   *           application/json:
-   *             schema:
-   *               type: object
-   *               properties:
-   *                 success:
-   *                   type: boolean
-   *                   example: true
-   *                 message:
-   *                   type: string
-   *                   example: Registration complete.
    *       400:
-   *         description: Invalid email or password
+   *         description: Invalid input or CAPTCHA verification failed
    *       409:
    *         description: Email is already registered
    *       500:
    *         description: Registration failed
+   *       503:
+   *         description: CAPTCHA verification service unavailable
    */
   router.post("/register", async (req, res) => {
-    const { email, phone, password } = req.body;
+    const { email, phone, password, captchaToken } = req.body;
 
     if (
       !email ||
@@ -74,7 +65,49 @@ function authRouter(pool) {
       });
     }
 
+    if (!captchaToken) {
+      return res.status(400).json({
+        message: "Please complete the CAPTCHA verification.",
+      });
+    }
+
+    if (!process.env.TURNSTILE_SECRET_KEY) {
+      console.error("TURNSTILE_SECRET_KEY is not configured.");
+      return res.status(500).json({
+        message: "Registration is temporarily unavailable.",
+      });
+    }
+
     try {
+      const captchaResponse = await fetch(
+        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            secret: process.env.TURNSTILE_SECRET_KEY,
+            response: captchaToken,
+            ...(req.ip ? { remoteip: req.ip } : {}),
+          }),
+        },
+      );
+
+      if (!captchaResponse.ok) {
+        return res.status(503).json({
+          message: "CAPTCHA verification is temporarily unavailable.",
+        });
+      }
+
+      const captchaResult = await captchaResponse.json();
+
+      if (!captchaResult.success) {
+        return res.status(400).json({
+          message: "CAPTCHA verification failed. Please try again.",
+        });
+      }
+
       const hash = await bcrypt.hash(password, 12);
       await db.createUser(email, hash);
 
@@ -82,6 +115,8 @@ function authRouter(pool) {
         .status(201)
         .json({ success: true, message: "Registration complete." });
     } catch (err) {
+      console.error("Registration error:", err);
+
       return res.status(err.code === "23505" ? 409 : 500).json({
         message:
           err.code === "23505"
