@@ -355,7 +355,19 @@ module.exports = function (pool) {
    */
   router.post("/admin", requireAdmin, async (req, res) => {
     try {
-      const { movieId, auditoriumId, showDate, startTime } = req.body;
+      const {
+        movieId,
+        auditoriumId,
+        showDate,
+        startTime,
+        isPrivate = false,
+      } = req.body;
+
+      if (typeof isPrivate !== "boolean") {
+        return res.status(400).json({
+          error: "Private screening must be true or false.",
+        });
+      }
 
       // Validate the movie ID.
       if (movieId === undefined || !/^\d+$/.test(String(movieId))) {
@@ -409,6 +421,7 @@ module.exports = function (pool) {
         showDate,
         startTime,
         pricing,
+        screeningType: isPrivate ? "private" : "public",
       });
 
       if (!showtime) {

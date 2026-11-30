@@ -276,8 +276,8 @@ export default function AdminMasterScheduler() {
         // Give the event a unique public identifier.
         id: `public-${item.id}`,
 
-        // Identify this event as a public movie.
-        type: "public",
+        // Identify the event using its database screening type.
+        type: item.screening_type === "private" ? "private" : "public",
 
         // Store the movie title.
         title: item.movie_title || "Untitled movie",
