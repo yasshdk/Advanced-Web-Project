@@ -147,6 +147,7 @@ export async function createStripeCheckoutSession(paymentData) {
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(paymentData),
       },
     );
@@ -164,6 +165,28 @@ export async function createStripeCheckoutSession(paymentData) {
   }
 }
 
+export async function createReservationStripeCheckoutSession(
+  reservationGroupId,
+) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/user/reservations/${encodeURIComponent(
+      reservationGroupId,
+    )}/stripe-checkout`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    },
+  );
+
+  return readApiResponse(
+    response,
+    "Failed to create reservation checkout session",
+  );
+}
+
 // --------------------------------------------------
 // AUTHENTICATION
 // --------------------------------------------------
@@ -172,6 +195,7 @@ export async function registerUser(userData) {
   const response = await fetch(`${API_BASE_URL}/api/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify(userData),
   });
 
@@ -473,7 +497,11 @@ export async function updatePrivateScreeningStatus(id, updateData) {
 export async function fetchBookedSeats(showtimeId) {
   const response = await fetch(
     `${API_BASE_URL}/api/bookings/showtime/${showtimeId}`,
+    {
+      credentials: "include",
+    },
   );
+
   return readApiResponse(response, "Failed to fetch booked seats");
 }
 
@@ -584,4 +612,69 @@ export async function checkMovieNotification(movieId) {
   );
 
   return readApiResponse(response, "Failed to check movie notification");
+}
+
+// --------------------------------------------------
+// TEMPORARY SEAT HOLDS (5 MINUTES)
+// --------------------------------------------------
+
+// Hold multiple seats for five minutes.
+// Only authenticated users can use this endpoint.
+export async function holdSeats(showtimeId, seatNumbers) {
+  console.log("im here");
+  const response = await fetch(`${API_BASE_URL}/api/bookings/hold`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify({
+      showtimeId,
+      seatNumbers,
+    }),
+  });
+
+  return readApiResponse(response, "Failed to hold seats");
+}
+
+// Release multiple temporary seat holds.
+export async function releaseSeats(showtimeId, seatNumbers) {
+  const response = await fetch(`${API_BASE_URL}/api/bookings/hold`, {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify({
+      showtimeId,
+      seatNumbers,
+    }),
+  });
+
+  return readApiResponse(response, "Failed to release seats");
+}
+
+// --------------------------------------------------
+// ADMIN BUSINESS RULES
+// --------------------------------------------------
+
+export async function fetchAdminBusinessRules() {
+  const response = await fetch(`${API_BASE_URL}/api/admin/business-rules`, {
+    credentials: "include",
+  });
+
+  return readApiResponse(response, "Failed to fetch business rules");
+}
+
+export async function updateAdminBusinessRules(rules) {
+  const response = await fetch(`${API_BASE_URL}/api/admin/business-rules`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify(rules),
+  });
+
+  return readApiResponse(response, "Failed to update business rules");
 }
