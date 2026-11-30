@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Turnstile } from "@marsidev/react-turnstile";
 import { registerUser } from "../../../services/api";
 
 export default function UserRegitration({ onLogin }) {
@@ -11,6 +12,10 @@ export default function UserRegitration({ onLogin }) {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaWidgetKey, setCaptchaWidgetKey] = useState(0);
+
+  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
   async function submit(e) {
     e.preventDefault();
@@ -20,10 +25,18 @@ export default function UserRegitration({ onLogin }) {
       return setMessage("Passwords do not match.");
     }
 
+    if (!captchaToken) {
+      return setMessage("Please complete the CAPTCHA verification.");
+    }
+
     setLoading(true);
     try {
       const { confirmPassword, ...registrationData } = form;
-      await registerUser(registrationData);
+
+      await registerUser({
+        ...registrationData,
+        captchaToken,
+      });
 
       // Hide form and show the curtain success state
       setSuccess(true);
@@ -31,6 +44,8 @@ export default function UserRegitration({ onLogin }) {
       setMessage(err.message || "Registration failed.");
     } finally {
       setLoading(false);
+      setCaptchaToken("");
+      setCaptchaWidgetKey((key) => key + 1);
     }
   }
 
@@ -118,6 +133,7 @@ export default function UserRegitration({ onLogin }) {
             onChange={(e) => setForm({ ...form, email: e.target.value })}
           />
         </div>
+
         <div className="login-form-group">
           <label htmlFor="register-phone">Phone (optional):</label>
           <input
@@ -128,6 +144,7 @@ export default function UserRegitration({ onLogin }) {
             onChange={(e) => setForm({ ...form, phone: e.target.value })}
           />
         </div>
+
         <div className="login-form-group">
           <label htmlFor="register-password">
             Password{" "}
@@ -152,6 +169,7 @@ export default function UserRegitration({ onLogin }) {
             character.
           </small>
         </div>
+
         <div className="login-form-group">
           <label htmlFor="register-confirm">
             Confirm password{" "}
@@ -171,11 +189,42 @@ export default function UserRegitration({ onLogin }) {
             }
           />
         </div>
+
+        <div className="login-form-group" style={{ marginTop: 20 }}>
+          {siteKey ? (
+            <Turnstile
+              key={captchaWidgetKey}
+              siteKey={siteKey}
+              onSuccess={(token) => {
+                setCaptchaToken(token);
+                setMessage("");
+              }}
+              onExpire={() => setCaptchaToken("")}
+              onError={() => {
+                setCaptchaToken("");
+                setMessage(
+                  "CAPTCHA could not load. Please refresh and try again.",
+                );
+              }}
+              options={{ theme: "dark" }}
+            />
+          ) : (
+            <p className="login-error-msg">
+              CAPTCHA is not configured. Please contact the cinema.
+            </p>
+          )}
+        </div>
+
         {message && <p className="login-error-msg">{message}</p>}
-        <button className="login-submit-btn" disabled={loading}>
+
+        <button
+          className="login-submit-btn"
+          disabled={loading || !captchaToken || !siteKey}
+        >
           {loading ? "Registering..." : "Register"}
         </button>
       </form>
+
       <div style={{ marginTop: 20, textAlign: "center" }}>
         <button
           onClick={onLogin}

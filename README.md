@@ -115,3 +115,5 @@ http://localhost:8025/
 TODO update the readme!!
 
 get stripe webhook key : docker compose logs --tail 50 stripe-cli
+
+https://dash.cloudflare.com/login?utm_source=chatgpt.com explaination https://dash.cloudflare.com/1de75ad39bc917fdefebd4c518c5f739/turnstile?utm_source=chatgpt.com
