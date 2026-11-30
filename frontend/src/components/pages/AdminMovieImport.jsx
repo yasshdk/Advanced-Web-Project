@@ -11,6 +11,34 @@ import AdminNavigation from "./AdminNavigation";
 
 const DEFAULT_PRICE = "12.50";
 
+const AGE_CLASSIFICATIONS = ["S", "7", "12", "16", "18"];
+
+function getWarningKey(warning) {
+  if (typeof warning === "string") return warning;
+
+  return String(
+    warning.id ??
+      warning.code ??
+      warning.nameFi ??
+      warning.name ??
+      warning.type ??
+      JSON.stringify(warning),
+  );
+}
+
+function getWarningLabel(warning) {
+  if (typeof warning === "string") return warning;
+
+  return (
+    warning.nameFi ||
+    warning.name ||
+    warning.descriptionFi ||
+    warning.description ||
+    warning.type ||
+    "Unknown warning"
+  );
+}
+
 export default function AdminMovieImport() {
   const navigate = useNavigate();
 
@@ -23,6 +51,9 @@ export default function AdminMovieImport() {
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [classifications, setClassifications] = useState({});
+  const [warningsByMovie, setWarningsByMovie] = useState({});
+  const [customWarnings, setCustomWarnings] = useState({});
 
   const importedIds = useMemo(
     () =>
@@ -80,6 +111,31 @@ export default function AdminMovieImport() {
 
         if (!cancelled) {
           setCandidates(movies);
+          setClassifications((previous) => {
+            const next = { ...previous };
+
+            movies.forEach((movie) => {
+              if (!(movie.id in next)) {
+                next[movie.id] = movie.finnish_certification || "";
+              }
+            });
+
+            return next;
+          });
+
+          setWarningsByMovie((previous) => {
+            const next = { ...previous };
+
+            movies.forEach((movie) => {
+              if (!(movie.id in next)) {
+                next[movie.id] = Array.isArray(movie.kavi_data?.warnings)
+                  ? movie.kavi_data.warnings
+                  : [];
+              }
+            });
+
+            return next;
+          });
 
           setPricing((previous) => {
             const next = { ...previous };
@@ -141,6 +197,53 @@ export default function AdminMovieImport() {
     }));
   }
 
+  function updateClassification(movieId, value) {
+    setClassifications((previous) => ({
+      ...previous,
+      [movieId]: value,
+    }));
+  }
+
+  function updateWarnings(movieId, selectedKeys, availableWarnings) {
+    const selectedWarnings = availableWarnings.filter((warning) =>
+      selectedKeys.includes(getWarningKey(warning)),
+    );
+
+    setWarningsByMovie((previous) => ({
+      ...previous,
+      [movieId]: selectedWarnings,
+    }));
+  }
+
+  function addCustomWarning(movieId) {
+    const value = (customWarnings[movieId] || "").trim();
+
+    if (!value) return;
+
+    setWarningsByMovie((previous) => {
+      const current = previous[movieId] || [];
+
+      if (
+        current.some(
+          (warning) =>
+            getWarningLabel(warning).toLowerCase() === value.toLowerCase(),
+        )
+      ) {
+        return previous;
+      }
+
+      return {
+        ...previous,
+        [movieId]: [...current, value],
+      };
+    });
+
+    setCustomWarnings((previous) => ({
+      ...previous,
+      [movieId]: "",
+    }));
+  }
+
   async function handleImportSelected() {
     const selectedMovies = candidates.filter((movie) =>
       selectedIds.includes(movie.id),
@@ -174,8 +277,9 @@ export default function AdminMovieImport() {
           category,
           originalPrice: pricing[movie.id].originalPrice,
           increaseEnabled: pricing[movie.id].increaseEnabled,
+          finnishCertification: classifications[movie.id] || null,
+          contentWarnings: warningsByMovie[movie.id] || [],
         });
-
         successfulImports.push(result.movie);
       } catch (err) {
         if (err.status === 401) {
@@ -359,6 +463,22 @@ export default function AdminMovieImport() {
                       ).toFixed(2)
                     : "—";
 
+                const availableWarnings = [
+                  ...(Array.isArray(movie.kavi_data?.warnings)
+                    ? movie.kavi_data.warnings
+                    : []),
+                  ...(warningsByMovie[movie.id] || []),
+                ];
+
+                const uniqueWarnings = Array.from(
+                  new Map(
+                    availableWarnings.map((warning) => [
+                      getWarningKey(warning),
+                      warning,
+                    ]),
+                  ).values(),
+                );
+
                 return (
                   <article
                     key={movie.id}
@@ -371,17 +491,42 @@ export default function AdminMovieImport() {
                     }}
                   >
                     {movie.poster_path ? (
-                      <img
-                        src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
-                        alt={`${movie.title} poster`}
-                        loading="lazy"
+                      <div
                         style={{
+                          position: "relative",
                           width: "100%",
                           maxWidth: "220px",
                           alignSelf: "center",
-                          borderRadius: "8px",
                         }}
-                      />
+                      >
+                        <img
+                          src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
+                          alt={`${movie.title} poster`}
+                          loading="lazy"
+                          style={{
+                            width: "100%",
+                            borderRadius: "8px",
+                            display: "block",
+                          }}
+                        />
+
+                        <span
+                          style={{
+                            position: "absolute",
+                            top: "10px",
+                            left: "10px",
+                            backgroundColor: "#ffc107",
+                            color: "#000",
+                            padding: "6px 10px",
+                            borderRadius: "6px",
+                            fontWeight: "bold",
+                            fontSize: "14px",
+                          }}
+                        >
+                          {movie.finnish_certification ||
+                            "Age rating unavailable"}
+                        </span>
+                      </div>
                     ) : (
                       <div
                         style={{
@@ -410,6 +555,107 @@ export default function AdminMovieImport() {
                       <strong>Already imported</strong>
                     ) : (
                       <>
+                        <label>
+                          Finnish age classification
+                          <select
+                            value={classifications[movie.id] || ""}
+                            onChange={(event) =>
+                              updateClassification(movie.id, event.target.value)
+                            }
+                            style={{
+                              display: "block",
+                              width: "100%",
+                              marginTop: "6px",
+                            }}
+                          >
+                            <option value="">Select age classification</option>
+
+                            {AGE_CLASSIFICATIONS.map((rating) => (
+                              <option key={rating} value={rating}>
+                                {rating}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <div>
+                          <strong>Content warnings</strong>
+
+                          {uniqueWarnings.length > 0 ? (
+                            uniqueWarnings.map((warning) => {
+                              const warningKey = getWarningKey(warning);
+                              const isChecked = (
+                                warningsByMovie[movie.id] || []
+                              ).some(
+                                (selected) =>
+                                  getWarningKey(selected) === warningKey,
+                              );
+
+                              return (
+                                <label
+                                  key={warningKey}
+                                  style={{ display: "block" }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={(event) => {
+                                      const current =
+                                        warningsByMovie[movie.id] || [];
+
+                                      const selectedKeys = event.target.checked
+                                        ? [
+                                            ...current.map(getWarningKey),
+                                            warningKey,
+                                          ]
+                                        : current
+                                            .map(getWarningKey)
+                                            .filter(
+                                              (key) => key !== warningKey,
+                                            );
+
+                                      updateWarnings(
+                                        movie.id,
+                                        selectedKeys,
+                                        uniqueWarnings,
+                                      );
+                                    }}
+                                  />
+                                  {getWarningLabel(warning)}
+                                </label>
+                              );
+                            })
+                          ) : (
+                            <p>No KAVI warnings available.</p>
+                          )}
+                        </div>
+
+                        <label>
+                          Add a custom warning
+                          <input
+                            type="text"
+                            value={customWarnings[movie.id] || ""}
+                            onChange={(event) =>
+                              setCustomWarnings((previous) => ({
+                                ...previous,
+                                [movie.id]: event.target.value,
+                              }))
+                            }
+                            placeholder="Enter a warning"
+                            style={{
+                              display: "block",
+                              width: "100%",
+                              marginTop: "6px",
+                            }}
+                          />
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={() => addCustomWarning(movie.id)}
+                        >
+                          Add warning
+                        </button>
                         <label>
                           <input
                             type="checkbox"

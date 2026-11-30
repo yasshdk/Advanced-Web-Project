@@ -80,6 +80,8 @@ async function importApprovedMovie(
       ? movie.finnish_certification.trim()
       : null;
 
+  const requiresAgeVerification = ["16", "18"].includes(finnishCertification);
+
   // Complete KAVI classification record.
   const kaviData =
     movie.kavi_data &&
@@ -100,10 +102,11 @@ async function importApprovedMovie(
       original_price,
       price_increase_enabled,
       finnish_certification,
+      requires_age_verification,
       tmdb_rating,
       kavi_data
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
     ON CONFLICT (tmdb_id)
     DO UPDATE SET
       title = EXCLUDED.title,
@@ -116,7 +119,8 @@ async function importApprovedMovie(
       price_increase_enabled = EXCLUDED.price_increase_enabled,
       finnish_certification = EXCLUDED.finnish_certification,
       tmdb_rating = EXCLUDED.tmdb_rating,
-      kavi_data = EXCLUDED.kavi_data
+      kavi_data = EXCLUDED.kavi_data,
+      requires_age_verification = EXCLUDED.requires_age_verification
     RETURNING *;
   `;
 
@@ -131,6 +135,7 @@ async function importApprovedMovie(
     pricing.originalPrice,
     increaseEnabled,
     finnishCertification,
+    requiresAgeVerification,
     tmdbRating,
     kaviData,
   ];
@@ -174,6 +179,7 @@ async function getApprovedMoviesByCategory(pool, category) {
         original_price,
         price_increase_enabled,
         finnish_certification,
+        requires_age_verification,
         tmdb_rating,
         kavi_data
       FROM movies
@@ -217,6 +223,8 @@ async function getAllImportedMovies(pool) {
       runtime_minutes,
       original_price,
       price_increase_enabled,
+      finnish_certification,
+      requires_age_verification,
       is_active
     FROM movies
     ORDER BY title ASC;
