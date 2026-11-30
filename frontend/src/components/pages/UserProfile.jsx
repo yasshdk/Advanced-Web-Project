@@ -4,7 +4,7 @@ import {
   fetchUserProfileBookings,
   cancelBookingGroup,
   cancelIndividualBooking,
-  createStripeCheckoutSession,
+  createReservationStripeCheckoutSession,
 } from "../../../services/api";
 
 export default function Profile() {
@@ -21,11 +21,77 @@ export default function Profile() {
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [paymentChecking, setPaymentChecking] = useState(false);
 
   const navigate = useNavigate();
 
   useEffect(() => {
     loadUserBookings();
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paymentStatus = params.get("payment");
+    const reservationGroupId = params.get("reservationGroupId");
+
+    if (paymentStatus !== "success" || !reservationGroupId) return;
+
+    let attempts = 0;
+    let cancelled = false;
+    let timer;
+
+    setPaymentChecking(true);
+
+    const checkPayment = async () => {
+      if (cancelled) return;
+
+      try {
+        const data = await fetchUserProfileBookings();
+        const latestBookings = Array.isArray(data) ? data : data.bookings || [];
+
+        if (cancelled) return;
+
+        setBookings(latestBookings);
+
+        const groupBookings = latestBookings.filter(
+          (booking) =>
+            String(booking.reservation_group_id) === String(reservationGroupId),
+        );
+
+        if (
+          groupBookings.length > 0 &&
+          groupBookings.every((booking) => booking.status === "confirmed")
+        ) {
+          setPaymentChecking(false);
+          setSuccessMsg("Payment successful! Your reservations are confirmed.");
+          window.history.replaceState({}, "", "/profile");
+          return;
+        }
+
+        attempts++;
+
+        if (attempts >= 15) {
+          setPaymentChecking(false);
+          setSuccessMsg(
+            "Payment is still being processed. Please refresh your reservations shortly.",
+          );
+          window.history.replaceState({}, "", "/profile");
+          return;
+        }
+
+        timer = setTimeout(checkPayment, 2000);
+      } catch (err) {
+        console.error("Payment status check failed:", err);
+        setPaymentChecking(false);
+      }
+    };
+
+    checkPayment();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   async function loadUserBookings() {
@@ -45,22 +111,29 @@ export default function Profile() {
   }
 
   // Handle Pay Action for Pay-Later Reservations
+
+  // Handle Pay Action for Existing Reservations
   const handlePay = async (group) => {
     try {
-      const sessionData = await createStripeCheckoutSession({
-        movieTitle: group.movie_title || "Movie Ticket",
-        price: Number(group.price) * group.seats.length,
-        customerEmail: group.customer_email,
-        seatNumber: group.seats.map((s) => s.seat_number).join(","),
-        showtimeId: group.showtime_id,
-        reservationGroupId: group.reservation_group_id,
-      });
+      setError("");
+
+      if (!group.reservation_group_id) {
+        setError("Reservation group ID is missing.");
+        return;
+      }
+
+      const sessionData = await createReservationStripeCheckoutSession(
+        group.reservation_group_id,
+      );
 
       if (sessionData.url) {
         window.location.href = sessionData.url;
+      } else {
+        setError("Stripe Checkout URL was not returned.");
       }
     } catch (err) {
-      setError(err.message || "Failed to initialize payment session.");
+      console.error("Reservation payment error:", err);
+      setError(err.message || "Failed to initialize payment.");
     }
   };
 
@@ -267,6 +340,15 @@ export default function Profile() {
               setSuccessMsg("");
             }}
           />
+        </div>
+      )}
+
+      {/* Payment verification message */}
+      {paymentChecking && (
+        <div className="alert alert-info mb-4">
+          <span className="spinner-border spinner-border-sm me-2" />
+          Verifying your payment. Please wait while we confirm your
+          reservations...
         </div>
       )}
 
