@@ -1,27 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  fetchCarouselMovies,
-  fetchUpcomingMovies,
-  fetchMovieArtwork,
-} from "../../services/api";
+import { fetchCarouselMovies, fetchUpcomingMovies } from "../../services/api";
 
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 
-function uniqueById(movies) {
-  const seen = new Set();
-
-  return movies.filter((movie) => {
-    const id = String(movie.tmdb_id || movie.id);
-
-    if (seen.has(id)) return false;
-
-    seen.add(id);
-    return true;
-  });
-}
-
-// Finnish age classifications
 const ageStyles = {
   S: { color: "#8bd34b", label: "Suitable for all ages" },
   7: { color: "#fff000", label: "Allowed for ages 7+" },
@@ -30,56 +12,23 @@ const ageStyles = {
   18: { color: "#ff1717", label: "Not permitted under 18" },
 };
 
-// Get KAVI warning text
-function getWarningText(warning) {
-  if (typeof warning === "string") return warning;
+function uniqueById(movies) {
+  const seen = new Set();
 
-  return (
-    warning?.nameFi ||
-    warning?.name ||
-    warning?.descriptionFi ||
-    warning?.description ||
-    warning?.type ||
-    ""
-  );
-}
+  return movies.filter((movie) => {
+    const id = String(movie.tmdb_id || movie.id);
+    if (!id || seen.has(id)) return false;
 
-// Fetch artwork for a movie
-async function addMovieArtwork(movie) {
-  const tmdbId = movie.tmdb_id || movie.id;
-
-  if (!tmdbId) return movie;
-
-  try {
-    const artwork = await fetchMovieArtwork(tmdbId);
-
-    const backdropPath =
-      artwork?.backdrops?.[0]?.file_path || movie.backdrop_path || null;
-
-    const posterPath =
-      movie.poster_path || artwork?.posters?.[0]?.file_path || null;
-
-    return {
-      ...movie,
-      backdrop_path: backdropPath,
-      poster_path: posterPath,
-      artwork,
-    };
-  } catch (error) {
-    console.error(
-      `Failed to load artwork for ${movie.title || tmdbId}:`,
-      error,
-    );
-
-    return movie;
-  }
+    seen.add(id);
+    return true;
+  });
 }
 
 export default function MovieCarousel({ category }) {
   const [movies, setMovies] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
 
-  // Load movies and their artwork
   useEffect(() => {
     let active = true;
 
@@ -90,16 +39,15 @@ export default function MovieCarousel({ category }) {
         if (category === "upcoming") {
           const upcomingData = await fetchUpcomingMovies();
 
-          const upcoming = uniqueById(
+          combinedMovies = uniqueById(
             Array.isArray(upcomingData) ? upcomingData : [],
           )
+            .filter((movie) => Boolean(movie.poster_path))
             .slice(0, 5)
             .map((movie) => ({
               ...movie,
               carouselCategory: "upcoming",
             }));
-
-          combinedMovies = upcoming;
         } else {
           const [onScreenData, upcomingData] = await Promise.all([
             fetchCarouselMovies(),
@@ -109,6 +57,7 @@ export default function MovieCarousel({ category }) {
           const onScreen = uniqueById(
             Array.isArray(onScreenData) ? onScreenData : [],
           )
+            .filter((movie) => Boolean(movie.poster_path))
             .slice(0, 4)
             .map((movie) => ({
               ...movie,
@@ -123,7 +72,9 @@ export default function MovieCarousel({ category }) {
             Array.isArray(upcomingData) ? upcomingData : [],
           )
             .filter(
-              (movie) => !onScreenIds.has(String(movie.tmdb_id || movie.id)),
+              (movie) =>
+                Boolean(movie.poster_path) &&
+                !onScreenIds.has(String(movie.tmdb_id || movie.id)),
             )
             .slice(0, 2)
             .map((movie) => ({
@@ -134,20 +85,13 @@ export default function MovieCarousel({ category }) {
           combinedMovies = [...onScreen, ...upcoming];
         }
 
-        const moviesWithArtwork = await Promise.all(
-          combinedMovies.map((movie) => addMovieArtwork(movie)),
-        );
-
         if (!active) return;
 
-        setMovies(moviesWithArtwork);
+        setMovies(combinedMovies);
         setActiveIndex(0);
       } catch (error) {
         console.error("Failed to load carousel movies:", error);
-
-        if (active) {
-          setMovies([]);
-        }
+        if (active) setMovies([]);
       }
     }
 
@@ -158,191 +102,130 @@ export default function MovieCarousel({ category }) {
     };
   }, [category]);
 
-  // Reset carousel when movies change
   useEffect(() => {
-    setActiveIndex(0);
-  }, [movies.length]);
-
-  // Automatic sliding
-  useEffect(() => {
-    if (movies.length < 2) return undefined;
+    if (movies.length < 2 || isPaused) return undefined;
 
     const timer = window.setInterval(() => {
       setActiveIndex((index) => (index + 1) % movies.length);
     }, 5000);
 
     return () => window.clearInterval(timer);
-  }, [movies.length]);
+  }, [movies.length, isPaused]);
 
   if (!movies.length) return null;
 
-  const movie = movies[activeIndex];
+  const safeIndex = activeIndex % movies.length;
+  const movie = movies[safeIndex];
+  const movieId = movie.tmdb_id || movie.id;
+  const movieTitle = movie.title || movie.original_title || "Untitled Movie";
+  const posterUrl = `${TMDB_IMAGE_BASE}/w500${movie.poster_path}`;
+  const isUpcoming = movie.carouselCategory === "upcoming";
+  const linkState = isUpcoming ? { fromUpcoming: true } : undefined;
 
-  const moveTo = (index) => {
-    setActiveIndex((index + movies.length) % movies.length);
-  };
-
-  // Age classification
-  const certification = String(movie.finnish_certification || "")
+  const certification = String(
+    movie.finnish_certification ||
+      movie.certification ||
+      movie.age_rating ||
+      "",
+  )
     .trim()
     .toUpperCase();
-
   const ageInfo = ageStyles[certification];
 
-  // KAVI content warnings
-  const warnings = Array.isArray(movie.kavi_data?.warnings)
-    ? movie.kavi_data.warnings
-    : [];
-
-  const backdropUrl = movie.backdrop_path
-    ? `${TMDB_IMAGE_BASE}/w1280${movie.backdrop_path}`
-    : null;
-
-  const posterUrl = movie.poster_path
-    ? `${TMDB_IMAGE_BASE}/w500${movie.poster_path}`
-    : null;
-
   return (
-    <section className="home-movie-carousel" aria-label="Featured movies">
-      {/* Landscape backdrop */}
-      {backdropUrl ? (
-        <img
-          key={`${movie.id}-backdrop`}
-          className="home-carousel-image"
-          src={backdropUrl}
-          alt={movie.title || "Featured movie"}
-        />
-      ) : posterUrl ? (
-        <div className="home-carousel-poster-fallback">
-          <img className="home-carousel-poster-blur" src={posterUrl} alt="" />
-
-          <img
-            className="home-carousel-poster-main"
-            src={posterUrl}
-            alt={movie.title || "Movie poster"}
-          />
-        </div>
-      ) : (
-        <div className="home-carousel-image home-carousel-no-image" />
-      )}
-
-      {/* Dark overlay */}
-      <div className="home-carousel-shade" />
-
-      {/* Movie information */}
-      <div className="home-carousel-copy" aria-live="polite">
-        <p className="home-carousel-kicker">FEATURED AT RIO CINEMA</p>
-
-        <span className={`home-carousel-category ${movie.carouselCategory}`}>
-          {movie.carouselCategory === "upcoming" ? "UPCOMING" : "ON SCREEN"}
-        </span>
-
-        <h1>{movie.title || movie.original_title}</h1>
-
-        <p className="home-carousel-overview">
-          {movie.overview || "Discover this movie at Rio Cinema."}
-        </p>
-
-        {/* Finnish age classification */}
-        <div
-          className="home-carousel-age"
-          title={ageInfo ? ageInfo.label : "Age classification not available"}
+    <section
+      className="home-movie-carousel"
+      aria-label="Featured movies"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
+      <div
+        className="home-carousel-blur-bg"
+        style={{ backgroundImage: `url(${posterUrl})` }}
+        aria-hidden="true"
+      />
+      <div className="home-carousel-stage">
+        <Link
+          className="home-carousel-poster-frame"
+          to={`/movies/${movieId}`}
+          state={linkState}
+          aria-label={`View ${movieTitle}`}
         >
-          <div
-            className="home-carousel-age-circle"
-            style={{
-              color: ageInfo ? ageInfo.color : "#adb5bd",
-              fontSize:
-                certification === "12" || certification === "16"
-                  ? "27px"
-                  : "24px",
-            }}
+          <img
+            key={`${movieId}-poster`}
+            className="home-carousel-poster-img"
+            src={posterUrl}
+            alt={movieTitle}
+          />
+        </Link>
+
+        <div className="home-carousel-info">
+          <span
+            className={`home-carousel-category ${
+              isUpcoming ? "upcoming" : "on-screen"
+            }`}
           >
-            {ageInfo ? certification : "N/A"}
+            {isUpcoming ? "UPCOMING" : "ON SCREEN"}
+          </span>
+
+          <h2>{movieTitle}</h2>
+        </div>
+
+        <div className="home-carousel-right">
+          <div
+            className="home-carousel-age"
+            title={ageInfo ? ageInfo.label : "Age classification not available"}
+          >
+            <span className="home-carousel-age-label">
+              {ageInfo ? ageInfo.label : "Age classification not available"}
+            </span>
+
+            <div
+              className="home-carousel-age-circle"
+              style={{
+                color: ageInfo ? ageInfo.color : "#adb5bd",
+                fontSize:
+                  certification === "12" || certification === "16"
+                    ? "21px"
+                    : "19px",
+              }}
+            >
+              {ageInfo ? certification : "N/A"}
+            </div>
           </div>
 
-          <span>
-            {ageInfo ? ageInfo.label : "Age classification not available"}
-          </span>
+          <Link
+            className="home-carousel-details"
+            to={`/movies/${movieId}`}
+            state={linkState}
+          >
+            {isUpcoming ? "View Details" : "Get Tickets"}
+          </Link>
         </div>
-
-        {/* KAVI content information - uniform crystal grey */}
-        <div className="home-carousel-content">
-          <div className="home-carousel-content-title">Content information</div>
-
-          {warnings.length > 0 ? (
-            <div className="home-carousel-warnings">
-              {warnings.map((warning, index) => {
-                const warningText = getWarningText(warning);
-
-                if (!warningText) return null;
-
-                return (
-                  <span
-                    key={index}
-                    className="home-carousel-warning-badge movie-content-badge"
-                  >
-                    {warningText}
-                  </span>
-                );
-              })}
-            </div>
-          ) : (
-            <span className="home-carousel-no-warnings">Not available</span>
-          )}
-        </div>
-
-        {/* Movie button */}
-        <Link
-          className="home-carousel-details"
-          to={`/movies/${movie.tmdb_id || movie.id}`}
-          state={
-            movie.carouselCategory === "upcoming"
-              ? { fromUpcoming: true }
-              : undefined
-          }
-        >
-          {movie.carouselCategory === "on-screen" ? "BUY TICKET" : "NOTIFY ME"}
-        </Link>
       </div>
 
-      {/* Navigation */}
       {movies.length > 1 && (
-        <>
-          <button
-            className="home-carousel-arrow home-carousel-prev"
-            type="button"
-            aria-label="Previous featured movie"
-            onClick={() => moveTo(activeIndex - 1)}
-          >
-            ‹
-          </button>
-
-          <button
-            className="home-carousel-arrow home-carousel-next"
-            type="button"
-            aria-label="Next featured movie"
-            onClick={() => moveTo(activeIndex + 1)}
-          >
-            ›
-          </button>
-
-          <div
-            className="home-carousel-dots"
-            aria-label="Choose featured movie"
-          >
-            {movies.map((item, index) => (
+        <div
+          className="home-carousel-dots"
+          role="tablist"
+          aria-label="Choose slide"
+        >
+          {movies.map((item, idx) => {
+            const itemId = item.tmdb_id || item.id;
+            const itemTitle =
+              item.title || item.original_title || `Slide ${idx + 1}`;
+            return (
               <button
-                key={`${item.tmdb_id || item.id}-${item.carouselCategory}`}
+                key={itemId}
                 type="button"
-                className={index === activeIndex ? "active" : ""}
-                aria-label={`Show ${item.title || item.original_title}`}
-                aria-current={index === activeIndex ? "true" : undefined}
-                onClick={() => moveTo(index)}
+                className={idx === safeIndex ? "active" : ""}
+                onClick={() => setActiveIndex(idx)}
+                aria-label={`Show ${itemTitle}`}
+                aria-pressed={idx === safeIndex}
               />
-            ))}
-          </div>
-        </>
+            );
+          })}
+        </div>
       )}
     </section>
   );

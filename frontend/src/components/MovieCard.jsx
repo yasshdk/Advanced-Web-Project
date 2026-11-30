@@ -35,6 +35,23 @@ export default function MovieCard({ movie, category }) {
     12: { color: "#ffc400", label: "Allowed for ages 12+" },
     16: { color: "#ffc400", label: "Allowed for ages 16+" },
     18: { color: "#ff1717", label: "Not permitted under 18" },
+
+    "~7": {
+      color: "#fff000",
+      label: "Estimated equivalent: ages 7+ (US rating)",
+    },
+    "~12": {
+      color: "#ffc400",
+      label: "Estimated equivalent: ages 12+ (US rating)",
+    },
+    "~16": {
+      color: "#ffc400",
+      label: "Estimated equivalent: ages 16+ (US rating)",
+    },
+    "~18": {
+      color: "#ff1717",
+      label: "Estimated equivalent: ages 18+ (US rating)",
+    },
   };
 
   const ageInfo = ageStyles[certification];
@@ -58,89 +75,81 @@ export default function MovieCard({ movie, category }) {
   };
 
   return (
-    <div className="col">
-      <div className="card shadow-sm movie-grid-card">
-        {/* Poster on the left */}
-        <div className="movie-grid-poster">
-          <img src={posterUrl} alt={movie.title || "Movie poster"} />
+    <div className="card shadow-sm movie-grid-card">
+      {/* Poster on the left */}
+      <div className="movie-grid-poster">
+        <img src={posterUrl} alt={movie.title || "Movie poster"} />
+      </div>
+
+      {/* Movie information on the right */}
+      <div className="card-body movie-grid-body">
+        <h5 className="card-title movie-grid-title">{movie.title}</h5>
+
+        {/* Release date - transparent background */}
+        <div className="movie-grid-release">
+          <span className="small text-muted">Release date</span>
+          <span className="small">{formatReleaseDate(movie.release_date)}</span>
         </div>
 
-        {/* Movie information on the right */}
-        <div className="card-body movie-grid-body">
-          <h5 className="card-title movie-grid-title">{movie.title}</h5>
-
-          {/* Release date - transparent background */}
-          <div className="movie-grid-release">
-            <span className="small text-muted">Release date</span>
-            <span className="small">
-              {formatReleaseDate(movie.release_date)}
-            </span>
-          </div>
-
-          {/* Finnish age classification */}
-          <div className="movie-grid-certification">
-            <div
-              className="movie-grid-age-badge"
-              style={{ color: ageInfo ? ageInfo.color : "#adb5bd" }}
-              title={
-                ageInfo ? ageInfo.label : "Age classification not available"
-              }
-            >
-              {ageInfo ? certification : "N/A"}
-            </div>
-
-            <span className="movie-grid-age-label">
-              {ageInfo ? ageInfo.label : "Age classification not available"}
-            </span>
-          </div>
-
-          {/* KAVI content information - crystal grey badges */}
-          <div className="movie-grid-warnings">
-            <div className="movie-grid-warning-heading">
-              Content information
-            </div>
-
-            {warnings.length > 0 ? (
-              <div className="d-flex flex-wrap gap-1">
-                {warnings.map((warning, index) => {
-                  const warningText = getWarningText(warning);
-
-                  if (!warningText) return null;
-
-                  return (
-                    <span
-                      key={index}
-                      className="badge rounded-pill movie-content-badge"
-                    >
-                      {warningText}
-                    </span>
-                  );
-                })}
-              </div>
-            ) : (
-              <span className="small text-muted">Not available</span>
-            )}
-          </div>
-
-          {/* Movie description */}
-          <p className="card-text movie-grid-description">
-            {movie.overview
-              ? movie.overview.substring(0, 100) +
-                (movie.overview.length > 100 ? "..." : "")
-              : "No description available."}
-          </p>
-
-          {/* Ticket button */}
-          <Link
-            to={isUpcoming ? "#" : `/movies/${movie.id}`}
-            onClick={(e) => {
-              if (isUpcoming) e.preventDefault();
-            }}
-            className="movie-grid-ticket-button"
+        {/* Finnish age classification */}
+        <div className="movie-grid-certification">
+          <div
+            className="movie-grid-age-badge"
+            style={{ color: ageInfo ? ageInfo.color : "#adb5bd" }}
+            title={ageInfo ? ageInfo.label : "Age classification not available"}
           >
-            {isUpcoming ? "REMIND ME" : "BUY TICKET"}
-          </Link>
+            {ageInfo ? certification : "N/A"}
+          </div>
+
+          <span className="movie-grid-age-label">
+            {ageInfo ? ageInfo.label : "Age classification not available"}
+          </span>
         </div>
+
+        {/* KAVI content information - crystal grey badges */}
+        <div className="movie-grid-warnings">
+          <div className="movie-grid-warning-heading">Content information</div>
+
+          {warnings.length > 0 ? (
+            <div className="d-flex flex-wrap gap-1">
+              {warnings.map((warning, index) => {
+                const warningText = getWarningText(warning);
+
+                if (!warningText) return null;
+
+                return (
+                  <span
+                    key={index}
+                    className="badge rounded-pill movie-content-badge"
+                  >
+                    {warningText}
+                  </span>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="small text-muted">Not available</span>
+          )}
+        </div>
+
+        {/* Movie description */}
+        <p className="card-text movie-grid-description">
+          {movie.overview
+            ? movie.overview.substring(0, 100) +
+              (movie.overview.length > 100 ? "..." : "")
+            : "No description available."}
+        </p>
+
+        {/* Ticket button */}
+        <Link
+          to={isUpcoming ? "#" : `/movies/${movie.id}`}
+          onClick={(e) => {
+            if (isUpcoming) e.preventDefault();
+          }}
+          className="movie-grid-ticket-button"
+        >
+          {isUpcoming ? "REMIND ME" : "BUY TICKET"}
+        </Link>
       </div>
     </div>
   );

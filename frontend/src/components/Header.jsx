@@ -1,85 +1,115 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import logo from "../assets/logo.png";
 import UserMenu from "./auth/UserMenu";
 
 export default function Header() {
-  const moviesMenuRef = useRef(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moviesOpen, setMoviesOpen] = useState(false);
+  const headerRef = useRef(null);
 
   useEffect(() => {
-    const closeOnOutsidePointer = (event) => {
-      const menu = moviesMenuRef.current;
-      if (menu?.open && !menu.contains(event.target)) menu.open = false;
+    const handlePointerDown = (event) => {
+      if (headerRef.current && !headerRef.current.contains(event.target)) {
+        setMobileMenuOpen(false);
+        setMoviesOpen(false);
+      }
     };
-    const closeOnEscape = (event) => {
-      if (event.key === "Escape" && moviesMenuRef.current)
-        moviesMenuRef.current.open = false;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+        setMoviesOpen(false);
+      }
     };
-    document.addEventListener("pointerdown", closeOnOutsidePointer);
-    document.addEventListener("keydown", closeOnEscape);
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
     return () => {
-      document.removeEventListener("pointerdown", closeOnOutsidePointer);
-      document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 
+  const closeMenus = () => {
+    setMobileMenuOpen(false);
+    setMoviesOpen(false);
+  };
+
   return (
-    <header className="cinema-header">
-      {/* Rio Cinema Logo Image + Text */}
+    <header className="cinema-header" ref={headerRef}>
       <Link
         to="/"
-        className="d-flex align-items-center gap-2 text-decoration-none"
+        className="header-brand d-flex align-items-center gap-2 text-decoration-none"
+        onClick={closeMenus}
       >
-        <img
-          src={logo}
-          alt="Rio Cinema Logo"
-          style={{ height: "90px", width: "auto", objectFit: "contain" }}
-        />
+        <img src={logo} alt="Rio Cinema Logo" className="header-logo-image" />
         <span className="cinema-logo">RIO CINEMA THEATERS</span>
       </Link>
 
-      {/* Navbar Links */}
-      <nav style={{ display: "flex", gap: "20px" }}>
-        <details className="movies-menu" ref={moviesMenuRef}>
-          <summary
-            className="nav-link gold-nav-link"
-            style={{ cursor: "pointer" }}
+      <button
+        type="button"
+        className="mobile-menu-toggle"
+        aria-label={
+          mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
+        }
+        aria-expanded={mobileMenuOpen}
+        aria-controls="cinema-navigation"
+        onClick={() => setMobileMenuOpen((open) => !open)}
+      >
+        <span />
+        <span />
+        <span />
+      </button>
+
+      <nav
+        id="cinema-navigation"
+        className={`cinema-navigation ${mobileMenuOpen ? "mobile-menu-open" : ""}`}
+      >
+        <div className="movies-menu">
+          <button
+            type="button"
+            className="gold-nav-link movies-menu-toggle"
+            aria-expanded={moviesOpen}
+            onClick={() => setMoviesOpen((open) => !open)}
           >
             Movies <span aria-hidden="true">▾</span>
-          </summary>
-          <div className="movies-dropdown">
+          </button>
+
+          <div
+            className={`movies-dropdown ${moviesOpen ? "movies-dropdown-open" : ""}`}
+          >
             <Link
               to="/movies/on-screen"
               className="movies-dropdown-link"
-              onClick={() => {
-                if (moviesMenuRef.current) moviesMenuRef.current.open = false;
-              }}
+              onClick={closeMenus}
             >
               On Screen
             </Link>
             <Link
               to="/movies/upcoming"
               className="movies-dropdown-link"
-              onClick={() => {
-                if (moviesMenuRef.current) moviesMenuRef.current.open = false;
-              }}
+              onClick={closeMenus}
             >
               Upcoming
             </Link>
           </div>
-        </details>
-        <Link to="/rio" className="gold-nav-link">
+        </div>
+
+        <Link to="/rio" className="gold-nav-link" onClick={closeMenus}>
           Rio
         </Link>
-        <Link to="/pricing" className="gold-nav-link">
+
+        <Link to="/pricing" className="gold-nav-link" onClick={closeMenus}>
           Pricing
         </Link>
-        <Link to="/tickets" className="gold-nav-link">
+
+        <Link to="/tickets" className="gold-nav-link" onClick={closeMenus}>
           Tickets
         </Link>
       </nav>
 
-      {/* UserMenu Component wrapped to isolate from header global link styles */}
       <div className="header-usermenu-wrapper">
         <UserMenu />
       </div>

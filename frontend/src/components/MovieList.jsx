@@ -1,4 +1,3 @@
-// src/components/MovieList.jsx
 import React from "react";
 import MovieCard from "./MovieCard";
 
@@ -12,9 +11,11 @@ export default function MovieList({ movies, loading, category }) {
   }
 
   return (
-    <div className="row row-cols-1 row-cols-md-3 g-4">
+    <div className="movie-list-grid">
       {movies.map((movie) => (
-        <MovieCard key={movie.id} movie={movie} category={category} />
+        <div className="movie-list-grid-item" key={movie.id}>
+          <MovieCard movie={movie} category={category} />
+        </div>
       ))}
     </div>
   );
