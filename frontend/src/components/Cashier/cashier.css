@@ -764,3 +764,76 @@
     width: 100%;
   }
 }
+
+/* =========================================
+   CASHIER MOVIE AND SHOWTIME LAYOUT
+========================================= */
+
+.cashier-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* Movie selection section */
+.cashier-workspace > :first-of-type {
+  width: 100%;
+}
+
+/* Theater and showtime panel */
+.cashier-panel {
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 1.5rem;
+  border-radius: 12px;
+  background-color: #1c1c1c;
+  border: 1px solid #383838;
+  animation: cashierSlideDown 0.3s ease-in-out;
+}
+
+/* Theater filter */
+.cashier-auditorium-filter {
+  max-width: 450px;
+}
+
+.cashier-auditorium-filter .form-select {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 8px;
+}
+
+/* Panel heading */
+.cashier-panel h2 {
+  margin-bottom: 1.25rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+/* Smooth appearance */
+@keyframes cashierSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+  .cashier-panel {
+    padding: 1rem;
+  }
+
+  .cashier-panel h2 {
+    font-size: 1.15rem;
+  }
+
+  .cashier-auditorium-filter {
+    max-width: 100%;
+  }
+}
