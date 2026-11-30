@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
 
 const links = [
@@ -8,11 +8,37 @@ const links = [
   { to: "/admin/showtimes", label: "Schedule Showtimes" },
   { to: "/admin/private-screenings", label: "Private Screenings" },
   { to: "/admin/master-schedule", label: "Master Time Line" },
+  { to: "/admin/business-rules", label: "Business Rules" },
 ];
 
 export default function AdminNavigation() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    }
+
+    function handleEscape(event) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
   return (
-    <div className="admin-shared-header">
+    <div className="admin-shared-header" ref={menuRef}>
       <div className="admin-shared-header-inner">
         <div className="admin-brand">
           <span className="admin-brand-icon" aria-hidden="true">
@@ -21,12 +47,30 @@ export default function AdminNavigation() {
           <h2>Cinema Administration</h2>
         </div>
 
-        <nav className="admin-navigation" aria-label="Admin navigation">
+        <button
+          type="button"
+          className="admin-menu-toggle"
+          aria-label={menuOpen ? "Close admin menu" : "Open admin menu"}
+          aria-expanded={menuOpen}
+          aria-controls="admin-navigation"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+
+        <nav
+          id="admin-navigation"
+          className={`admin-navigation${menuOpen ? " admin-navigation-open" : ""}`}
+          aria-label="Admin navigation"
+        >
           {links.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end
+              onClick={() => setMenuOpen(false)}
               className={({ isActive }) =>
                 `admin-navigation-link${isActive ? " active" : ""}`
               }

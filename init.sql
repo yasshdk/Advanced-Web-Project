@@ -1,12 +1,10 @@
+
 -- ============================================================
 -- CINEMA BOOKING SYSTEM - Production-Aligned Init Script
 -- PostgreSQL 15+
 --
--- Creates a fresh database schema matching the current
--- production structure, including cashier payment support.
---
--- IMPORTANT:
--- Run only on an empty database.
+-- Creates a fresh database schema.
+-- Run ONLY on an empty database.
 -- This is NOT a production migration.
 -- ============================================================
 
@@ -27,7 +25,6 @@ CREATE TABLE public.auditoriums (
     id varchar(50) NOT NULL,
     name varchar(100) NOT NULL,
     capacity integer NOT NULL,
-
     CONSTRAINT auditoriums_pkey PRIMARY KEY (id)
 );
 
@@ -47,16 +44,15 @@ CREATE TABLE public.users (
     email varchar(255) NOT NULL,
     password_hash varchar(255) NOT NULL,
     role varchar(50) NOT NULL,
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    created_at timestamp DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT users_pkey PRIMARY KEY (id),
-
     CONSTRAINT users_role_check
         CHECK (role IN ('registered_user', 'cashier', 'admin'))
 );
 
 CREATE UNIQUE INDEX users_email_key
-    ON public.users USING btree (email);
+    ON public.users (email);
 
 
 -- ============================================================
@@ -68,34 +64,24 @@ CREATE TABLE public.movies (
     title varchar(255) NOT NULL,
     poster_path text,
     release_date date,
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    created_at timestamp DEFAULT CURRENT_TIMESTAMP,
     overview text,
-
-    catalogue_category varchar(20)
-        DEFAULT 'on-screen' NOT NULL,
-
+    catalogue_category varchar(20) DEFAULT 'on-screen' NOT NULL,
     runtime_minutes integer,
-
-    original_price numeric(10,2)
-        DEFAULT 12.50 NOT NULL,
-
-    price_increase_enabled boolean
-        DEFAULT false NOT NULL,
-
-    is_active boolean
-        DEFAULT true NOT NULL,
-
-    -- Additional production columns
+    original_price numeric(10,2) DEFAULT 12.50 NOT NULL,
+    price_increase_enabled boolean DEFAULT false NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
     finnish_certification varchar(10),
     tmdb_rating numeric(3,1),
     kavi_data jsonb,
+    requires_age_verification boolean DEFAULT false NOT NULL,
 
     CONSTRAINT movies_pkey PRIMARY KEY (tmdb_id),
 
     CONSTRAINT movies_catalogue_category_check
         CHECK (catalogue_category IN ('on-screen', 'upcoming')),
 
-    CONSTRAINT movies_runtime_minutes_check
+    CONSTRAINT movies_runtime_positive_check
         CHECK (runtime_minutes IS NULL OR runtime_minutes > 0),
 
     CONSTRAINT movies_original_price_check
@@ -104,39 +90,70 @@ CREATE TABLE public.movies (
 
 
 -- ============================================================
--- 5. PAYMENTS
--- Supports:
---   1. Online Stripe payments
---   2. Cashier cash payments
---   3. Cashier physical card-terminal payments
+-- 5. BUSINESS RULES
+-- ============================================================
+
+CREATE TABLE public.business_rules (
+    id smallint DEFAULT 1 NOT NULL,
+    max_seats_per_booking integer DEFAULT 6 NOT NULL,
+    seat_hold_duration integer DEFAULT 3 NOT NULL,
+    checkout_hold_duration integer DEFAULT 10 NOT NULL,
+    child_discount numeric(5,2) DEFAULT 20 NOT NULL,
+    standard_ticket_price numeric(10,2) DEFAULT 12 NOT NULL,
+    max_unpaid_reservations integer DEFAULT 6 NOT NULL,
+    scheduling_window_days integer DEFAULT 14 NOT NULL,
+    screening_buffer_minutes integer DEFAULT 15 NOT NULL,
+    business_time_zone varchar(100) DEFAULT 'Europe/Helsinki' NOT NULL,
+    updated_at timestamptz DEFAULT now() NOT NULL,
+    orphan_seat_bypass_percentage numeric(5,2) DEFAULT 85 NOT NULL,
+    reservation_closure_hours integer DEFAULT 4 NOT NULL,
+
+    CONSTRAINT business_rules_pkey PRIMARY KEY (id),
+    CONSTRAINT business_rules_id_check CHECK (id = 1),
+    CONSTRAINT business_rules_max_seats_per_booking_check
+        CHECK (max_seats_per_booking >= 1),
+    CONSTRAINT business_rules_seat_hold_duration_check
+        CHECK (seat_hold_duration >= 1),
+    CONSTRAINT business_rules_checkout_hold_duration_check
+        CHECK (checkout_hold_duration >= 1),
+    CONSTRAINT business_rules_child_discount_check
+        CHECK (child_discount >= 0 AND child_discount <= 100),
+    CONSTRAINT business_rules_standard_ticket_price_check
+        CHECK (standard_ticket_price >= 0),
+    CONSTRAINT business_rules_max_unpaid_reservations_check
+        CHECK (max_unpaid_reservations >= 0),
+    CONSTRAINT business_rules_scheduling_window_days_check
+        CHECK (scheduling_window_days >= 1),
+    CONSTRAINT business_rules_screening_buffer_minutes_check
+        CHECK (screening_buffer_minutes >= 0),
+    CONSTRAINT business_rules_orphan_seat_bypass_percentage_check
+        CHECK (
+            orphan_seat_bypass_percentage >= 0
+            AND orphan_seat_bypass_percentage <= 100
+        ),
+    CONSTRAINT business_rules_reservation_closure_hours_check
+        CHECK (reservation_closure_hours >= 0)
+);
+
+INSERT INTO public.business_rules (id)
+VALUES (1);
+
+
+-- ============================================================
+-- 6. PAYMENTS
 -- ============================================================
 
 CREATE TABLE public.payments (
     id serial NOT NULL,
-
-    -- Stripe reference is NULL for cash and physical card payments.
     stripe_payment_intent_id varchar(255),
-
-    -- Optional for walk-in customers.
     customer_email varchar(255),
-
     amount numeric(10,2) NOT NULL,
-
     currency varchar(10) DEFAULT 'usd',
-
     status varchar(50) DEFAULT 'pending',
-
-    -- Payment method used by the customer.
-    payment_method varchar(20)
-        DEFAULT 'stripe' NOT NULL,
-
-    -- Cashier or admin who processed an in-person payment.
+    created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+    payment_method varchar(20) DEFAULT 'stripe' NOT NULL,
     processed_by_user_id integer,
-
-    -- Optional cash receipt or physical card-terminal reference.
     external_reference varchar(255),
-
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT payments_pkey PRIMARY KEY (id),
 
@@ -149,39 +166,25 @@ CREATE TABLE public.payments (
         ON DELETE SET NULL
 );
 
--- Stripe payment intent IDs must remain unique.
--- PostgreSQL permits multiple NULL values in a unique index.
 CREATE UNIQUE INDEX payments_stripe_payment_intent_id_key
-    ON public.payments USING btree (stripe_payment_intent_id);
-
-CREATE INDEX payments_processed_by_user_id_idx
-    ON public.payments USING btree (processed_by_user_id);
+    ON public.payments (stripe_payment_intent_id);
 
 
 -- ============================================================
--- 6. SHOWTIMES
+-- 7. SHOWTIMES
 -- ============================================================
 
 CREATE TABLE public.showtimes (
     id serial NOT NULL,
     movie_id integer,
     auditorium_id varchar(50),
-    start_time time without time zone NOT NULL,
+    start_time time NOT NULL,
     show_date date,
-
-    price numeric(10,2)
-        DEFAULT 12.50 NOT NULL,
-
-    screening_type varchar(20)
-        DEFAULT 'public' NOT NULL,
-
-    original_price numeric(10,2)
-        DEFAULT 12.50 NOT NULL,
-
-    price_increase_enabled boolean
-        DEFAULT false NOT NULL,
-
-    ends_at timestamp without time zone,
+    price numeric(10,2) DEFAULT 12.50 NOT NULL,
+    screening_type varchar(20) DEFAULT 'public' NOT NULL,
+    original_price numeric(10,2) DEFAULT 12.50 NOT NULL,
+    price_increase_enabled boolean DEFAULT false NOT NULL,
+    ends_at timestamp,
 
     CONSTRAINT showtimes_pkey PRIMARY KEY (id),
 
@@ -194,11 +197,12 @@ CREATE TABLE public.showtimes (
 
 
 -- ============================================================
--- 7. SHOWTIME END-TIME FUNCTION & TRIGGER
+-- 8. SHOWTIME END-TIME FUNCTION AND TRIGGER
+-- Runtime + 15-minute buffer.
 -- ============================================================
 
 CREATE OR REPLACE FUNCTION public.set_showtime_end_time()
-RETURNS TRIGGER
+RETURNS trigger
 LANGUAGE plpgsql
 AS $function$
 DECLARE
@@ -220,7 +224,6 @@ BEGIN
         RAISE EXCEPTION 'Movie % does not exist', NEW.movie_id;
     END IF;
 
-    -- Runtime plus 15-minute buffer
     NEW.ends_at :=
         NEW.show_date + NEW.start_time
         + make_interval(mins => movie_runtime + 15);
@@ -237,18 +240,22 @@ EXECUTE FUNCTION public.set_showtime_end_time();
 
 
 -- ============================================================
--- 8. SHOWTIME AUDITORIUM OVERLAP INDEX
+-- 9. SHOWTIME OVERLAP PROTECTION
+--
+-- IMPORTANT:
+-- This is an EXCLUSION CONSTRAINT, NOT an ordinary index.
+-- Prevents public/private showtime overlaps in the same auditorium.
 -- ============================================================
 
-CREATE INDEX showtimes_no_auditorium_overlap
-ON public.showtimes
-USING gist (
-    auditorium_id,
+ALTER TABLE public.showtimes
+ADD CONSTRAINT showtimes_no_auditorium_overlap
+EXCLUDE USING gist (
+    auditorium_id WITH =,
     tsrange(
         (show_date + start_time),
         ends_at,
         '[)'
-    )
+    ) WITH &&
 )
 WHERE (
     auditorium_id IS NOT NULL
@@ -258,114 +265,77 @@ WHERE (
 
 
 -- ============================================================
--- 9. BOOKINGS
--- Includes public bookings, cashier bookings and reservations.
+-- 10. BOOKINGS
 -- ============================================================
 
 CREATE TABLE public.bookings (
     id serial NOT NULL,
-
     showtime_id integer,
     payment_id integer,
-
     seat_number integer NOT NULL,
-
-    -- Optional for walk-in customers.
     customer_email varchar(255),
-
-    created_at timestamp without time zone
-        DEFAULT CURRENT_TIMESTAMP,
-
-    status varchar(30)
-        DEFAULT 'confirmed' NOT NULL,
-
-    expires_at timestamp without time zone,
-
+    created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+    status varchar(30) DEFAULT 'confirmed' NOT NULL,
+    expires_at timestamp,
     user_id integer,
-
-    adult_count integer
-        DEFAULT 0 NOT NULL,
-
-    child_count integer
-        DEFAULT 0 NOT NULL,
-
-    total_price numeric(10,2)
-        DEFAULT 0 NOT NULL,
-
+    adult_count integer DEFAULT 0 NOT NULL,
+    child_count integer DEFAULT 0 NOT NULL,
+    total_price numeric(10,2) DEFAULT 0.00 NOT NULL,
     reservation_group_id varchar(100),
-
-    -- Existing production-specific fields
-    booking_type varchar
-        DEFAULT 'public' NOT NULL,
-
+    booking_type varchar DEFAULT 'public' NOT NULL,
     private_screening_request_id integer,
+    stripe_checkout_session_id varchar(255),
+    guest_session_id uuid,
 
     CONSTRAINT bookings_pkey PRIMARY KEY (id),
 
     CONSTRAINT bookings_status_check
-        CHECK (status IN ('reserved', 'confirmed', 'cancelled')),
-
-    CONSTRAINT bookings_booking_type_check
-        CHECK (booking_type IN ('public', 'private'))
+        CHECK (status IN ('reserved', 'confirmed', 'cancelled'))
 );
 
--- One seat can only be booked once per showtime.
-CREATE UNIQUE INDEX unique_seat_per_showtime
-    ON public.bookings USING btree (showtime_id, seat_number);
+-- A seat is unique only while its booking is active.
+-- Cancelled bookings do not block that seat.
+CREATE UNIQUE INDEX unique_active_seat_per_showtime
+    ON public.bookings (showtime_id, seat_number)
+    WHERE status IN ('reserved', 'confirmed');
 
-CREATE INDEX bookings_reservation_group_id_idx
-    ON public.bookings USING btree (reservation_group_id);
+CREATE INDEX idx_bookings_reservation_group
+    ON public.bookings (reservation_group_id);
+
+CREATE INDEX idx_bookings_checkout_expiration
+    ON public.bookings (expires_at)
+    WHERE status = 'reserved'
+      AND stripe_checkout_session_id IS NOT NULL;
 
 
 -- ============================================================
--- 10. PRIVATE SCREENING REQUESTS
+-- 11. PRIVATE SCREENING REQUESTS
 -- ============================================================
 
 CREATE TABLE public.private_screening_requests (
     id serial NOT NULL,
-
     auditorium_id varchar(50) NOT NULL,
-
     movie_id integer,
-
     requested_movie_title varchar(255),
-
     preferred_date date NOT NULL,
-
-    preferred_start_time time without time zone NOT NULL,
-
-    duration_minutes integer
-        DEFAULT 120 NOT NULL,
-
+    preferred_start_time time NOT NULL,
+    duration_minutes integer DEFAULT 120 NOT NULL,
     guest_count integer NOT NULL,
-
     company_name varchar(255) NOT NULL,
-
     contact_person varchar(255) NOT NULL,
-
     email varchar(255) NOT NULL,
-
     phone varchar(50) NOT NULL,
-
     refreshments boolean NOT NULL,
-
     additional_notes text,
-
-    status varchar(30)
-        DEFAULT 'pending' NOT NULL,
-
+    status varchar(30) DEFAULT 'pending' NOT NULL,
     showtime_id integer,
-
     admin_notes text,
-
-    created_at timestamp without time zone
-        DEFAULT CURRENT_TIMESTAMP,
-
-    reviewed_at timestamp without time zone,
+    created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at timestamp,
 
     CONSTRAINT private_screening_requests_pkey PRIMARY KEY (id),
 
-    CONSTRAINT private_screening_duration_check
+    CONSTRAINT private_screening_requests_duration_minutes_check
         CHECK (duration_minutes >= 30 AND duration_minutes <= 600),
 
     CONSTRAINT private_screening_requests_guest_count_check
@@ -376,26 +346,20 @@ CREATE TABLE public.private_screening_requests (
 );
 
 CREATE UNIQUE INDEX private_screening_requests_showtime_id_key
-    ON public.private_screening_requests USING btree (showtime_id);
+    ON public.private_screening_requests (showtime_id);
 
-CREATE INDEX private_screening_requests_status_idx
-    ON public.private_screening_requests USING btree (status);
+CREATE INDEX private_screening_status_idx
+    ON public.private_screening_requests (status);
 
-CREATE INDEX private_screening_requests_preferred_date_idx
-    ON public.private_screening_requests USING btree (preferred_date);
+CREATE INDEX private_screening_date_idx
+    ON public.private_screening_requests (preferred_date);
 
 
 -- ============================================================
--- 11. FOREIGN KEY CONSTRAINTS
+-- 12. FOREIGN KEYS
 -- ============================================================
 
 -- Bookings
-ALTER TABLE public.bookings
-    ADD CONSTRAINT bookings_user_id_fkey
-    FOREIGN KEY (user_id)
-    REFERENCES public.users(id)
-    ON DELETE SET NULL;
-
 ALTER TABLE public.bookings
     ADD CONSTRAINT bookings_payment_id_fkey
     FOREIGN KEY (payment_id)
@@ -403,17 +367,21 @@ ALTER TABLE public.bookings
     ON DELETE CASCADE;
 
 ALTER TABLE public.bookings
+    ADD CONSTRAINT bookings_private_screening_request_id_fkey
+    FOREIGN KEY (private_screening_request_id)
+    REFERENCES public.private_screening_requests(id);
+
+ALTER TABLE public.bookings
     ADD CONSTRAINT bookings_showtime_id_fkey
     FOREIGN KEY (showtime_id)
     REFERENCES public.showtimes(id)
     ON DELETE CASCADE;
 
--- Preserve the production private-screening relationship.
--- Default NO ACTION behavior is intentional.
 ALTER TABLE public.bookings
-    ADD CONSTRAINT bookings_private_screening_request_fkey
-    FOREIGN KEY (private_screening_request_id)
-    REFERENCES public.private_screening_requests(id);
+    ADD CONSTRAINT bookings_user_id_fkey
+    FOREIGN KEY (user_id)
+    REFERENCES public.users(id)
+    ON DELETE SET NULL;
 
 -- Private screening requests
 ALTER TABLE public.private_screening_requests
@@ -448,60 +416,48 @@ ALTER TABLE public.showtimes
 
 
 -- ============================================================
--- 12. MOVIE NOTIFICATIONS
--- Registered users can subscribe to a movie and receive an
--- email when it becomes available for public booking.
+-- 13. NOTIFICATIONS
 -- ============================================================
 
 CREATE TABLE public.notifications (
     id serial NOT NULL,
-
     user_id integer NOT NULL,
-
     movie_id integer NOT NULL,
-
-    status varchar(20)
-        DEFAULT 'pending' NOT NULL,
-
-    created_at timestamp without time zone
-        DEFAULT CURRENT_TIMESTAMP,
-
-    notified_at timestamp without time zone,
-
-    updated_at timestamp without time zone
-        DEFAULT CURRENT_TIMESTAMP,
+    status varchar(20) DEFAULT 'pending' NOT NULL,
+    created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+    notified_at timestamp,
+    updated_at timestamp DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT notifications_pkey PRIMARY KEY (id),
 
     CONSTRAINT notifications_status_check
         CHECK (status IN ('pending', 'sent', 'cancelled')),
 
-    CONSTRAINT notifications_user_id_fkey
-        FOREIGN KEY (user_id)
-        REFERENCES public.users(id)
-        ON DELETE CASCADE,
-
-    CONSTRAINT notifications_movie_id_fkey
+    CONSTRAINT fk_notifications_movie
         FOREIGN KEY (movie_id)
         REFERENCES public.movies(tmdb_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_notifications_user
+        FOREIGN KEY (user_id)
+        REFERENCES public.users(id)
         ON DELETE CASCADE
 );
 
--- A user can subscribe to a particular movie only once.
-CREATE UNIQUE INDEX notifications_user_movie_key
-    ON public.notifications USING btree (user_id, movie_id);
+CREATE UNIQUE INDEX idx_notifications_user_movie
+    ON public.notifications (user_id, movie_id);
 
--- Quickly find pending subscriptions for a movie.
-CREATE INDEX notifications_pending_movie_idx
-    ON public.notifications USING btree (movie_id)
+CREATE INDEX idx_notifications_pending_movie
+    ON public.notifications (movie_id)
     WHERE status = 'pending';
 
+
 -- ============================================================
--- Keep updated_at current whenever a notification is modified.
+-- 14. NOTIFICATION UPDATED_AT FUNCTION AND TRIGGER
 -- ============================================================
 
 CREATE OR REPLACE FUNCTION public.set_notification_updated_at()
-RETURNS TRIGGER
+RETURNS trigger
 LANGUAGE plpgsql
 AS $function$
 BEGIN
@@ -516,9 +472,8 @@ FOR EACH ROW
 EXECUTE FUNCTION public.set_notification_updated_at();
 
 
-
 -- ============================================================
--- 13. COMMIT
+-- 15. COMMIT
 -- ============================================================
 
 COMMIT;
