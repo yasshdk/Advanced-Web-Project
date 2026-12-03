@@ -188,6 +188,13 @@ module.exports = function (pool) {
         });
       }
 
+      if (result.hasPrivateRequest) {
+        return res.status(409).json({
+          error:
+            "This showtime cannot be deleted because it is linked to a private screening request.",
+        });
+      }
+
       if (result.hasBookings) {
         return res.status(409).json({
           error:
@@ -361,11 +368,23 @@ module.exports = function (pool) {
         showDate,
         startTime,
         isPrivate = false,
+        privateScreeningRequestId = null,
       } = req.body;
 
       if (typeof isPrivate !== "boolean") {
         return res.status(400).json({
           error: "Private screening must be true or false.",
+        });
+      }
+
+      if (
+        privateScreeningRequestId !== null &&
+        (!isPrivate ||
+          !Number.isSafeInteger(Number(privateScreeningRequestId)) ||
+          Number(privateScreeningRequestId) <= 0)
+      ) {
+        return res.status(400).json({
+          error: "Invalid private screening request selection.",
         });
       }
 
@@ -400,7 +419,7 @@ module.exports = function (pool) {
       }
 
       // Validate date, time and runtime through the business-rules service.
-      validateShowtimeInput({
+      const schedule = await validateShowtimeInput(pool, {
         showDate,
         startTime,
         runtimeMinutes: Number(movie.runtime_minutes),
@@ -420,8 +439,13 @@ module.exports = function (pool) {
         auditoriumId: auditoriumId.trim(),
         showDate,
         startTime,
+        endsAt: schedule.endsAt,
         pricing,
         screeningType: isPrivate ? "private" : "public",
+        privateScreeningRequestId:
+          privateScreeningRequestId === null
+            ? null
+            : Number(privateScreeningRequestId),
       });
 
       if (!showtime) {
@@ -455,10 +479,10 @@ module.exports = function (pool) {
       }
 
       // Business-rules validation errors.
-      if (error.statusCode === 400) {
-        return res.status(400).json({
+      // Handle application validation errors.
+      if ([400, 404, 409].includes(error.status)) {
+        return res.status(error.status).json({
           error: error.message,
-          code: error.code,
         });
       }
 
