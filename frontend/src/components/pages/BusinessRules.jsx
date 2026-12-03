@@ -17,6 +17,10 @@ export default function BusinessRules() {
     schedulingWindowDays: 14,
     screeningBufferMinutes: 15,
     orphanSeatBypassPercentage: 85,
+    commercialBufferMinutes: 12,
+    premiereSurcharge: 15,
+    loyaltyReward: 10,
+    loyaltyDiscountPercentage: 50,
     businessTimeZone: "Europe/Helsinki",
   });
 
@@ -70,12 +74,16 @@ export default function BusinessRules() {
       "seatHoldDuration",
       "checkoutHoldDuration",
       "childDiscount",
+      "premiereSurcharge",
       "standardTicketPrice",
       "maxUnpaidReservations",
       "reservationClosureHours",
       "schedulingWindowDays",
       "screeningBufferMinutes",
+      "commercialBufferMinutes",
       "orphanSeatBypassPercentage",
+      "loyaltyReward",
+      "loyaltyDiscountPercentage",
     ];
 
     const hasInvalidNumbers = numericFields.some(
@@ -234,6 +242,16 @@ export default function BusinessRules() {
                       "1",
                       "%",
                     )}
+
+                    {numberInput("Loyalty Reward count", "loyaltyReward", "0")}
+
+                    {numberInput(
+                      "Loyalty Discount Percentage",
+                      "loyaltyDiscountPercentage",
+                      "0",
+                      "0.01",
+                      "%",
+                    )}
                   </>,
                 )}
 
@@ -255,6 +273,14 @@ export default function BusinessRules() {
                       "childDiscount",
                       "0",
                       "1",
+                      "%",
+                    )}
+
+                    {numberInput(
+                      "Premiere Surcharge",
+                      "premiereSurcharge",
+                      "0",
+                      "0.1",
                       "%",
                     )}
                   </>,
@@ -299,6 +325,13 @@ export default function BusinessRules() {
                     {numberInput(
                       "Screening Buffer",
                       "screeningBufferMinutes",
+                      "0",
+                      "1",
+                      "minutes",
+                    )}
+                    {numberInput(
+                      "Commercial Buffer",
+                      "commercialBufferMinutes",
                       "0",
                       "1",
                       "minutes",

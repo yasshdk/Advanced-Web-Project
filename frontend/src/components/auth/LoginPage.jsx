@@ -38,21 +38,27 @@ export default function LoginPage() {
     });
 
     const data = await res.json();
-    if (res.ok) {
-      // 1. Check URL query parameter (?redirect=...)
-      const queryParams = new URLSearchParams(location.search);
-      let redirectTo = queryParams.get("redirect");
 
-      // 2. Fallback to sessionStorage if query param wasn't passed
-      if (!redirectTo) {
-        redirectTo = sessionStorage.getItem("redirectAfterLogin");
+    if (res.ok) {
+      let targetUrl = "/";
+
+      switch (data.role) {
+        case "registered_user":
+          targetUrl = "/profile"; // Change if you have a dedicated customer bookings page
+          break;
+
+        case "cashier":
+          targetUrl = "/cashier/dashboard";
+          break;
+
+        case "admin":
+          targetUrl = "/admin/dashboard";
+          break;
+
+        default:
+          targetUrl = "/";
       }
 
-      // Clear the sessionStorage backup
-      sessionStorage.removeItem("redirectAfterLogin");
-
-      // 3. Perform a clean full-page redirect to the exact previous page
-      const targetUrl = redirectTo ? decodeURIComponent(redirectTo) : "/";
       window.location.href = targetUrl;
     } else {
       setError(data.message || "Login failed");

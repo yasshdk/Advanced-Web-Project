@@ -6,3 +6,4 @@ Dockerfile.local
 .vscode
 package-lock.json
 .secrets
+google-service-account.json

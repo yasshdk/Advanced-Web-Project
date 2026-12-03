@@ -234,6 +234,7 @@ async function getAllImportedMovies(pool) {
 }
 
 // Enable or disable an imported movie.
+
 async function updateMovieStatus(pool, tmdbId, isActive) {
   const parsedTmdbId = Number(tmdbId);
 
@@ -245,23 +246,75 @@ async function updateMovieStatus(pool, tmdbId, isActive) {
     throw new Error("Movie status must be true or false.");
   }
 
-  const result = await pool.query(
-    `
-      UPDATE movies
-      SET is_active = $2
-      WHERE tmdb_id = $1
-      RETURNING
-        tmdb_id AS id,
-        tmdb_id,
-        title,
-        poster_path,
-        catalogue_category,
-        is_active;
-    `,
-    [parsedTmdbId, isActive],
-  );
+  const client = await pool.connect();
 
-  return result.rows[0] || null;
+  try {
+    await client.query("BEGIN");
+
+    // Check that the movie exists and lock its row.
+    const movieResult = await client.query(
+      `
+        SELECT tmdb_id
+        FROM movies
+        WHERE tmdb_id = $1
+        FOR UPDATE;
+      `,
+      [parsedTmdbId],
+    );
+
+    if (movieResult.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    // Only check showtimes when disabling the movie.
+    if (isActive === false) {
+      const showtimesResult = await client.query(
+        `
+          SELECT id
+          FROM showtimes
+          WHERE movie_id = $1
+          LIMIT 1;
+        `,
+        [parsedTmdbId],
+      );
+
+      if (showtimesResult.rowCount > 0) {
+        await client.query("ROLLBACK");
+
+        return {
+          blocked: true,
+          reason: "existing_showtimes",
+        };
+      }
+    }
+
+    // Enable or disable the movie.
+    const result = await client.query(
+      `
+        UPDATE movies
+        SET is_active = $2
+        WHERE tmdb_id = $1
+        RETURNING
+          tmdb_id AS id,
+          tmdb_id,
+          title,
+          poster_path,
+          catalogue_category,
+          is_active;
+      `,
+      [parsedTmdbId, isActive],
+    );
+
+    await client.query("COMMIT");
+
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 // Delete an imported movie only if it has no future showtimes.

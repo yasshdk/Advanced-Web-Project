@@ -106,27 +106,32 @@ module.exports = function (pool) {
       let privateScreenings = [];
       try {
         const privateQuery = `
-          SELECT 
-            psr.id,
-            psr.company_name,
-            psr.contact_person,
-            psr.email,
-            psr.phone,
-            psr.requested_movie_title,
-            psr.auditorium_id,
-            a.name AS auditorium_name,
-            psr.preferred_date,
-            psr.preferred_start_time,
-            psr.guest_count,
-            psr.status,
-            psr.created_at
-          FROM private_screening_requests psr
-          LEFT JOIN auditoriums a ON psr.auditorium_id = a.id
-          WHERE TRIM(LOWER(psr.status)) = 'approved'
-            AND psr.preferred_date >= $1 
-            AND psr.preferred_date <= $2
-          ORDER BY psr.preferred_date ASC, psr.preferred_start_time ASC;
-        `;
+  SELECT
+    psr.id,
+    psr.company_name,
+    psr.contact_person,
+    psr.email,
+    psr.phone,
+    psr.requested_movie_title,
+    psr.auditorium_id,
+    a.name AS auditorium_name,
+    s.show_date AS preferred_date,
+    s.start_time AS preferred_start_time,
+    psr.guest_count,
+    psr.status,
+    psr.created_at,
+    psr.showtime_id
+  FROM public.private_screening_requests psr
+  INNER JOIN public.showtimes s
+    ON s.id = psr.showtime_id
+  LEFT JOIN public.auditoriums a
+    ON psr.auditorium_id = a.id
+  WHERE TRIM(LOWER(psr.status)) = 'approved'
+    AND s.show_date >= $1
+    AND s.show_date <= $2
+    AND s.screening_type = 'private'
+  ORDER BY s.show_date ASC, s.start_time ASC;
+`;
 
         const privateResult = await pool.query(privateQuery, [
           dateRange.firstDate,

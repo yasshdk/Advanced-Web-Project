@@ -4086,3 +4086,346 @@ body .cinema-curtain-banner {
     font-size: 0.72rem;
   }
 }
+
+/* =========================================
+   RIO CINEMA — PREMIUM SEAT SELECTOR
+========================================= */
+
+/* Dark charcoal background with a subtle glow */
+.seat-selection-container {
+  background: radial-gradient(
+    ellipse at center,
+    #303030 0%,
+    #202020 65%,
+    #151515 100%
+  ) !important;
+
+  border: 2px solid #ffc700 !important;
+  border-radius: 14px !important;
+
+  box-shadow:
+    0 0 8px rgba(255, 199, 0, 0.25),
+    0 0 22px rgba(255, 199, 0, 0.15),
+    inset 0 0 25px rgba(255, 255, 255, 0.035) !important;
+}
+
+/* Gold cinema screen with reflective appearance */
+.screen-banner-box {
+  position: relative !important;
+  overflow: hidden !important;
+
+  background: linear-gradient(
+    180deg,
+    #fff2a6 0%,
+    #ffd633 25%,
+    #ffc000 55%,
+    #e5a900 100%
+  ) !important;
+
+  border: 1px solid #ffe680 !important;
+  border-radius: 8px !important;
+
+  box-shadow:
+    0 0 12px rgba(255, 199, 0, 0.65),
+    0 0 28px rgba(255, 199, 0, 0.3),
+    0 5px 15px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Reflective shine across the screen */
+.screen-banner-box::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 65%;
+  height: 100%;
+
+  background: linear-gradient(
+    110deg,
+    transparent,
+    rgba(255, 255, 255, 0.55),
+    transparent
+  );
+
+  transform: skewX(-20deg);
+  animation: cinemaScreenShine 5s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Keep screen text above the reflection */
+.screen-banner-box > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Bold black SCREEN lettering */
+.screen-banner-box,
+.screen-banner-box * {
+  color: #111111 !important;
+  font-weight: 900 !important;
+  text-shadow: none !important;
+}
+
+@keyframes cinemaScreenShine {
+  0%,
+  35% {
+    left: -100%;
+  }
+
+  75%,
+  100% {
+    left: 150%;
+  }
+}
+
+/* Force gold borders on the seat selection component */
+.seat-selection-container,
+.seat-selection-container .cinema-seat-wrapper,
+.seat-selection-container .screen-banner-box {
+  border-color: #ffc700 !important;
+}
+
+/* Gold glowing outer border */
+.seat-selection-container {
+  border: 2px solid #ffc700 !important;
+  box-shadow:
+    0 0 8px rgba(255, 199, 0, 0.4),
+    0 0 20px rgba(255, 199, 0, 0.2) !important;
+}
+
+.seat-selection-container {
+  border: 1px solid rgba(255, 215, 100, 0.65) !important;
+}
+
+/* RIO CINEMA - PREMIUM THEATER SELECTOR */
+
+.theater-selection-wrapper {
+  width: 100%;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  margin-top: 15px;
+}
+
+.theater-selection-label {
+  color: #e8c66a;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.theater-select-container {
+  position: relative;
+  width: 40%;
+  min-width: 260px;
+  max-width: 420px;
+}
+
+.theater-select {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+
+  background: linear-gradient(145deg, #303030, #202020);
+  color: #f5f0df;
+
+  border: 1px solid rgba(255, 215, 100, 0.45);
+  border-radius: 10px;
+
+  padding: 14px 45px 14px 18px;
+
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+
+  cursor: pointer;
+  outline: none;
+
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.3),
+    0 0 8px rgba(255, 199, 0, 0.06);
+
+  transition: all 0.25s ease;
+}
+
+.theater-select:hover {
+  border-color: #e8c66a;
+  box-shadow:
+    0 0 10px rgba(255, 199, 0, 0.15),
+    0 5px 15px rgba(0, 0, 0, 0.3);
+}
+
+.theater-select:focus {
+  border-color: #ffd966;
+  box-shadow: 0 0 0 3px rgba(255, 199, 0, 0.12);
+}
+
+.theater-select option {
+  background: #252525;
+  color: #f5f0df;
+}
+
+.theater-select-arrow {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-60%);
+  color: #e8c66a;
+  font-size: 1.4rem;
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .theater-select-container {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+/* Bigger gold-yellow seat buttons */
+.seat {
+  width: 48px;
+  height: 48px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  border-radius: 9px;
+  transition: all 0.2s ease;
+}
+
+/* Available seats */
+.seat.available {
+  background: #e8c34a;
+  color: #252525;
+  border: 1px solid #ffdf70;
+  box-shadow: 0 0 8px rgba(232, 195, 74, 0.25);
+}
+
+.seat.available:hover {
+  background: #ffdc65;
+  transform: scale(1.08);
+  box-shadow: 0 0 14px rgba(255, 215, 80, 0.5);
+}
+
+/* Selected seat */
+.seat.selected {
+  background: #fff0a6;
+  color: #242424;
+  border: 2px solid #e8b923;
+  box-shadow: 0 0 15px rgba(255, 215, 80, 0.65);
+}
+
+/* Sold seats remain red */
+.seat.sold {
+  background: #b83232;
+  color: white;
+  border-color: #922626;
+  cursor: not-allowed;
+}
+
+@media (max-width: 767px) {
+  .seat {
+    width: 38px;
+    height: 38px;
+    font-size: 0.95rem;
+  }
+}
+
+/* Premium Gold Theater Selector */
+.theater-selection-wrapper {
+  width: 100%;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  margin: 20px 0;
+}
+
+.theater-selection-label {
+  color: #ffd700;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.theater-select-container {
+  position: relative;
+  width: 45%;
+  min-width: 280px;
+  max-width: 480px;
+}
+
+.theater-select {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  padding: 16px 50px 16px 22px;
+
+  appearance: none;
+  -webkit-appearance: none;
+
+  background: linear-gradient(135deg, #3b3215, #242016) !important;
+  color: #ffdf55 !important;
+
+  border: 2px solid #d6aa24 !important;
+  border-radius: 12px;
+
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+
+  cursor: pointer;
+  outline: none;
+
+  box-shadow: 0 0 12px rgba(255, 215, 0, 0.18);
+  transition: all 0.25s ease;
+}
+
+.theater-select:hover,
+.theater-select:focus {
+  border-color: #ffe66d !important;
+  box-shadow: 0 0 18px rgba(255, 215, 0, 0.4);
+}
+
+.theater-select option {
+  background: #29251a;
+  color: #ffdf55;
+  padding: 12px;
+}
+
+.theater-select-arrow {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-60%);
+  color: #ffd700;
+  font-size: 1.7rem;
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .theater-select-container {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Theater dropdown options */
+.theater-select option {
+  background-color: #29251a !important;
+  color: #ffdf55 !important;
+  font-weight: 600;
+}
+
+/* Selected option */
+.theater-select option:checked {
+  background: #d6aa24 !important;
+  color: #1f1b10 !important;
+}
+
+/* Hovered option */
+.theater-select option:hover {
+  background-color: #4a3d18 !important;
+  color: #ffe66d !important;
+}

@@ -1,8 +1,5 @@
-// backend/services/ShowtimeRules.js
-
 const BUSINESS_TIME_ZONE = "Europe/Helsinki";
 const SCHEDULING_WINDOW_DAYS = 14;
-const SCREENING_BUFFER_MINUTES = 15;
 
 /**
  * Create a consistent validation error for scheduling rules.
@@ -16,7 +13,6 @@ function createRuleError(message, code) {
 
 /**
  * Get today's date in the cinema's local time zone.
- * This avoids relying on the Docker container's time zone.
  */
 function getBusinessDate(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -51,7 +47,6 @@ function addCalendarDays(dateString, days) {
 
 /**
  * Get the permitted regular-showtime scheduling range.
- * Both the first and last dates are included.
  */
 function getSchedulingDateRange(now = new Date()) {
   const today = getBusinessDate(now);
@@ -87,7 +82,7 @@ function validateShowtimeDate(showDate, now = new Date()) {
     );
   }
 
-  const range = getSchedulingDateRange(now);
+  const range = getSchedulingDateRange();
 
   if (showDate < range.firstDate || showDate > range.lastDate) {
     throw createRuleError(
@@ -120,41 +115,49 @@ function validateStartTime(startTime) {
 }
 
 /**
- * Calculate the end of the auditorium reservation.
- * The reservation includes movie runtime and the 15-minute buffer.
- *
- * Returns a local database timestamp string:
- * YYYY-MM-DD HH:mm:ss
+ * Retrieve the current screening and commercial buffers
+ * from the business_rules table.
  */
-function calculateEndDateTime(showDate, startTime, runtimeMinutes) {
-  validateShowtimeDateFormat(showDate);
-  validateStartTime(startTime);
+async function getShowtimeBufferRules(pool) {
+  const result = await pool.query(`
+    SELECT
+      screening_buffer_minutes,
+      commercial_buffer_minutes
+    FROM business_rules
+    LIMIT 1
+  `);
 
-  if (!Number.isInteger(runtimeMinutes) || runtimeMinutes <= 0) {
-    throw createRuleError(
-      "The movie must have a valid runtime greater than zero minutes.",
-      "INVALID_MOVIE_RUNTIME",
-    );
+  if (result.rows.length === 0) {
+    throw new Error("Business rules configuration was not found.");
   }
 
-  const totalMinutes = runtimeMinutes + SCREENING_BUFFER_MINUTES;
+  const screeningBufferMinutes = Number(
+    result.rows[0].screening_buffer_minutes,
+  );
 
-  const [year, month, day] = showDate.split("-").map(Number);
-  const [hours, minutes] = startTime.split(":").map(Number);
+  const commercialBufferMinutes = Number(
+    result.rows[0].commercial_buffer_minutes,
+  );
 
-  const start = new Date(Date.UTC(year, month - 1, day, hours, minutes));
+  if (!Number.isInteger(screeningBufferMinutes) || screeningBufferMinutes < 0) {
+    throw new Error("Invalid screening buffer configuration.");
+  }
 
-  start.setUTCMinutes(start.getUTCMinutes() + totalMinutes);
+  if (
+    !Number.isInteger(commercialBufferMinutes) ||
+    commercialBufferMinutes < 0
+  ) {
+    throw new Error("Invalid commercial buffer configuration.");
+  }
 
-  const endDate = start.toISOString().slice(0, 10);
-  const endTime = start.toISOString().slice(11, 19);
-
-  return `${endDate} ${endTime}`;
+  return {
+    screeningBufferMinutes,
+    commercialBufferMinutes,
+  };
 }
 
 /**
  * Validate the show date format without applying the 14-day window.
- * Used when calculating the end time.
  */
 function validateShowtimeDateFormat(showDate) {
   if (typeof showDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(showDate)) {
@@ -182,20 +185,70 @@ function validateShowtimeDateFormat(showDate) {
 }
 
 /**
- * Validate all scheduling inputs together.
+ * Calculate the end of the auditorium reservation.
  */
-function validateShowtimeInput({ showDate, startTime, runtimeMinutes }) {
+function calculateEndDateTime(
+  showDate,
+  startTime,
+  runtimeMinutes,
+  screeningBufferMinutes,
+  commercialBufferMinutes,
+) {
+  validateShowtimeDateFormat(showDate);
+  validateStartTime(startTime);
+
+  if (!Number.isInteger(runtimeMinutes) || runtimeMinutes <= 0) {
+    throw createRuleError(
+      "The movie must have a valid runtime greater than zero minutes.",
+      "INVALID_MOVIE_RUNTIME",
+    );
+  }
+
+  const totalMinutes =
+    runtimeMinutes + screeningBufferMinutes + commercialBufferMinutes;
+
+  const [year, month, day] = showDate.split("-").map(Number);
+  const [hours, minutes] = startTime.split(":").map(Number);
+
+  const start = new Date(Date.UTC(year, month - 1, day, hours, minutes));
+
+  start.setUTCMinutes(start.getUTCMinutes() + totalMinutes);
+
+  const endDate = start.toISOString().slice(0, 10);
+  const endTime = start.toISOString().slice(11, 19);
+
+  return `${endDate} ${endTime}`;
+}
+
+/**
+ * Validate all scheduling inputs and retrieve the latest buffer settings.
+ */
+async function validateShowtimeInput(
+  pool,
+  { showDate, startTime, runtimeMinutes },
+) {
   validateShowtimeDate(showDate);
   validateStartTime(startTime);
 
-  const endsAt = calculateEndDateTime(showDate, startTime, runtimeMinutes);
+  const { screeningBufferMinutes, commercialBufferMinutes } =
+    await getShowtimeBufferRules(pool);
+
+  const endsAt = calculateEndDateTime(
+    showDate,
+    startTime,
+    runtimeMinutes,
+    screeningBufferMinutes,
+    commercialBufferMinutes,
+  );
 
   return {
     showDate,
     startTime,
     runtimeMinutes,
-    bufferMinutes: SCREENING_BUFFER_MINUTES,
-    reservedMinutes: runtimeMinutes + SCREENING_BUFFER_MINUTES,
+    screeningBufferMinutes,
+    commercialBufferMinutes,
+    reservedMinutes:
+      runtimeMinutes + screeningBufferMinutes + commercialBufferMinutes,
     endsAt,
   };
 }
@@ -203,11 +256,11 @@ function validateShowtimeInput({ showDate, startTime, runtimeMinutes }) {
 module.exports = {
   BUSINESS_TIME_ZONE,
   SCHEDULING_WINDOW_DAYS,
-  SCREENING_BUFFER_MINUTES,
   getBusinessDate,
   getSchedulingDateRange,
   validateShowtimeDate,
   validateStartTime,
+  getShowtimeBufferRules,
   calculateEndDateTime,
   validateShowtimeInput,
 };

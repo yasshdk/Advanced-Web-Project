@@ -460,11 +460,6 @@ export default function CashierSeatSelector({
         return previous.filter((seat) => seat !== seatNumber);
       }
 
-      if (previous.length >= 6) {
-        setValidationError("A maximum of 6 seats is allowed.");
-        return previous;
-      }
-
       return [...previous, seatNumber].sort((a, b) => a - b);
     });
   }

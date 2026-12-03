@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from "react";
 import AdminNavigation from "./AdminNavigation";
 import "./AdminShowtimeScheduler.css";
+import AdminMasterScheduler from "./AdminMasterTimeLine";
 
 // Import the separate reusable pagination component.
 import Pagination from "../Pagination";
@@ -24,6 +25,7 @@ import {
   fetchSchedulingMovies,
   fetchSchedulingAuditoriums,
   fetchAdminShowtimeCalendar,
+  fetchEligibleEarlyPrivateScreeningRequests,
   createAdminShowtime,
   deleteAdminShowtime,
 } from "../../../services/api";
@@ -84,6 +86,20 @@ export default function AdminShowtimeScheduler() {
 
   // Display a maximum of five showtimes on each page.
   const showtimesPerPage = 5;
+  // Controls whether the Master Time Line is expanded.
+  const [showMasterTimeline, setShowMasterTimeline] = useState(false);
+
+  // Remembers whether the timeline has been opened before.
+  const [hasOpenedMasterTimeline, setHasOpenedMasterTimeline] = useState(false);
+
+  const [eligibleEarlyRequests, setEligibleEarlyRequests] = useState([]);
+  const [
+    selectedPrivateScreeningRequestId,
+    setSelectedPrivateScreeningRequestId,
+  ] = useState("");
+
+  const [showSmartScheduleMessage, setShowSmartScheduleMessage] =
+    useState(false);
 
   // Load movies, auditoriums and showtimes from the backend.
   async function loadSchedulerData() {
@@ -92,11 +108,13 @@ export default function AdminShowtimeScheduler() {
 
     try {
       // Fetch all three sets of data at the same time.
-      const [movieData, auditoriumData, calendarData] = await Promise.all([
-        fetchSchedulingMovies(),
-        fetchSchedulingAuditoriums(),
-        fetchAdminShowtimeCalendar(),
-      ]);
+      const [movieData, auditoriumData, calendarData, earlyRequestData] =
+        await Promise.all([
+          fetchSchedulingMovies(),
+          fetchSchedulingAuditoriums(),
+          fetchAdminShowtimeCalendar(),
+          fetchEligibleEarlyPrivateScreeningRequests(),
+        ]);
 
       // Use empty arrays if the API does not return these properties.
       const loadedMovies = movieData.movies || [];
@@ -107,6 +125,7 @@ export default function AdminShowtimeScheduler() {
       setAuditoriums(loadedAuditoriums);
       setShowtimes(calendarData.showtimes || []);
       setDateRange(calendarData.dateRange || null);
+      setEligibleEarlyRequests(earlyRequestData.requests || []);
 
       // Keep the selected movie if it is still available.
       if (loadedMovies.length > 0) {
@@ -266,17 +285,28 @@ export default function AdminShowtimeScheduler() {
       return;
     }
 
+    // Check that a request is selected for private screenings.
+    if (isPrivate && !selectedPrivateScreeningRequestId) {
+      setError("Please select a paid early-date private screening request.");
+      return;
+    }
+
     // Indicate that the form is being submitted.
     setSubmitting(true);
 
     try {
       // Send the new showtime details to the backend.
+
       const result = await createAdminShowtime({
         movieId: Number(movieId),
         auditoriumId,
         showDate,
         startTime,
         isPrivate,
+        privateScreeningRequestId:
+          isPrivate && selectedPrivateScreeningRequestId
+            ? Number(selectedPrivateScreeningRequestId)
+            : null,
       });
       // Display the success message returned by the backend.
       setSuccess(result.message || "Showtime created successfully.");
@@ -354,6 +384,36 @@ export default function AdminShowtimeScheduler() {
     }
   }
 
+  const toggleMasterTimeline = () => {
+    setShowMasterTimeline((current) => !current);
+    setHasOpenedMasterTimeline(true);
+  };
+
+  const masterTimelineSection = (
+    <section className="master-timeline-section">
+      <button
+        type="button"
+        className="master-timeline-toggle"
+        onClick={toggleMasterTimeline}
+        aria-expanded={showMasterTimeline}
+        aria-controls="master-schedule-panel"
+      >
+        <span>Master Time Line</span>
+        <span>{showMasterTimeline ? "Hide ▲" : "Show ▼"}</span>
+      </button>
+
+      {hasOpenedMasterTimeline && (
+        <div
+          id="master-schedule-panel"
+          className="master-timeline-content"
+          hidden={!showMasterTimeline}
+        >
+          <AdminMasterScheduler embedded />
+        </div>
+      )}
+    </section>
+  );
+
   // Display a loading message while the scheduler data is being fetched.
   if (loading) {
     return (
@@ -362,6 +422,7 @@ export default function AdminShowtimeScheduler() {
 
         <main className="admin-page-content">
           <h1 className="page-title admin-title">Schedule Showtimes</h1>
+          {masterTimelineSection}
 
           <div className="state-message">Loading showtime scheduler...</div>
         </main>
@@ -376,6 +437,8 @@ export default function AdminShowtimeScheduler() {
 
       <main className="admin-page-content">
         <h1 className="page-title admin-title">Schedule Showtimes</h1>
+
+        {masterTimelineSection}
 
         <p className="page-subtitle">
           Schedule public movie screenings during the next 14 days. Corporate
@@ -417,7 +480,21 @@ export default function AdminShowtimeScheduler() {
             {/* LEFT COLUMN: Create a new showtime. */}
             <div className="scheduler-create-column">
               <section className="card-panel scheduler-panel">
-                <h2 className="scheduler-heading">Create a Showtime</h2>
+                <div className="scheduler-title-row">
+                  <h2 className="scheduler-heading">Create a Showtime</h2>
+
+                  <button
+                    type="button"
+                    className="smart-auto-schedule-button"
+                    onClick={() => setShowSmartScheduleMessage(true)}
+                  >
+                    ✦ AI Smart Auto Schedule
+                  </button>
+                </div>
+
+                {showSmartScheduleMessage && (
+                  <p className="smart-auto-schedule-message">Coming Soon</p>
+                )}
 
                 <form onSubmit={handleSubmit}>
                   {/* Movie selection field. */}
@@ -499,10 +576,46 @@ export default function AdminShowtimeScheduler() {
                       id="scheduler-private"
                       type="checkbox"
                       checked={isPrivate}
-                      onChange={(event) => setIsPrivate(event.target.checked)}
+                      onChange={(event) => {
+                        setIsPrivate(event.target.checked);
+                        setSelectedPrivateScreeningRequestId("");
+                      }}
                     />
                     <label htmlFor="scheduler-private">Private screening</label>
                   </div>
+
+                  {isPrivate && (
+                    <div className="scheduler-field">
+                      <label htmlFor="scheduler-private-request">
+                        Select paid early-date request
+                      </label>
+
+                      <select
+                        id="scheduler-private-request"
+                        value={selectedPrivateScreeningRequestId}
+                        onChange={(event) =>
+                          setSelectedPrivateScreeningRequestId(
+                            event.target.value,
+                          )
+                        }
+                        required
+                      >
+                        <option value="">Choose a request</option>
+
+                        {eligibleEarlyRequests.map((request) => (
+                          <option key={request.id} value={request.id}>
+                            #{request.id} – {request.company_name} –{" "}
+                            {request.requested_movie_title} –{" "}
+                            {request.screening_date} {request.screening_time}
+                          </option>
+                        ))}
+                      </select>
+
+                      {eligibleEarlyRequests.length === 0 && (
+                        <p>No paid early-date requests are available.</p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Display the selected movie's ticket price information. */}
                   {selectedMovie && selectedPrice && (

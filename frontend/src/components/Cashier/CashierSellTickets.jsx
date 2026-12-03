@@ -550,6 +550,7 @@ export default function CashierSellTickets() {
                       showtime={selectedShowtime}
                       onBack={handleBackFromSeats}
                       onSelectSeat={handleSeatsSelected}
+                      isCashier={true}
                     />
                   </>
                 )}

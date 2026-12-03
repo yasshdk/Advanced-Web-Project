@@ -125,8 +125,11 @@ module.exports = function (pool) {
    *     description: >
    *       Temporarily reserves selected seats for a registered user or guest.
    *       Holds expire after 3 minutes. Adding more seats does not reset
-   *       the original expiration time. A maximum of 6 seats can be held
-   *       per showtime. Seat 11 is reserved for staff and cannot be selected.
+   *       the original expiration time.
+   *       Regular customers can hold a maximum of 6 seats per showtime.
+   *       Cashiers and admins are exempt from this limit and can hold
+   *       any number of available seats.
+   *       Seat 11 is reserved for staff and cannot be selected.
    *     tags:
    *       - Bookings
    *     security:
@@ -147,7 +150,6 @@ module.exports = function (pool) {
    *               seatNumbers:
    *                 type: array
    *                 minItems: 1
-   *                 maxItems: 6
    *                 uniqueItems: true
    *                 items:
    *                   type: integer
@@ -158,14 +160,17 @@ module.exports = function (pool) {
    *                 description: Optional guest customer email.
    *     responses:
    *       201:
-   *         description: Seats successfully held for 3 minutes
+   *         description: Seats successfully held for 3 minutes.
    *       400:
-   *         description: Invalid seat selection or booking rules violated
+   *         description: Invalid seat selection or booking rules violated.
+   *       404:
+   *         description: Showtime not found.
    *       409:
-   *         description: One or more seats are unavailable
+   *         description: One or more seats are unavailable.
    *       500:
-   *         description: Internal server error
+   *         description: Internal server error.
    */
+
   router.post("/hold", requireBookingIdentity, async (req, res) => {
     const { showtimeId } = req.body;
     const userId = req.session.userId || null;
@@ -194,13 +199,23 @@ module.exports = function (pool) {
     try {
       client = await pool.connect();
       await client.query("BEGIN");
-      const maxSeatsPerBooking = await getMaxSeatsPerBooking(client);
 
-      if (seatNumbers.length > maxSeatsPerBooking) {
-        await client.query("ROLLBACK");
-        return res.status(400).json({
-          message: `You can hold a maximum of ${maxSeatsPerBooking} seats per showtime.`,
-        });
+      const userRole = String(req.session?.role || "").toLowerCase();
+      const isCashierOrAdmin = ["cashier", "admin"].includes(userRole);
+
+      let maxSeatsPerBooking = null;
+
+      // Only regular customers have the configured seat limit.
+      if (!isCashierOrAdmin) {
+        maxSeatsPerBooking = await getMaxSeatsPerBooking(client);
+
+        if (seatNumbers.length > maxSeatsPerBooking) {
+          await client.query("ROLLBACK");
+
+          return res.status(400).json({
+            message: `You can hold a maximum of ${maxSeatsPerBooking} seats per showtime.`,
+          });
+        }
       }
 
       const showtime = await client.query(
@@ -242,8 +257,9 @@ module.exports = function (pool) {
       // Combine existing holds with newly requested seats.
       const allUserSeats = new Set([...existingSeatNumbers, ...seatNumbers]);
 
-      // Enforce the six-seat limit across this user's active holds.
-      if (allUserSeats.size > maxSeatsPerBooking) {
+      // Enforce the configured limit across all active holds for customers.
+      // Cashiers and admins are exempt from this limit.
+      if (!isCashierOrAdmin && allUserSeats.size > maxSeatsPerBooking) {
         await client.query("ROLLBACK");
 
         return res.status(400).json({
@@ -319,7 +335,10 @@ module.exports = function (pool) {
       }
 
       // Apply the shared orphan-seat rule from BookingRules.js.
-      if (hasOrphanSeatViolation(capacity, occupiedSeats, [...allUserSeats])) {
+      if (
+        !isCashierOrAdmin &&
+        hasOrphanSeatViolation(capacity, occupiedSeats, [...allUserSeats])
+      ) {
         await client.query("ROLLBACK");
 
         return res.status(400).json({
@@ -1084,12 +1103,28 @@ module.exports = function (pool) {
         throw error;
       }
 
+      // Remove this cashier's own temporary holds for the selected seats.
+      // The showtime lock ensures another hold request cannot race this sale.
+      await client.query(
+        `DELETE FROM public.bookings
+   WHERE showtime_id = $1
+     AND seat_number = ANY($2::int[])
+     AND user_id = $3
+     AND status = 'reserved'
+     AND reservation_group_id IS NULL
+     AND payment_id IS NULL`,
+        [showtimeId, seatNumbers, req.session.userId],
+      );
       // Check seat availability inside the transaction.
       await validateSeatsForShowtime(
         client,
         showtimeId,
         seatNumbers,
         emailToUse,
+        null,
+        0,
+        null,
+        { cashier: true },
       );
 
       const showtime = showtimeResult.rows[0];

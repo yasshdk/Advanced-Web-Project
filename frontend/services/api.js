@@ -268,12 +268,31 @@ export async function fetchAdminDashboard() {
   return readApiResponse(response, "Failed to fetch admin data");
 }
 
+export async function fetchAdminRevenue() {
+  const response = await fetch(`${API_BASE_URL}/api/admin/revenue`, {
+    credentials: "include",
+  });
+
+  return readApiResponse(response, "Failed to fetch revenue data");
+}
+
 export async function fetchCashierDashboard() {
   const response = await fetch(`${API_BASE_URL}/api/cashier/dashboard`, {
     credentials: "include",
   });
 
   return readApiResponse(response, "Failed to fetch cashier data");
+}
+//googlesheets analytics
+export async function fetchAdminEmailEvents(page = 1, limit = 10) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/admin/email-events?page=${page}&limit=${limit}`,
+    {
+      credentials: "include",
+    },
+  );
+
+  return readApiResponse(response, "Failed to fetch email monitoring data");
 }
 
 // --------------------------------------------------
@@ -397,6 +416,7 @@ export async function createAdminShowtime({
   showDate,
   startTime,
   isPrivate = false,
+  privateScreeningRequestId = null,
 }) {
   const response = await fetch(`${API_BASE_URL}/api/showtimes/admin`, {
     method: "POST",
@@ -410,12 +430,12 @@ export async function createAdminShowtime({
       showDate,
       startTime,
       isPrivate,
+      privateScreeningRequestId,
     }),
   });
 
   return readApiResponse(response, "Failed to create showtime");
 }
-
 /**
  * Delete an existing showtime (Admin).
  *
@@ -476,20 +496,79 @@ export async function fetchAdminPrivateScreenings() {
   );
 }
 
+export async function fetchEligibleEarlyPrivateScreeningRequests() {
+  const response = await fetch(
+    `${API_BASE_URL}/api/private-screenings/admin/eligible-early-requests`,
+    { credentials: "include" },
+  );
+
+  return readApiResponse(
+    response,
+    "Failed to fetch eligible early private screening requests",
+  );
+}
+
 export async function updatePrivateScreeningStatus(id, updateData) {
   const response = await fetch(
     `${API_BASE_URL}/api/private-screenings/admin/requests/${id}/status`,
     {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify(updateData),
     },
   );
 
   return readApiResponse(response, "Failed to update private screening status");
+}
+
+export async function createPrivateScreeningInvoice(requestId, invoiceData) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/private-screenings/admin/requests/${requestId}/invoice`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(invoiceData),
+    },
+  );
+
+  return readApiResponse(response, "Failed to create invoice");
+}
+
+export async function fetchPrivateScreeningInvoice(requestId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/private-screenings/admin/requests/${requestId}/invoice`,
+    {
+      credentials: "include",
+    },
+  );
+
+  return readApiResponse(response, "Failed to fetch invoice");
+}
+
+export async function sendPrivateScreeningInvoice(invoiceId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/private-screenings/admin/invoices/${invoiceId}/send`,
+    {
+      method: "POST",
+      credentials: "include",
+    },
+  );
+
+  return readApiResponse(response, "Failed to send invoice");
+}
+
+export async function markPrivateScreeningInvoicePaid(invoiceId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/private-screenings/admin/invoices/${invoiceId}/paid`,
+    {
+      method: "POST",
+      credentials: "include",
+    },
+  );
+
+  return readApiResponse(response, "Failed to mark invoice as paid");
 }
 
 // --------------------------------------------------

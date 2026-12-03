@@ -106,7 +106,7 @@ export default function Header() {
         </Link>
 
         <Link to="/tickets" className="gold-nav-link" onClick={closeMenus}>
-          Tickets
+          Private screening
         </Link>
       </nav>
 

@@ -39,9 +39,13 @@ services:
       - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY}
       - SESSION_SECRET=my-super-secret-key-change-this
       #- CLIENT_URL=${CLIENT_URL}
+      - GOOGLE_SHEET_ID=${GOOGLE_SHEET_ID}
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/google-service-account.json
     command: node --inspect=0.0.0.0:9229 server.js
     depends_on:
       - postgres
+    volumes:
+      - ./google-service-account.json:/app/google-service-account.json:ro
 
   frontend:
     build: ./frontend

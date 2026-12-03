@@ -368,3 +368,123 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* Master Time Line section */
+.master-timeline-section {
+  margin-bottom: 24px;
+  min-width: 0;
+  width: 100%;
+}
+
+/* Expand/collapse button */
+.master-timeline-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 14px 18px;
+  border: 1px solid #343741;
+  border-radius: 8px;
+  background: #20232b;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.master-timeline-toggle:hover {
+  background: #292d38;
+}
+
+/* Timeline content */
+.master-timeline-content {
+  margin-top: 12px;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.master-timeline-content[hidden] {
+  display: none;
+}
+
+.smart-auto-schedule {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.smart-auto-schedule-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid #8b5cf6;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #312e81, #7c3aed);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.smart-auto-schedule-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 16px rgba(124, 58, 237, 0.3);
+}
+
+.smart-ai-icon {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.smart-auto-schedule-message {
+  margin: 12px 0 0;
+  text-align: center;
+  color: #7c3aed;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.scheduler-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.scheduler-title-row .scheduler-heading {
+  margin: 0;
+}
+
+.smart-auto-schedule-button {
+  padding: 9px 13px;
+  border: 1px solid #8b5cf6;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #312e81, #7c3aed);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.smart-auto-schedule-button:hover {
+  box-shadow: 0 3px 10px rgba(124, 58, 237, 0.3);
+}
+
+.smart-auto-schedule-message {
+  margin: -8px 0 15px;
+  color: #7c3aed;
+  font-size: 13px;
+  font-weight: 700;
+}

@@ -9,6 +9,7 @@ import MovieDetails from "./components/MovieDetails";
 import Success from "./components/Success";
 import LoginPage from "./components/auth/LoginPage";
 import AdminRoute from "./components/auth/AdminRoute";
+import ChatWidget from "./components/ChatWidget";
 
 import AdminDashboard from "./components/pages/AdminDashboard";
 import AdminMovieImport from "./components/pages/AdminMovieImport";
@@ -82,6 +83,8 @@ export default function App() {
           <Route path="others" element={<Ticketing />} />
         </Route>
       </Routes>
+      {/* Global chat widget */}
+      <ChatWidget />
     </BrowserRouter>
   );
 }

@@ -14,6 +14,13 @@ export default function PrivateScreeningConfirmation({
 
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
+  const cateringLabels = {
+    none: "No catering",
+    refreshments: "Basic refreshments – popcorn, sweets and soft drinks",
+    buffet: "Buffet – savoury and sweet food",
+    custom: "Custom catering",
+  };
+
   const handleConfirm = () => {
     if (!captchaToken) {
       setCaptchaMessage("Please complete the CAPTCHA verification.");
@@ -48,35 +55,58 @@ export default function PrivateScreeningConfirmation({
 
       <div className="card bg-dark text-light border-secondary p-4">
         <p>
-          <strong>Theater:</strong> {auditoriumName}
+          <strong>Location:</strong> {requestData.location}
         </p>
+
+        <p>
+          <strong>Auditorium:</strong> {auditoriumName}
+        </p>
+
         <p>
           <strong>Movie:</strong> {requestData.movieTitle}
         </p>
+
         <p>
-          <strong>Date:</strong> {requestData.preferredDate}
+          <strong>Preferred date:</strong>{" "}
+          {requestData.earlyDateRequested
+            ? "Earlier date requested – cinema will contact you"
+            : requestData.preferredDate}
         </p>
+
         <p>
-          <strong>Start time:</strong> {requestData.preferredStartTime}
+          <strong>Preferred start time:</strong>{" "}
+          {requestData.preferredStartTime === "00:00"
+            ? "00:00 (midnight)"
+            : requestData.preferredStartTime}
         </p>
+
         <p>
           <strong>Guests:</strong> {requestData.guestCount}
         </p>
+
         <p>
-          <strong>Company/group:</strong> {requestData.companyName}
+          <strong>Company / group:</strong> {requestData.companyName}
         </p>
+
+        <p>
+          <strong>Y-tunnus:</strong> {requestData.yTunnus}
+        </p>
+
         <p>
           <strong>Contact person:</strong> {requestData.contactPerson}
         </p>
+
         <p>
           <strong>Email:</strong> {requestData.email}
         </p>
+
         <p>
           <strong>Phone:</strong> {requestData.phone}
         </p>
+
         <p>
-          <strong>Refreshments:</strong>{" "}
-          {requestData.refreshments ? "Yes" : "No"}
+          <strong>Catering:</strong>{" "}
+          {cateringLabels[requestData.cateringType] || requestData.cateringType}
         </p>
 
         {requestData.additionalNotes && (
@@ -103,6 +133,9 @@ export default function PrivateScreeningConfirmation({
             }}
             onExpire={() => {
               setCaptchaToken("");
+              setCaptchaMessage(
+                "CAPTCHA expired. Please complete the verification again.",
+              );
             }}
             onError={() => {
               setCaptchaToken("");

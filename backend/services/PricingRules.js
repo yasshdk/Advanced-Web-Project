@@ -19,8 +19,9 @@ function calculateTicketPrice(originalPrice, increaseEnabled = false) {
   const originalCents = Math.round(parsedPrice * 100);
 
   const finalCents = increaseEnabled
-    ? Math.round((originalCents * (100 + PRICE_INCREASE_PERCENTAGE)) / 100)
-    : originalCents;
+    ? Math.ceil((originalCents * (100 + PRICE_INCREASE_PERCENTAGE)) / 10000) *
+      100
+    : Math.ceil(originalCents / 100) * 100;
 
   return {
     originalPrice: originalCents / 100,

@@ -117,3 +117,25 @@ TODO update the readme!!
 get stripe webhook key : docker compose logs --tail 50 stripe-cli
 
 https://dash.cloudflare.com/login?utm_source=chatgpt.com explaination https://dash.cloudflare.com/1de75ad39bc917fdefebd4c518c5f739/turnstile?utm_source=chatgpt.com
+
+Todo postgres functions SELECT
+routine_schema,
+routine_name,
+routine_type
+FROM information_schema.routines
+WHERE routine_schema = 'public'
+ORDER BY routine_name;
+
+Trigger
+SELECT
+trigger_name,
+event_object_table,
+action_timing,
+event_manipulation
+FROM information_schema.triggers
+WHERE trigger_schema = 'public';
+
+Read a function definition
+SELECT pg_get_functiondef(
+'public.set_showtime_end_time()'::regprocedure
+);

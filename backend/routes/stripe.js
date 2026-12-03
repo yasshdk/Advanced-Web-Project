@@ -13,6 +13,7 @@ const {
   calculateTicketPricing,
   calculateLoyaltyDiscount,
   getCheckoutHoldExpiration,
+  getLoyaltyDiscountPercentage,
 } = require("../services/BookingRules");
 
 const { validateSeatsForShowtime } = require("../models/bookingModel");
@@ -388,54 +389,67 @@ module.exports = (pool) => {
         }
 
         // Automatically use one loyalty reward for a registered
-        // customer booking a public screening.
-        if (loggedInUserId && showtime.screening_type === "public") {
-          // Atomically claim one reward.
-          // Concurrent checkouts cannot spend the same reward.
-          const rewardClaimResult = await client.query(
-            `UPDATE public.users
-     SET loyalty_rewards_available = loyalty_rewards_available - 1
-     WHERE id = $1
-       AND loyalty_rewards_available > 0
-     RETURNING id`,
-            [loggedInUserId],
-          );
+        // customer booking a public screening with at least one adult ticket.
+        if (
+          loggedInUserId &&
+          showtime.screening_type === "public" &&
+          pricing.adultCount > 0
+        ) {
+          // Read the discount percentage configured by the administrator.
+          const discountPercentage = await getLoyaltyDiscountPercentage(client);
 
-          if (rewardClaimResult.rowCount === 1) {
-            const reward = calculateLoyaltyDiscount(basePrice, 1);
-
-            loyaltyDiscountAmount = Math.min(
-              reward.discountAmount,
-              pricing.totalPrice,
+          // A 0% discount should not consume a loyalty reward.
+          if (discountPercentage > 0) {
+            // Atomically claim one reward.
+            // Concurrent checkouts cannot spend the same reward.
+            const rewardClaimResult = await client.query(
+              `UPDATE public.users
+       SET loyalty_rewards_available = loyalty_rewards_available - 1
+       WHERE id = $1
+         AND loyalty_rewards_available > 0
+       RETURNING id`,
+              [loggedInUserId],
             );
 
-            loyaltyRewardClaimed = reward.rewardUsed;
-
-            checkoutTotalPrice = Number(
-              (pricing.totalPrice - loyaltyDiscountAmount).toFixed(2),
-            );
-
-            // Mark every seat in this reservation group as having
-            // claimed one reward. The restoration code counts groups,
-            // not individual seats.
-            const markRewardResult = await client.query(
-              `UPDATE public.bookings
-              SET loyalty_reward_claimed = TRUE,
-              total_price = $1
-              WHERE reservation_group_id = $2
-              AND status = 'reserved'
-              RETURNING id`,
-              [checkoutTotalPrice, reservationGroupId],
-            );
-
-            if (markRewardResult.rowCount !== seatNumbers.length) {
-              throw new Error(
-                "Could not associate the loyalty reward with all reservations.",
+            if (rewardClaimResult.rowCount === 1) {
+              // One reward gives the configured percentage off one
+              // regular adult ticket.
+              const reward = calculateLoyaltyDiscount(
+                adultPricing.finalPrice,
+                1,
+                discountPercentage,
               );
+              loyaltyDiscountAmount = Math.min(
+                reward.discountAmount,
+                pricing.totalPrice,
+              );
+
+              loyaltyRewardClaimed = reward.rewardUsed;
+
+              checkoutTotalPrice = Number(
+                (pricing.totalPrice - loyaltyDiscountAmount).toFixed(2),
+              );
+
+              // Mark every seat in this reservation group as having
+              // claimed one reward. Restoration counts distinct groups.
+              const markRewardResult = await client.query(
+                `UPDATE public.bookings
+         SET loyalty_reward_claimed = TRUE,
+             total_price = $1
+         WHERE reservation_group_id = $2
+           AND status = 'reserved'
+         RETURNING id`,
+                [checkoutTotalPrice, reservationGroupId],
+              );
+
+              if (markRewardResult.rowCount !== seatNumbers.length) {
+                throw new Error(
+                  "Could not associate the loyalty reward with all reservations.",
+                );
+              }
             }
           }
         }
-
         if (checkoutTotalPrice === null) {
           checkoutTotalPrice = pricing.totalPrice;
         }

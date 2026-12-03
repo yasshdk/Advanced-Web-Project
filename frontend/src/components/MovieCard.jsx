@@ -175,7 +175,6 @@ export default function MovieCard({ movie, category }) {
             : "No description available."}
         </p>
 
-        {/* Ticket button */}
         {isUpcoming ? (
           <>
             <button
@@ -185,45 +184,22 @@ export default function MovieCard({ movie, category }) {
               disabled={savingReminder || reminderSaved}
               aria-label={`Set a reminder for ${movie.title}`}
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                width="14"
-                height="14"
-                style={{ marginRight: 5, verticalAlign: "-2px" }}
-                fill="currentColor"
-              >
-                <path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6-2-2v-4a5 5 0 0 0-4-4.9V4a1 1 0 1 0-2 0v1.1A5 5 0 0 0 7 10v4l-2 2v2h14Z" />
-              </svg>
               {savingReminder
                 ? "SAVING..."
                 : reminderSaved
                   ? "REMINDER SET"
                   : "REMIND ME"}
             </button>
+
             {reminderMessage && (
-              <small
-                role="status"
-                style={{
-                  display: "block",
-                  marginTop: 8,
-                  padding: "6px 8px",
-                  borderLeft: "2px solid #ffc700",
-                  borderRadius: 4,
-                  background: "rgba(65, 0, 0, 0.75)",
-                  color: "#ffc700",
-                  fontSize: "0.75rem",
-                  fontWeight: 600,
-                  lineHeight: 1.4,
-                }}
-              >
+              <small role="status" aria-live="polite">
                 {reminderMessage}
               </small>
             )}
           </>
         ) : (
           <Link to={`/movies/${movie.id}`} className="movie-grid-ticket-button">
-            BUY TICKET
+            GET TICKET
           </Link>
         )}
       </div>
