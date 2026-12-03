@@ -50,18 +50,31 @@ function calculateTicketPricing(
 
   const childDiscount = Number(businessRules.childDiscount ?? 50);
 
-  const normalizedTotalSeats = Math.max(1, totalSeats);
+  if (!Number.isFinite(ticketPrice) || ticketPrice <= 0) {
+    throw new Error("Invalid ticket price.");
+  }
+
+  if (
+    !Number.isFinite(childDiscount) ||
+    childDiscount < 0 ||
+    childDiscount > 100
+  ) {
+    throw new Error("Invalid child discount.");
+  }
+
+  const normalizedTotalSeats = Math.max(1, Number(totalSeats));
   const normalizedChildCount = Math.max(
     0,
-    Math.min(childCount, normalizedTotalSeats),
+    Math.min(Number(childCount), normalizedTotalSeats),
   );
+
   const adultCount = normalizedTotalSeats - normalizedChildCount;
 
   const adultTotal = adultCount * ticketPrice;
   const childPrice = ticketPrice * (1 - childDiscount / 100);
   const childTotal = normalizedChildCount * childPrice;
 
-  const totalPrice = Number((adultTotal + childTotal).toFixed(2));
+  const totalPrice = Math.ceil(adultTotal + childTotal);
 
   return {
     adultCount,
@@ -69,21 +82,23 @@ function calculateTicketPricing(
     totalPrice,
   };
 }
-
 /**
  * Calculates the automatic loyalty reward discount.
- * One reward gives 50% off one regular adult ticket.
+ * One reward gives a configurable percentage off one regular adult ticket.
  *
  * @param {number} regularAdultTicketPrice
  * @param {number} availableRewards
+ * @param {number} discountPercentage
  * @returns {{ discountAmount: number, rewardUsed: boolean }}
  */
 function calculateLoyaltyDiscount(
   regularAdultTicketPrice,
   availableRewards = 0,
+  discountPercentage = 50,
 ) {
   const ticketPrice = Number(regularAdultTicketPrice);
   const rewards = Number(availableRewards);
+  const discount = Number(discountPercentage);
 
   if (!Number.isFinite(ticketPrice) || ticketPrice <= 0) {
     return { discountAmount: 0, rewardUsed: false };
@@ -93,10 +108,70 @@ function calculateLoyaltyDiscount(
     return { discountAmount: 0, rewardUsed: false };
   }
 
+  if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
+    throw new Error("Invalid loyalty discount percentage.");
+  }
+
   return {
-    discountAmount: Number((ticketPrice * 0.5).toFixed(2)),
+    discountAmount: Number((ticketPrice * (discount / 100)).toFixed(2)),
     rewardUsed: true,
   };
+}
+
+/**
+ * Gets the loyalty discount percentage from business rules.
+ *
+ * @param {Object} client - PostgreSQL pool or transaction client.
+ * @returns {Promise<number>}
+ */
+async function getLoyaltyDiscountPercentage(client) {
+  const result = await client.query(
+    `SELECT loyalty_discount_percentage
+     FROM public.business_rules
+     WHERE id = 1`,
+  );
+
+  if (result.rowCount !== 1) {
+    throw new Error("Booking rules not found.");
+  }
+
+  const discountPercentage = Number(result.rows[0].loyalty_discount_percentage);
+
+  if (
+    !Number.isFinite(discountPercentage) ||
+    discountPercentage < 0 ||
+    discountPercentage > 100
+  ) {
+    throw new Error("Invalid loyalty discount percentage setting.");
+  }
+
+  return discountPercentage;
+}
+
+/**
+ * Gets the loyalty reward count from business rules.
+ *
+ * @param {Object} client - PostgreSQL pool or transaction client.
+ * @returns {Promise<number>}
+ */
+async function getLoyaltyRewardCount(client) {
+  const result = await client.query(
+    `SELECT loyalty_reward_count
+     FROM public.business_rules
+     WHERE id = 1`,
+  );
+
+  if (result.rowCount !== 1) {
+    throw new Error("Booking rules not found.");
+  }
+
+  const rewardCount = Number(result.rows[0].loyalty_reward_count);
+
+  if (!Number.isInteger(rewardCount) || rewardCount < 1) {
+    throw new Error("Invalid loyalty reward count setting.");
+  }
+
+  return rewardCount;
 }
 
 /**
@@ -374,6 +449,8 @@ module.exports = {
   validateSeatSelection,
   calculateTicketPricing,
   calculateLoyaltyDiscount,
+  getLoyaltyDiscountPercentage,
+  getLoyaltyRewardCount,
   validateReservationTiming,
   getRowSeats,
   hasOrphanSeatViolation,

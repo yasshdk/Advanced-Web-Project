@@ -137,6 +137,7 @@ export default function SeatSelection({
   onBack,
   onSelectSeat,
   currentUserEmail,
+  isCashier = false,
 }) {
   const [confirmedSeats, setConfirmedSeats] = useState([]);
   const [reservedSeats, setReservedSeats] = useState([]);
@@ -326,7 +327,10 @@ export default function SeatSelection({
           ...Array.from({ length: totalRows }, (_, i) => i),
         ].find((rIdx) => getRowSeats(rIdx).includes(seatNumber));
 
-        if (hasOrphanSeatViolation(updatedSelectedSeats, [affectedRowIndex])) {
+        if (
+          !isCashier &&
+          hasOrphanSeatViolation(updatedSelectedSeats, [affectedRowIndex])
+        ) {
           setValidationError(
             "Please do not leave a single empty seat between your selection and another seat or the aisle.",
           );
@@ -353,7 +357,7 @@ export default function SeatSelection({
         return;
       }
 
-      if (selectedSeats.length >= 6) {
+      if (!isCashier && selectedSeats.length >= 6) {
         setValidationError(
           "You can select a maximum of 6 seats per transaction.",
         );
@@ -362,7 +366,7 @@ export default function SeatSelection({
 
       const updatedSelectedSeats = [...selectedSeats, seatNumber];
 
-      if (hasOrphanSeatViolation(updatedSelectedSeats)) {
+      if (!isCashier && hasOrphanSeatViolation(updatedSelectedSeats)) {
         setValidationError(
           "Please do not leave a single empty seat between your selection and another seat or the aisle.",
         );
@@ -393,7 +397,7 @@ export default function SeatSelection({
   const confirmBooking = async () => {
     if (selectedSeats.length === 0) return;
 
-    if (hasOrphanSeatViolation(selectedSeats)) {
+    if (!isCashier && hasOrphanSeatViolation(selectedSeats)) {
       setValidationError(
         "Please do not leave a single empty seat between your selection and another seat or the aisle.",
       );
@@ -461,10 +465,13 @@ export default function SeatSelection({
   };
 
   return (
-    <div className="p-4 rounded shadow border border-danger my-4 text-light animate-fade-in seat-selection-container">
-      <div className="d-flex justify-content-between align-items-center mb-3 border-bottom border-danger pb-2">
+    <div className="p-4 rounded shadow my-4 text-light animate-fade-in seat-selection-container">
+      <div
+        className="d-flex justify-content-between align-items-center mb-3 pb-2"
+        style={{ borderBottom: "1px solid #ffc700" }}
+      >
         <h4 className="m-0">
-          🎟️ Seat Reservation (Up to 6):{" "}
+          🎟️ {isCashier ? "Seat Selection" : "Seat Reservation (Up to 6)"}:{" "}
           <span className="text-warning">{showtime.auditorium_name}</span>
         </h4>
         <button className="btn btn-outline-light btn-sm" onClick={onBack}>
@@ -473,9 +480,10 @@ export default function SeatSelection({
       </div>
 
       <p className="text-white fw-bold mb-4">
-        📅 {formatShowtimeDateTime(showtime.show_date, showtime.start_time)}
+        {formatShowtimeDateTime(showtime.show_date, showtime.start_time)}
         <span className="ms-3 badge bg-secondary">
-          Selected: {selectedSeats.length} / 6
+          Selected: {selectedSeats.length}
+          {!isCashier ? " / 6" : ""}
         </span>
       </p>
 
@@ -656,8 +664,8 @@ export default function SeatSelection({
                     const isUserOwned = userOwnedSeats.includes(currentSeatNum);
                     const isSelected = selectedSeats.includes(currentSeatNum);
 
-                    let seatColor = "#198754";
-                    let textColor = "#ffffff";
+                    let seatColor = "#718078";
+                    let textColor = "#111111";
 
                     if (isConfirmed) {
                       seatColor = "#dc3545"; // Bright Red for Confirmed/Sold & Staff #11
@@ -791,7 +799,8 @@ export default function SeatSelection({
           </span>
           <span className="d-flex align-items-center gap-1">
             <CinemaSeatIcon label="" colorHex="#ffc107" /> Selected (
-            {selectedSeats.length}/6)
+            {selectedSeats.length}
+            {!isCashier ? "/6" : ""}
           </span>
           <span className="d-flex align-items-center gap-1">
             <CinemaSeatIcon label="♿" colorHex="#0dcaf0" textColorHex="#000" />{" "}
