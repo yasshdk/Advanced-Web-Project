@@ -10,8 +10,10 @@ const {
   deleteExpiredStripeReservations,
   deleteFailedStripeReservations,
 } = require("../models/bookingModel");
+const { getLoyaltyRewardCount } = require("../services/BookingRules");
 
 const { sendBookingConfirmationEmail } = require("../services/emailService");
+const { logPaymentEvent } = require("../services/paymentsEvents");
 
 module.exports = (pool) => {
   const router = express.Router();
@@ -89,6 +91,16 @@ module.exports = (pool) => {
 
     const amount = session.amount_total / 100;
     const currency = session.currency || "eur";
+    await logPaymentEvent({
+      stripeEventId: eventSession._stripeEventId,
+      bookingId: session.metadata?.reservationGroupId,
+      customerEmail,
+      amount,
+      currency,
+      paymentStatus: "Paid",
+      transactionId: paymentIntentId,
+      details: `Checkout Session: ${session.id}`,
+    });
 
     const client = await pool.connect();
 
@@ -171,6 +183,18 @@ module.exports = (pool) => {
 
       if (allAlreadyConfirmed) {
         await client.query("COMMIT");
+
+        await logPaymentEvent({
+          stripeEventId: eventSession._stripeEventId,
+          bookingId: reservationGroupId,
+          customerEmail,
+          amount,
+          currency,
+          paymentStatus: "Paid",
+          transactionId: paymentIntentId,
+          details: `Checkout Session: ${session.id}`,
+        });
+
         return;
       }
 
@@ -222,16 +246,19 @@ module.exports = (pool) => {
       if (isEligibleForLoyalty) {
         const ticketCount = confirmedReservations.length;
 
+        // Retrieve the number of tickets required to earn one loyalty reward.
+        const loyaltyRewardCount = await getLoyaltyRewardCount(client);
+
         const loyaltyResult = await client.query(
           `UPDATE public.users
-           SET
-             loyalty_rewards_available =
-               loyalty_rewards_available +
-               FLOOR((loyalty_ticket_count + $2)::numeric / 10)::int,
-             loyalty_ticket_count =
-               MOD(loyalty_ticket_count + $2, 10)
-           WHERE id = $1`,
-          [userId, ticketCount],
+     SET
+       loyalty_rewards_available =
+         loyalty_rewards_available +
+         FLOOR((loyalty_ticket_count + $2)::numeric / $3)::int,
+       loyalty_ticket_count =
+         MOD(loyalty_ticket_count + $2, $3)
+     WHERE id = $1`,
+          [userId, ticketCount, loyaltyRewardCount],
         );
 
         if (loyaltyResult.rowCount !== 1) {
@@ -272,6 +299,16 @@ module.exports = (pool) => {
     }
 
     const reservationGroupId = session.metadata?.reservationGroupId;
+    const customerEmail =
+      session.customer_details?.email || session.customer_email || "";
+
+    const paymentIntentId =
+      typeof session.payment_intent === "string"
+        ? session.payment_intent
+        : session.payment_intent?.id;
+
+    const amount = (session.amount_total || 0) / 100;
+    const currency = session.currency || "eur";
 
     if (!reservationGroupId) {
       console.warn(
@@ -283,6 +320,17 @@ module.exports = (pool) => {
     let deletedReservations = [];
 
     if (eventType === "checkout.session.expired") {
+      await logPaymentEvent({
+        stripeEventId: eventSession._stripeEventId,
+        bookingId: reservationGroupId,
+        customerEmail,
+        amount,
+        currency,
+        paymentStatus: "Expired",
+        transactionId: paymentIntentId || "",
+        details: `Checkout Session: ${session.id}`,
+      });
+
       if (session.status !== "expired") {
         console.log(
           `Checkout Session ${session.id} is not confirmed expired. Reservations will be kept.`,
@@ -296,6 +344,17 @@ module.exports = (pool) => {
         session.id,
       );
     } else if (eventType === "checkout.session.async_payment_failed") {
+      await logPaymentEvent({
+        stripeEventId: eventSession._stripeEventId,
+        bookingId: reservationGroupId,
+        customerEmail,
+        amount,
+        currency,
+        paymentStatus: "Failed",
+        transactionId: paymentIntentId || "",
+        failureReason: "Stripe asynchronous payment failed",
+        details: `Checkout Session: ${session.id}`,
+      });
       deletedReservations = await deleteFailedStripeReservations(
         pool,
         reservationGroupId,
@@ -380,16 +439,28 @@ module.exports = (pool) => {
 
       switch (event.type) {
         case "checkout.session.completed":
-          await handleSuccessfulPayment(session);
+          await handleSuccessfulPayment({
+            ...session,
+            _stripeEventId: event.id,
+          });
           break;
 
         case "checkout.session.async_payment_succeeded":
-          await handleSuccessfulPayment(session);
+          await handleSuccessfulPayment({
+            ...session,
+            _stripeEventId: event.id,
+          });
           break;
 
         case "checkout.session.expired":
         case "checkout.session.async_payment_failed":
-          await handleUnsuccessfulPayment(session, event.type);
+          await handleUnsuccessfulPayment(
+            {
+              ...session,
+              _stripeEventId: event.id,
+            },
+            event.type,
+          );
           break;
 
         default:

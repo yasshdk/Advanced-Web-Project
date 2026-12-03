@@ -194,9 +194,6 @@ async function getBookingCountByEmail(pool, showtimeId, customerEmail) {
   return result.rows[0]?.count || 0;
 }
 
-/**
- * Validate a multi-seat booking request against live database state.
- */
 async function validateSeatsForShowtime(
   pool,
   showtimeId,
@@ -205,6 +202,7 @@ async function validateSeatsForShowtime(
   userId = null,
   existingUnpaidReservationsCount = 0,
   guestSessionId = null,
+  options = {},
 ) {
   const capacity = await getShowtimeCapacity(pool, showtimeId);
 
@@ -214,6 +212,34 @@ async function validateSeatsForShowtime(
     userId,
     guestSessionId,
   );
+
+  if (options.cashier) {
+    // Cashiers can sell any number of available seats.
+    // Validate each seat, but do not apply the customer six-seat limit.
+    for (const seat of seatNumbers) {
+      validateSeatSelection(seat);
+    }
+
+    const invalidSeats = seatNumbers.filter(
+      (seat) => seat > Number(capacity) + 11,
+    );
+
+    if (invalidSeats.length > 0) {
+      throw new Error(`Invalid seat number(s): ${invalidSeats.join(", ")}.`);
+    }
+
+    const unavailableSeats = seatNumbers.filter(
+      (seat) => bookedSeats.includes(seat) || seat === 11,
+    );
+
+    if (unavailableSeats.length > 0) {
+      throw new Error(
+        `These seats are unavailable: ${unavailableSeats.join(", ")}.`,
+      );
+    }
+
+    return;
+  }
 
   const existingEmailBookingsCount = await getBookingCountByEmail(
     pool,

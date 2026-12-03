@@ -161,7 +161,7 @@ function generateFourteenDays(startingDate) {
 // MAIN ADMIN MASTER SCHEDULE COMPONENT
 // --------------------------------------------------
 
-export default function AdminMasterScheduler() {
+export default function AdminMasterScheduler({ embedded = false }) {
   // ------------------------------------------------
   // STATE VARIABLES
   // ------------------------------------------------
@@ -354,19 +354,39 @@ export default function AdminMasterScheduler() {
   // CREATE THE MAIN 14-DAY TIMETABLE
   // ------------------------------------------------
 
-  // This is the important part that fixes the one-day problem.
-  // The date array is always generated with exactly 14 dates.
   const dates = useMemo(() => {
-    // Use the selected date as the first day.
-    // The date picker therefore moves the 14-day window.
     const startingDate = getDatePart(selectedDate) || getTodayDate();
 
-    // Generate all 14 consecutive calendar dates.
-    const fourteenDays = generateFourteenDays(startingDate);
+    // Checkbox unchecked: show 14 days.
+    if (!showAllDates) {
+      return generateFourteenDays(startingDate);
+    }
 
-    // Return the complete array of 14 dates.
-    return fourteenDays;
-  }, [selectedDate]);
+    // Checkbox checked: show all dates through the last booking.
+    const eventDates = allEvents
+      .map((event) => event.date)
+      .filter((date) => date >= startingDate)
+      .sort();
+
+    const lastDate = eventDates[eventDates.length - 1];
+
+    if (!lastDate) return generateFourteenDays(startingDate);
+
+    const allDates = [];
+    const currentDate = new Date(`${startingDate}T12:00:00`);
+    const endDate = new Date(`${lastDate}T12:00:00`);
+
+    while (currentDate <= endDate) {
+      const year = currentDate.getFullYear();
+      const month = String(currentDate.getMonth() + 1).padStart(2, "0");
+      const day = String(currentDate.getDate()).padStart(2, "0");
+
+      allDates.push(`${year}-${month}-${day}`);
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
+
+    return allDates;
+  }, [selectedDate, showAllDates, allEvents]);
 
   // ------------------------------------------------
   // FILTER EVENTS TO THE 14-DAY PERIOD
@@ -457,14 +477,19 @@ export default function AdminMasterScheduler() {
   // PAGE DISPLAY
   // ------------------------------------------------
 
-  return (
-    // Main page wrapper.
-    <div className="admin-master-schedule">
-      {/* Display the existing admin navigation. */}
-      <AdminNavigation />
+  const PageContent = embedded ? "div" : "main";
 
-      {/* Page-specific styling. */}
-      <style>{`
+  return (
+    <div className={embedded ? "master-schedule-embedded" : "admin-page"}>
+      {!embedded && <AdminNavigation />}
+
+      <PageContent
+        className={`admin-master-schedule ${
+          embedded ? "embedded-master-schedule" : "admin-page-content"
+        }`}
+      >
+        {/* Page-specific styling. */}
+        <style>{`
 
         /* Prevent the page from expanding beyond its container. */
         .admin-master-schedule {
@@ -548,127 +573,129 @@ export default function AdminMasterScheduler() {
 
       `}</style>
 
-      {/* -------------------------------------------- */}
-      {/* PAGE HEADING */}
-      {/* -------------------------------------------- */}
+        {/* -------------------------------------------- */}
+        {/* PAGE HEADING */}
+        {/* -------------------------------------------- */}
 
-      <div style={{ marginBottom: 24 }}>
-        {/* Main page title. */}
-        <h2>Master Schedule</h2>
+        <div style={{ marginBottom: 24 }}>
+          {/* Main page title. */}
+          <h2>Master Schedule</h2>
 
-        {/* Brief description of the timetable. */}
-        <p className="ms-muted">
-          Two-week overview of public showtimes and private screenings.
-        </p>
-      </div>
-
-      {/* -------------------------------------------- */}
-      {/* LOADING MESSAGE */}
-      {/* -------------------------------------------- */}
-
-      {/* Display this while the API requests are running. */}
-      {loading && <div className="ms-panel">Loading master schedule...</div>}
-
-      {/* -------------------------------------------- */}
-      {/* ERROR MESSAGE */}
-      {/* -------------------------------------------- */}
-
-      {/* Display this if the backend requests fail. */}
-      {error && <div className="ms-error">{error}</div>}
-
-      {/* -------------------------------------------- */}
-      {/* MAIN SCHEDULE CONTENT */}
-      {/* -------------------------------------------- */}
-
-      {/* Show the schedule only after loading has finished successfully. */}
-      {!loading && !error && (
-        <>
-          {/* ------------------------------------------ */}
-          {/* STATISTICS */}
-          {/* ------------------------------------------ */}
-
-          <div className="row g-3 mb-4">
-            {/* Public showtimes statistic. */}
-            <div className="col-md-4">
-              <div className="ms-stat-card">
-                <div className="ms-muted">Public showtimes</div>
-
-                <div className="ms-stat-number" style={{ color: "#ffc700" }}>
-                  {publicCount}
-                </div>
-              </div>
-            </div>
-
-            {/* Private screenings statistic. */}
-            <div className="col-md-4">
-              <div className="ms-stat-card">
-                <div className="ms-muted">Private screenings</div>
-
-                <div className="ms-stat-number" style={{ color: "#ff7777" }}>
-                  {privateCount}
-                </div>
-              </div>
-            </div>
-
-            {/* Total events statistic. */}
-            <div className="col-md-4">
-              <div className="ms-stat-card">
-                <div className="ms-muted">Total scheduled events</div>
-
-                <div className="ms-stat-number">{totalCount}</div>
-              </div>
-            </div>
-          </div>
-
-          {/* ------------------------------------------ */}
-          {/* DATE AND DISPLAY CONTROLS */}
-          {/* ------------------------------------------ */}
-
-          <div className="ms-controls">
-            {/* Allow the administrator to choose the first day. */}
-            <label>
-              Select starting date:
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(event) => {
-                  setSelectedDate(event.target.value);
-                }}
-              />
-            </label>
-
-            {/* Toggle the additional daily timetable section. */}
-            <label>
-              <input
-                type="checkbox"
-                checked={showAllDates}
-                onChange={(event) => {
-                  setShowAllDates(event.target.checked);
-                }}
-              />
-              View all scheduled dates
-            </label>
-          </div>
-
-          {/* ------------------------------------------ */}
-          {/* 14-DAY TIMELINE */}
-          {/* ------------------------------------------ */}
-
-          {/* Show the number of dates being passed to the timeline. */}
+          {/* Brief description of the timetable. */}
           <p className="ms-muted">
-            Showing {dates.length} days: {dates[0]} to {dates[dates.length - 1]}
+            Two-week overview of public showtimes and private screenings.
           </p>
+        </div>
 
-          {/* Pass the COMPLETE 14-day array to MasterTimeline. */}
-          <MasterTimeline
-            dates={dates}
-            events={visibleEvents}
-            auditoriums={auditoriums}
-            selectedDate={selectedDate}
-            showAllDates={showAllDates}
-          />
-        </>
-      )}
+        {/* -------------------------------------------- */}
+        {/* LOADING MESSAGE */}
+        {/* -------------------------------------------- */}
+
+        {/* Display this while the API requests are running. */}
+        {loading && <div className="ms-panel">Loading master schedule...</div>}
+
+        {/* -------------------------------------------- */}
+        {/* ERROR MESSAGE */}
+        {/* -------------------------------------------- */}
+
+        {/* Display this if the backend requests fail. */}
+        {error && <div className="ms-error">{error}</div>}
+
+        {/* -------------------------------------------- */}
+        {/* MAIN SCHEDULE CONTENT */}
+        {/* -------------------------------------------- */}
+
+        {/* Show the schedule only after loading has finished successfully. */}
+        {!loading && !error && (
+          <>
+            {/* ------------------------------------------ */}
+            {/* STATISTICS */}
+            {/* ------------------------------------------ */}
+
+            <div className="row g-3 mb-4">
+              {/* Public showtimes statistic. */}
+              <div className="col-md-4">
+                <div className="ms-stat-card">
+                  <div className="ms-muted">Public showtimes</div>
+
+                  <div className="ms-stat-number" style={{ color: "#ffc700" }}>
+                    {publicCount}
+                  </div>
+                </div>
+              </div>
+
+              {/* Private screenings statistic. */}
+              <div className="col-md-4">
+                <div className="ms-stat-card">
+                  <div className="ms-muted">Private screenings</div>
+
+                  <div className="ms-stat-number" style={{ color: "#ff7777" }}>
+                    {privateCount}
+                  </div>
+                </div>
+              </div>
+
+              {/* Total events statistic. */}
+              <div className="col-md-4">
+                <div className="ms-stat-card">
+                  <div className="ms-muted">Total scheduled events</div>
+
+                  <div className="ms-stat-number">{totalCount}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* ------------------------------------------ */}
+            {/* DATE AND DISPLAY CONTROLS */}
+            {/* ------------------------------------------ */}
+
+            <div className="ms-controls">
+              {/* Allow the administrator to choose the first day. */}
+              <label>
+                Select starting date:
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(event) => {
+                    setSelectedDate(event.target.value);
+                  }}
+                />
+              </label>
+
+              {/* Toggle the additional daily timetable section. */}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showAllDates}
+                  onChange={(event) => {
+                    setShowAllDates(event.target.checked);
+                  }}
+                />
+                View all scheduled dates
+              </label>
+            </div>
+
+            {/* ------------------------------------------ */}
+            {/* 14-DAY TIMELINE */}
+            {/* ------------------------------------------ */}
+
+            {/* Show the number of dates being passed to the timeline. */}
+            <p className="ms-muted">
+              Showing {dates.length} days: {dates[0]} to{" "}
+              {dates[dates.length - 1]}
+            </p>
+
+            {/* Pass the COMPLETE 14-day array to MasterTimeline. */}
+            <MasterTimeline
+              dates={dates}
+              events={visibleEvents}
+              auditoriums={auditoriums}
+              selectedDate={selectedDate}
+              showAllDates={showAllDates}
+            />
+          </>
+        )}
+      </PageContent>
     </div>
   );
 }

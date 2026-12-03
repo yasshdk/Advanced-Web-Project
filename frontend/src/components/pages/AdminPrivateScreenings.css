@@ -1,0 +1,1194 @@
+/* -------------------------------------------------- */
+/* PRIVATE SCREENINGS PAGE                            */
+/* -------------------------------------------------- */
+
+.private-screenings-content {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1150px;
+  margin: 0 auto;
+  padding: 18px;
+}
+
+.private-screenings-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+  margin-bottom: 10px;
+}
+
+.private-screenings-toolbar strong {
+  color: #18334f;
+  font-size: 14px;
+}
+
+.private-screenings-toolbar span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+/* -------------------------------------------------- */
+/* REQUEST CARD LIST                                  */
+/* -------------------------------------------------- */
+
+.private-request-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.private-request-card {
+  overflow: hidden;
+
+  background: #fd7e14;
+  border: 1px solid #fd7e14;
+  background: #fff3cd;
+  box-shadow: 0 2px 8px rgba(20, 40, 60, 0.05);
+}
+
+.private-request-card.expanded {
+  background: #fd7e14;
+}
+
+/* -------------------------------------------------- */
+/* COLLAPSED CARD HEADER                              */
+/* -------------------------------------------------- */
+
+.private-card-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 15px;
+  border: none;
+  background: #fff3cd;
+  color: #856404;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.private-card-toggle:hover {
+  background: #ffedb5;
+}
+
+.private-card-summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.private-card-poster,
+.private-card-no-poster {
+  width: 38px;
+  height: 55px;
+  flex-shrink: 0;
+  border-radius: 4px;
+}
+
+.private-card-poster {
+  object-fit: cover;
+}
+
+.private-card-no-poster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8e6ae;
+  color: #856404;
+  font-size: 9px;
+  text-align: center;
+}
+
+.private-card-summary-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.private-card-number {
+  margin-bottom: 3px;
+  color: #856404;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.private-card-customer {
+  overflow: hidden;
+  color: #5f4800;
+  font-size: 14px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.private-card-movie {
+  overflow: hidden;
+  margin-top: 3px;
+  color: #856404;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.private-card-header-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.private-status-badge,
+.private-invoice-badge {
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.private-status-pending {
+  background: #fff2d6;
+  color: #8a5a00;
+}
+
+.private-status-approved {
+  background: #d1e7dd;
+  color: #176333;
+}
+
+.private-status-rejected {
+  background: #f8d7da;
+  color: #a12626;
+}
+
+.private-invoice-unsent {
+  background: #f8e6ae;
+  color: #856404;
+}
+
+.private-invoice-paid {
+  background: #d1e7dd;
+  color: #176333;
+}
+
+.private-card-chevron {
+  margin-left: 3px;
+  color: #856404;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* -------------------------------------------------- */
+/* EXPANDED REQUEST CONTENT                            */
+/* -------------------------------------------------- */
+
+.private-card-content {
+  padding: 13px 15px 15px;
+  border-top: 1px solid #ffeeba;
+  background: #fff3cd;
+}
+
+.private-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.private-info-section {
+  min-width: 0;
+}
+
+.private-section-heading {
+  margin: 0 0 9px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #856404;
+  color: #856404;
+  font-size: 13px;
+}
+
+.private-detail {
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.private-detail-label {
+  margin-bottom: 3px;
+  color: #856404;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.private-detail-value {
+  overflow-wrap: anywhere;
+  color: #5f4800;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* -------------------------------------------------- */
+/* MOVIE POSTER                                       */
+/* -------------------------------------------------- */
+
+.private-movie-display {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.private-detail-poster,
+.private-detail-no-poster {
+  width: 48px;
+  height: 70px;
+  flex-shrink: 0;
+  border-radius: 4px;
+}
+
+.private-detail-poster {
+  object-fit: cover;
+}
+
+.private-detail-no-poster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8e6ae;
+  color: #856404;
+  font-size: 10px;
+  text-align: center;
+}
+
+.private-movie-display strong {
+  color: #5f4800;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+/* -------------------------------------------------- */
+/* ORIGINAL CUSTOMER REQUEST                          */
+/* -------------------------------------------------- */
+
+.private-original-request {
+  margin-top: 8px;
+  padding: 9px;
+  border: 1px solid #ffeeba;
+  border-radius: 6px;
+  background: #fff8e5;
+}
+
+.private-original-heading {
+  margin-bottom: 7px;
+  color: #856404;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* -------------------------------------------------- */
+/* ADMIN DATE AND TIME SECTION                        */
+/* -------------------------------------------------- */
+
+.private-admin-date-section {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border: 1px solid #ffeeba;
+  border-radius: 7px;
+  background: #fff8e5;
+}
+
+.private-admin-date-section h3 {
+  margin: 0 0 5px;
+  color: #805800;
+  font-size: 13px;
+}
+
+.private-admin-date-section p {
+  margin: 0 0 9px;
+  color: #775b22;
+  font-size: 11px;
+}
+
+.private-date-input-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+/* -------------------------------------------------- */
+/* FORM INPUTS                                        */
+/* -------------------------------------------------- */
+
+.private-invoice-field {
+  display: block;
+  min-width: 0;
+}
+
+.private-invoice-field span {
+  display: block;
+  margin-bottom: 5px;
+  color: #536273;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.private-invoice-field input,
+.private-invoice-field select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ccd4dc;
+  border-radius: 6px;
+  background: #fff;
+  color: #243447;
+  font-size: 13px;
+}
+
+.private-invoice-field input:disabled,
+.private-invoice-field select:disabled {
+  background: #eee;
+  cursor: not-allowed;
+}
+
+/* -------------------------------------------------- */
+/* INVOICE SECTION                                    */
+/* -------------------------------------------------- */
+
+.private-invoice-section {
+  overflow: hidden;
+  margin-top: 12px;
+  border: 1px solid #dce3eb;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.private-invoice-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 10px 13px;
+  background: #f5f7fa;
+}
+
+.private-invoice-toolbar > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.private-invoice-toolbar strong {
+  color: #18334f;
+  font-size: 13px;
+}
+
+.private-invoice-toolbar span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.private-send-bill-button {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 5px;
+  background: #18334f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.private-invoice-details {
+  background: #fff;
+}
+
+.private-invoice-details summary {
+  padding: 10px 13px;
+  border-top: 1px solid #dce3eb;
+  color: #18334f;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.private-invoice-details summary:hover {
+  background: #f8f9fa;
+}
+
+.private-invoice-paper {
+  padding: 14px;
+  background: #fff;
+}
+
+/* -------------------------------------------------- */
+/* INVOICE HEADER                                     */
+/* -------------------------------------------------- */
+
+.private-invoice-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 17px;
+  border-radius: 6px;
+  background: #18334f;
+  color: #fff;
+}
+
+.private-invoice-brand {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.private-invoice-tagline {
+  margin-top: 4px;
+  font-size: 10px;
+  letter-spacing: 2px;
+  opacity: 0.8;
+}
+
+.private-invoice-heading {
+  text-align: right;
+}
+
+.private-invoice-heading div {
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.private-invoice-heading span {
+  font-size: 10px;
+}
+
+/* -------------------------------------------------- */
+/* INVOICE CUSTOMER AND SCREENING DETAILS             */
+/* -------------------------------------------------- */
+
+.private-invoice-customer {
+  margin-top: 14px;
+}
+
+.private-invoice-customer h4,
+.private-invoice-screening h4 {
+  margin: 0 0 9px;
+  color: #18334f;
+  font-size: 13px;
+}
+
+.private-invoice-screening {
+  margin-top: 10px;
+  padding: 11px;
+  border-radius: 7px;
+  background: #f5f7fa;
+}
+
+.private-invoice-details-heading {
+  margin: 15px 0 10px;
+  color: #18334f;
+  font-size: 13px;
+}
+
+/* -------------------------------------------------- */
+/* INVOICE INPUTS                                     */
+/* -------------------------------------------------- */
+
+.private-invoice-input-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.private-paid-message {
+  color: #176333;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* -------------------------------------------------- */
+/* INVOICE TOTAL                                      */
+/* -------------------------------------------------- */
+
+.private-invoice-total {
+  max-width: 420px;
+  margin-top: 14px;
+  margin-left: auto;
+  padding: 13px;
+  border: 1px solid #e0e5eb;
+  border-radius: 7px;
+  background: #f5f7fa;
+}
+
+.private-invoice-total > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+  color: #536273;
+  font-size: 13px;
+}
+
+.private-invoice-grand-total {
+  align-items: center;
+  margin-bottom: 0 !important;
+  padding-top: 11px;
+  border-top: 2px solid #18334f;
+  color: #18334f !important;
+}
+
+.private-invoice-grand-total strong:last-child {
+  font-size: 20px;
+}
+
+/* -------------------------------------------------- */
+/* PAYMENT DETAILS                                    */
+/* -------------------------------------------------- */
+
+.private-payment-details {
+  margin-top: 13px;
+  padding: 11px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.private-payment-details p {
+  margin: 5px 0;
+}
+
+.private-payment-details p:last-child {
+  margin-bottom: 0;
+}
+
+.private-invoice-notice {
+  margin-top: 11px;
+  margin-bottom: 0;
+  color: #7b8794;
+  font-size: 10px;
+}
+
+/* -------------------------------------------------- */
+/* REQUEST ACTION BUTTONS                             */
+/* -------------------------------------------------- */
+
+.private-request-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid #ffe5a0;
+}
+
+.private-decline-button,
+.private-confirm-button {
+  padding: 9px 16px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.private-decline-button {
+  border: 1px solid #dc3545;
+  background: #fff;
+  color: #dc3545;
+}
+
+.private-confirm-button {
+  border: none;
+  background: #198754;
+  color: #fff;
+}
+
+.private-decline-button:disabled,
+.private-confirm-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.private-approved-message,
+.private-rejected-message {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.private-approved-message {
+  color: #176333;
+}
+
+.private-rejected-message {
+  color: #a12626;
+}
+
+/* -------------------------------------------------- */
+/* PAGINATION                                         */
+/* -------------------------------------------------- */
+
+.private-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+  margin-bottom: 15px;
+}
+
+.private-pagination button {
+  padding: 8px 13px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  background: #fff;
+  color: #0d6efd;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.private-pagination button:hover:not(:disabled) {
+  background: #e9f2ff;
+}
+
+.private-pagination button:disabled {
+  background: #e9ecef;
+  color: #6c757d;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.private-pagination span {
+  color: #536273;
+  font-size: 12px;
+}
+
+/* -------------------------------------------------- */
+/* RESPONSIVE DESIGN                                  */
+/* -------------------------------------------------- */
+
+@media (max-width: 600px) {
+  .private-screenings-content {
+    padding: 12px;
+  }
+
+  .private-card-toggle {
+    align-items: flex-start;
+    padding: 10px;
+  }
+
+  .private-card-header-right {
+    gap: 4px;
+  }
+
+  .private-status-badge,
+  .private-invoice-badge {
+    padding: 4px 6px;
+    font-size: 8px;
+  }
+
+  .private-card-customer {
+    font-size: 12px;
+  }
+
+  .private-card-movie {
+    font-size: 10px;
+  }
+
+  .private-card-content {
+    padding: 11px;
+  }
+
+  .private-details-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .private-invoice-paper {
+    padding: 10px;
+  }
+
+  .private-invoice-header {
+    padding: 12px;
+  }
+
+  .private-invoice-brand {
+    font-size: 17px;
+  }
+
+  .private-invoice-heading div {
+    font-size: 18px;
+  }
+
+  .private-request-actions {
+    justify-content: stretch;
+  }
+
+  .private-request-actions button {
+    flex: 1;
+  }
+
+  .private-date-input-grid,
+  .private-invoice-input-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================
+   ADMIN PRIVATE SCREENINGS
+   ========================================= */
+
+.private-screenings-page {
+  width: 100%;
+}
+
+/* =========================================
+   REQUEST CARDS
+   Same yellow as AdminShowtimeScheduler warning-panel
+   ========================================= */
+
+.private-screening-card {
+  background-color: #fff3cd;
+  border: 1px solid #ffeeba;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  color: #000000;
+}
+
+/* Make all request-card text black */
+.private-screening-card,
+.private-screening-card * {
+  color: #000000;
+}
+
+/* =========================================
+   CARD SUMMARY / COLLAPSE BUTTON
+   ========================================= */
+
+.private-screening-card-summary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.private-screening-card-summary:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+}
+
+.private-screening-card-summary:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: -3px;
+}
+
+.private-screening-poster {
+  width: 65px;
+  height: 95px;
+  object-fit: cover;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.private-screening-summary-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.private-screening-summary-info h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.private-screening-summary-info p {
+  margin: 3px 0;
+  font-size: 14px;
+}
+
+.private-screening-summary-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.private-screening-expand-icon {
+  font-size: 22px;
+  font-weight: bold;
+}
+
+/* =========================================
+   INVOICE STATUS
+   ========================================= */
+
+.private-screening-invoice-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  background-color: #ffffff;
+  border: 1px solid #000000;
+}
+
+.private-screening-invoice-status.unsent {
+  background-color: #ffffff;
+}
+
+.private-screening-invoice-status.sent {
+  background-color: #dbeafe;
+}
+
+.private-screening-invoice-status.paid {
+  background-color: #dcfce7;
+}
+
+/* =========================================
+   EXPANDED REQUEST DETAILS
+   ========================================= */
+
+.private-screening-card-details {
+  padding: 18px;
+  border-top: 1px solid #ffeeba;
+}
+
+.private-screening-details-section {
+  margin-bottom: 20px;
+}
+
+.private-screening-details-section h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.private-screening-details-section p {
+  margin: 5px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   FORM FIELDS
+   ========================================= */
+
+.private-screening-card input,
+.private-screening-card select,
+.private-screening-card textarea {
+  color: #000000;
+  background-color: #ffffff;
+  border: 1px solid #777777;
+  border-radius: 5px;
+  padding: 8px 10px;
+  max-width: 100%;
+}
+
+.private-screening-card input:focus,
+.private-screening-card select:focus,
+.private-screening-card textarea:focus {
+  outline: 2px solid #000000;
+  outline-offset: 1px;
+}
+
+.private-screening-card label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 600;
+  color: #000000;
+}
+
+.private-screening-form-field {
+  margin-bottom: 14px;
+}
+
+.private-screening-form-field input,
+.private-screening-form-field select {
+  width: 100%;
+}
+
+/* =========================================
+   INVOICE PREVIEW TOGGLE
+   ========================================= */
+
+.private-screening-invoice-toggle {
+  width: 100%;
+  padding: 12px 14px;
+  margin: 12px 0;
+  background-color: #ffffff;
+  color: #000000;
+  border: 1px solid #777777;
+  border-radius: 6px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.private-screening-invoice-toggle:hover {
+  background-color: #f2f2f2;
+}
+
+/* =========================================
+   INVOICE PREVIEW
+   White background, black text
+   ========================================= */
+
+.private-screening-invoice {
+  background-color: #ffffff;
+  color: #000000;
+  border: 1px solid #cccccc;
+  border-radius: 8px;
+  padding: 24px;
+  margin-top: 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.private-screening-invoice,
+.private-screening-invoice * {
+  color: #000000;
+}
+
+.private-screening-invoice-header {
+  background-color: #ffffff;
+  border-bottom: 3px solid #111827;
+  padding-bottom: 15px;
+  margin-bottom: 20px;
+}
+
+.private-screening-invoice-header h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.private-screening-invoice-header p {
+  margin: 5px 0;
+  font-size: 13px;
+}
+
+.private-screening-invoice-title {
+  margin: 20px 0;
+  font-size: 21px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.private-screening-invoice-section {
+  margin-bottom: 18px;
+}
+
+.private-screening-invoice-section h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.private-screening-invoice-section p {
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+.private-screening-invoice-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 15px 0;
+}
+
+.private-screening-invoice-table th,
+.private-screening-invoice-table td {
+  border: 1px solid #cccccc;
+  padding: 10px;
+  text-align: left;
+  color: #000000;
+}
+
+.private-screening-invoice-table th {
+  background-color: #eeeeee;
+  font-weight: 700;
+}
+
+.private-screening-invoice-total {
+  text-align: right;
+  font-size: 18px;
+  font-weight: 800;
+  margin-top: 15px;
+}
+
+.private-screening-invoice-bank-details {
+  border-top: 1px solid #cccccc;
+  padding-top: 15px;
+  margin-top: 20px;
+}
+
+/* =========================================
+   REQUEST ACTION BUTTONS
+   ========================================= */
+
+.private-screening-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.private-screening-actions button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.private-screening-confirm-button {
+  background-color: #198754;
+  color: #ffffff !important;
+}
+
+.private-screening-decline-button {
+  background-color: #dc3545;
+  color: #ffffff !important;
+}
+
+.private-screening-send-bill-button {
+  background-color: #1d4ed8;
+  color: #ffffff !important;
+}
+
+.private-screening-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   LOADING, ERROR AND SUCCESS MESSAGES
+   ========================================= */
+
+.private-screening-message {
+  padding: 12px 15px;
+  margin: 12px 0;
+  border-radius: 6px;
+  color: #000000;
+}
+
+.private-screening-error {
+  background-color: #f8d7da;
+  border: 1px solid #f5c2c7;
+}
+
+.private-screening-success {
+  background-color: #d1e7dd;
+  border: 1px solid #badbcc;
+}
+
+/* =========================================
+   PAGINATION
+   ========================================= */
+
+.private-screening-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.private-screening-pagination button {
+  padding: 8px 14px;
+  border: 1px solid #777777;
+  border-radius: 5px;
+  background-color: #ffffff;
+  color: #000000;
+  cursor: pointer;
+}
+
+.private-screening-pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   RESPONSIVE LAYOUT
+   ========================================= */
+
+@media (max-width: 650px) {
+  .private-screening-card-summary {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .private-screening-poster {
+    width: 48px;
+    height: 72px;
+  }
+
+  .private-screening-summary-info h3 {
+    font-size: 15px;
+  }
+
+  .private-screening-summary-info p {
+    font-size: 12px;
+  }
+
+  .private-screening-card-details {
+    padding: 12px;
+  }
+
+  .private-screening-invoice {
+    padding: 14px;
+  }
+
+  .private-screening-actions {
+    flex-direction: column;
+  }
+
+  .private-screening-actions button {
+    width: 100%;
+  }
+}
+
+/* Private screening cards: orange background and black text */
+.private-request-card,
+.private-request-card .private-card-toggle,
+.private-request-card .private-card-number,
+.private-request-card .private-card-customer,
+.private-request-card .private-card-movie,
+.private-request-card .private-card-chevron,
+.private-request-card .private-card-no-poster,
+.private-request-card .private-section-heading,
+.private-request-card .private-detail-label,
+.private-request-card .private-detail-value,
+.private-request-card .private-detail-no-poster,
+.private-request-card .private-movie-display strong,
+.private-request-card .private-original-heading,
+.private-request-card .private-admin-date-section h3,
+.private-request-card .private-admin-date-section p {
+  color: #000000;
+}
+
+.private-request-card {
+  background: #fd7e14;
+  border-color: #fd7e14;
+}
+
+/* Keep the invoice white */
+.private-invoice-paper {
+  background: #ffffff;
+}
