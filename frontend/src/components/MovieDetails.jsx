@@ -240,21 +240,20 @@ export default function MovieDetails() {
       </div>
 
       {/* Theater Selection */}
-      <div className="card bg-dark border-secondary p-3 mb-4">
-        <div className="row align-items-center">
-          <div className="col-md-4">
-            <label
-              htmlFor="auditorium-filter"
-              className="form-label fw-bold mb-0 text-warning"
-            >
-              📍 Select Theater:
-            </label>
-          </div>
 
-          <div className="col-md-8">
+      <div className="mb-5 theater-selection-wrapper">
+        <div className="d-flex flex-column align-items-center gap-3">
+          <label
+            htmlFor="auditorium-filter"
+            className="theater-selection-label"
+          >
+            SELECT THEATER
+          </label>
+
+          <div className="theater-select-container">
             <select
               id="auditorium-filter"
-              className="form-select bg-secondary text-light border-0"
+              className="theater-select"
               value={selectedAuditorium}
               onChange={handleTheaterChange}
             >
@@ -264,6 +263,7 @@ export default function MovieDetails() {
               <option value="tampere-hervanta">Tampere: Hervanta Arena</option>
               <option value="tampere-koski">Tampere: Koski Studio</option>
             </select>
+            <span className="theater-select-arrow">⌄</span>
           </div>
         </div>
       </div>

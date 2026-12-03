@@ -148,7 +148,7 @@ export default function MovieCard({ movie, category }) {
           }}
           className="movie-grid-ticket-button"
         >
-          {isUpcoming ? "REMIND ME" : "BUY TICKET"}
+          {isUpcoming ? "REMIND ME" : "GET TICKET"}
         </Link>
       </div>
     </div>
