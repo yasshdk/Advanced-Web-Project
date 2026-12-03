@@ -393,7 +393,13 @@ module.exports = function (pool) {
    * /api/movies/admin/{id}/status:
    *   patch:
    *     summary: Enable or disable an imported movie
-   *     description: Changes the active status of an imported movie. Admin access required.
+   *     description: >
+   *       Updates the active status of an imported movie.
+   *       A movie can only be disabled if it has no associated showtimes,
+   *       including past, ongoing, and future showtimes.
+   *       If any showtimes exist, the request is rejected with HTTP 409.
+   *       Enabling a movie is allowed regardless of its showtimes.
+   *       Admin access required.
    *     tags:
    *       - Movie Administration
    *     security:
@@ -402,7 +408,7 @@ module.exports = function (pool) {
    *       - in: path
    *         name: id
    *         required: true
-   *         description: TMDB movie ID.
+   *         description: TMDB ID of the imported movie.
    *         schema:
    *           type: integer
    *           example: 550
@@ -417,19 +423,103 @@ module.exports = function (pool) {
    *             properties:
    *               isActive:
    *                 type: boolean
-   *                 example: true
+   *                 description: Set true to enable the movie or false to disable it.
+   *                 example: false
    *     responses:
    *       200:
    *         description: Movie status updated successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 message:
+   *                   type: string
+   *                   example: Movie disabled successfully.
+   *                 movie:
+   *                   type: object
+   *                   properties:
+   *                     id:
+   *                       type: integer
+   *                       example: 550
+   *                     tmdb_id:
+   *                       type: integer
+   *                       example: 550
+   *                     title:
+   *                       type: string
+   *                       example: Fight Club
+   *                     poster_path:
+   *                       type: string
+   *                       nullable: true
+   *                       example: /path/to/poster.jpg
+   *                     catalogue_category:
+   *                       type: string
+   *                       example: standard
+   *                     is_active:
+   *                       type: boolean
+   *                       example: false
    *       400:
-   *         description: Invalid movie ID or isActive value.
+   *         description: Invalid TMDB movie ID or invalid isActive value.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 error:
+   *                   type: string
+   *                   examples:
+   *                     invalidId:
+   *                       value: A valid TMDB movie ID is required.
+   *                     invalidStatus:
+   *                       value: isActive must be true or false.
    *       403:
    *         description: Admin access required.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 error:
+   *                   type: string
+   *                   example: Forbidden
+   *                 message:
+   *                   type: string
+   *                   example: Admin access required.
    *       404:
    *         description: Movie not found.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 error:
+   *                   type: string
+   *                   example: Movie not found.
+   *       409:
+   *         description: Movie cannot be disabled because it has associated showtimes.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 error:
+   *                   type: string
+   *                   example: Cannot disable this movie because it has showtimes. Delete all associated showtimes first.
    *       500:
-   *         description: Failed to update movie status.
+   *         description: Server error while updating movie status.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 error:
+   *                   type: string
+   *                   example: Failed to update movie status.
    */
+
   router.patch("/admin/:id/status", requireAdmin, async (req, res) => {
     const tmdbId = Number(req.params.id);
     const { isActive } = req.body;
@@ -455,6 +545,13 @@ module.exports = function (pool) {
         });
       }
 
+      if (movie.blocked) {
+        return res.status(409).json({
+          error:
+            "Cannot disable this movie because it has showtimes. Delete all associated showtimes first.",
+        });
+      }
+
       return res.json({
         success: true,
         message: isActive
@@ -470,7 +567,6 @@ module.exports = function (pool) {
       });
     }
   });
-
   // ==================================================
   // ADMIN IMPORT MOVIE
   // ==================================================
@@ -805,33 +901,54 @@ module.exports = function (pool) {
    * /api/movies/admin/{tmdbId}:
    *   delete:
    *     summary: Delete an imported movie
-   *     description: Permanently deletes an imported movie if it has no ongoing or future showtimes. Past showtimes and their associated bookings are deleted automatically through database cascading.
+   *     description: >
+   *       Permanently deletes an imported movie only if it has no associated
+   *       showtimes, including past, ongoing, and future showtimes.
+   *       If any showtimes exist, deletion is rejected with HTTP 409.
+   *       Admin access required.
    *     tags:
-   *       - Admin Movies
+   *       - Movie Administration
    *     security:
    *       - cookieAuth: []
    *     parameters:
    *       - in: path
    *         name: tmdbId
    *         required: true
-   *         description: The TMDB ID of the movie to delete
+   *         description: TMDB ID of the movie to delete.
    *         schema:
    *           type: integer
    *           example: 550
    *     responses:
    *       200:
-   *         description: Movie deleted successfully
+   *         description: Movie deleted successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 message:
+   *                   type: string
+   *                   example: Movie deleted successfully.
    *       400:
-   *         description: Invalid TMDB ID
+   *         description: Invalid TMDB ID.
    *       403:
-   *         description: Administrator access required
+   *         description: Admin access required.
    *       404:
-   *         description: Movie not found
+   *         description: Movie not found.
    *       409:
-   *         description: Movie cannot be deleted because it has ongoing or future showtimes
+   *         description: Movie cannot be deleted because it has associated showtimes.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 error:
+   *                   type: string
+   *                   example: Cannot delete this movie because it has associated showtimes. Delete all associated showtimes first.
    *       500:
-   *         description: Internal server error
+   *         description: Internal server error.
    */
+
   router.delete("/admin/:tmdbId", requireAdmin, async (req, res) => {
     try {
       const tmdbId = Number(req.params.tmdbId);
@@ -853,7 +970,7 @@ module.exports = function (pool) {
       if (!result.deleted) {
         return res.status(409).json({
           error:
-            "Cannot delete this movie because it has ongoing or scheduled showtimes.",
+            "Cannot delete this movie because it has associated showtimes. Delete all associated showtimes first.",
         });
       }
 
