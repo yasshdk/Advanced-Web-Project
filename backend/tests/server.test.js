@@ -9,7 +9,7 @@ jest.mock("pg", () => ({
   })),
 }));
 
-const app = require("./server");
+const app = require("../server");
 
 describe("Backend Server", () => {
   beforeEach(() => {
