@@ -5,6 +5,7 @@ import { Turnstile } from "@marsidev/react-turnstile";
 
 export default function LoginPage() {
   const [isRegistering, setIsRegistering] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -159,6 +160,21 @@ export default function LoginPage() {
             >
               Don't have an account? Register
             </button>
+          </div>
+          <div style={{ marginTop: "10px", textAlign: "center" }}>
+            <button
+              type="button"
+              onClick={() => setShowForgotPassword(!showForgotPassword)}
+              style={{ background: "none", border: "none", color: "#ffc700", cursor: "pointer", textDecoration: "underline" }}
+            >
+              Forgot password?
+            </button>
+            {showForgotPassword && (
+              <form onSubmit={(e) => { e.preventDefault(); setMessage("Password reset is ready for backend connection."); }}>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="login-input" placeholder="Registered email" required />
+                <button type="submit" className="login-submit-btn">Send reset link</button>
+              </form>
+            )}
           </div>
         </>
       )}
