@@ -1,4 +1,5 @@
 const express = require("express");
+const { getEmailEvents } = require("../services/emailEvents");
 
 function adminRouter(pool) {
   const router = express.Router();
@@ -16,6 +17,176 @@ function adminRouter(pool) {
       .status(403)
       .json({ message: "Forbidden: Admin access required" });
   };
+
+  /**
+   * @swagger
+   * /api/admin/email-events:
+   *   get:
+   *     summary: Get email monitoring data
+   *     description: >
+   *       Retrieves email event records from Google Sheets,
+   *       including summary statistics, paginated email history,
+   *       and a list of unique email recipients.
+   *       Admin access is required.
+   *     tags:
+   *       - Admin
+   *     security:
+   *       - cookieAuth: []
+   *     parameters:
+   *       - in: query
+   *         name: page
+   *         required: false
+   *         schema:
+   *           type: integer
+   *           minimum: 1
+   *           default: 1
+   *         description: Page number for email history.
+   *       - in: query
+   *         name: limit
+   *         required: false
+   *         schema:
+   *           type: integer
+   *           minimum: 1
+   *           maximum: 100
+   *           default: 10
+   *         description: Number of email records per page.
+   *     responses:
+   *       200:
+   *         description: Email monitoring data retrieved successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 events:
+   *                   type: array
+   *                   description: Paginated email event history.
+   *                   items:
+   *                     type: object
+   *                     properties:
+   *                       eventId:
+   *                         type: string
+   *                       timestamp:
+   *                         type: string
+   *                         format: date-time
+   *                       environment:
+   *                         type: string
+   *                       provider:
+   *                         type: string
+   *                       event:
+   *                         type: string
+   *                       recipient:
+   *                         type: string
+   *                       subject:
+   *                         type: string
+   *                       messageId:
+   *                         type: string
+   *                       status:
+   *                         type: string
+   *                       bookingId:
+   *                         type: string
+   *                       details:
+   *                         type: string
+   *                 mailingList:
+   *                   type: array
+   *                   description: >
+   *                     Unique email recipients extracted from all
+   *                     email event records in Google Sheets.
+   *                     This list represents email contacts, not
+   *                     verified marketing consent.
+   *                   items:
+   *                     type: object
+   *                     properties:
+   *                       email:
+   *                         type: string
+   *                         example: anna@example.com
+   *                       lastEmailDate:
+   *                         type: string
+   *                         format: date-time
+   *                       emailCount:
+   *                         type: integer
+   *                         example: 3
+   *                 pagination:
+   *                   type: object
+   *                   properties:
+   *                     page:
+   *                       type: integer
+   *                       example: 1
+   *                     limit:
+   *                       type: integer
+   *                       example: 10
+   *                     total:
+   *                       type: integer
+   *                       example: 45
+   *                     totalPages:
+   *                       type: integer
+   *                       example: 5
+   *                 stats:
+   *                   type: object
+   *                   properties:
+   *                     total:
+   *                       type: integer
+   *                       example: 45
+   *                     accepted:
+   *                       type: integer
+   *                       example: 42
+   *                     failed:
+   *                       type: integer
+   *                       example: 3
+   *                     successRate:
+   *                       type: number
+   *                       example: 93
+   *                     byEvent:
+   *                       type: array
+   *                       items:
+   *                         type: object
+   *                         properties:
+   *                           name:
+   *                             type: string
+   *                           value:
+   *                             type: integer
+   *                     byProvider:
+   *                       type: array
+   *                       items:
+   *                         type: object
+   *                         properties:
+   *                           name:
+   *                             type: string
+   *                           value:
+   *                             type: integer
+   *       403:
+   *         description: Admin access required.
+   *       500:
+   *         description: Failed to fetch email monitoring data.
+   */
+
+  router.get("/email-events", requireAdmin, async (req, res) => {
+    try {
+      const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+
+      const limit = Math.min(
+        100,
+        Math.max(1, Number.parseInt(req.query.limit, 10) || 10),
+      );
+
+      const data = await getEmailEvents(page, limit);
+
+      res.json({
+        success: true,
+        ...data,
+      });
+    } catch (error) {
+      console.error("Email monitoring route error:", error);
+
+      res.status(500).json({
+        success: false,
+        message: "Failed to fetch email monitoring data",
+      });
+    }
+  });
 
   // --------------------------------------------------
   // ADMIN DASHBOARD STATS
@@ -127,7 +298,7 @@ function adminRouter(pool) {
    *                       example: 10
    *                     childDiscount:
    *                       type: number
-   *                       example: 20
+   *                       example: 50
    *                     standardTicketPrice:
    *                       type: number
    *                       example: 12
@@ -136,7 +307,7 @@ function adminRouter(pool) {
    *                       example: 6
    *                     schedulingWindowDays:
    *                       type: integer
-   *                       example: 14
+   *                       example: 15
    *                     screeningBufferMinutes:
    *                       type: integer
    *                       example: 15
@@ -149,6 +320,24 @@ function adminRouter(pool) {
    *                       minimum: 0
    *                       maximum: 100
    *                       example: 85
+   *                     loyaltyReward:
+   *                       type: integer
+   *                       minimum: 1
+   *                       example: 10
+   *                     loyaltyDiscountPercentage:
+   *                       type: number
+   *                       minimum: 0
+   *                       maximum: 100
+   *                       example: 50
+   *                     commercialBufferMinutes:
+   *                       type: integer
+   *                       minimum: 0
+   *                       example: 5
+   *                     premiereSurcharge:
+   *                       type: number
+   *                       minimum: 0
+   *                       maximum: 100
+   *                       example: 0
    *                     businessTimeZone:
    *                       type: string
    *                       example: Europe/Helsinki
@@ -159,6 +348,7 @@ function adminRouter(pool) {
    *       500:
    *         description: Server error
    */
+
   router.get("/business-rules", requireAdmin, async (req, res) => {
     try {
       const result = await pool.query(
@@ -188,6 +378,10 @@ function adminRouter(pool) {
           orphanSeatBypassPercentage: Number(
             rules.orphan_seat_bypass_percentage,
           ),
+          loyaltyReward: rules.loyalty_reward_count,
+          loyaltyDiscountPercentage: Number(rules.loyalty_discount_percentage),
+          commercialBufferMinutes: rules.commercial_buffer_minutes,
+          premiereSurcharge: Number(rules.premiere_surcharge),
           businessTimeZone: rules.business_time_zone,
         },
       });
@@ -196,6 +390,295 @@ function adminRouter(pool) {
 
       res.status(500).json({
         message: "Server error fetching business rules",
+      });
+    }
+  });
+
+  // --------------------------------------------------
+  // REVENUE DASHBOARD
+  // --------------------------------------------------
+
+  // --------------------------------------------------
+  // REVENUE DASHBOARD
+  // --------------------------------------------------
+
+  /**
+   * @swagger
+   * /api/admin/revenue:
+   *   get:
+   *     summary: Get revenue dashboard data
+   *     description: >
+   *       Returns revenue summaries for today, this week, this month,
+   *       and this year, along with monthly and daily revenue trends.
+   *       Only successful EUR payments are included.
+   *       All date calculations use the Europe/Helsinki timezone.
+   *     tags:
+   *       - Admin
+   *     security:
+   *       - cookieAuth: []
+   *     responses:
+   *       200:
+   *         description: Revenue data retrieved successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 currency:
+   *                   type: string
+   *                   example: EUR
+   *                 timeZone:
+   *                   type: string
+   *                   example: Europe/Helsinki
+   *                 summary:
+   *                   type: object
+   *                   properties:
+   *                     today:
+   *                       type: number
+   *                       example: 125.50
+   *                     thisWeek:
+   *                       type: number
+   *                       example: 850.00
+   *                     thisMonth:
+   *                       type: number
+   *                       example: 3250.75
+   *                     thisYear:
+   *                       type: number
+   *                       example: 18500.00
+   *                 monthlyTrend:
+   *                   type: array
+   *                   items:
+   *                     type: object
+   *                     properties:
+   *                       label:
+   *                         type: string
+   *                         example: "2026-12"
+   *                       revenue:
+   *                         type: number
+   *                         example: 3250.75
+   *                 dailyTrend:
+   *                   type: array
+   *                   items:
+   *                     type: object
+   *                     properties:
+   *                       label:
+   *                         type: string
+   *                         example: "2026-12-02"
+   *                       revenue:
+   *                         type: number
+   *                         example: 125.50
+   *       403:
+   *         description: Admin access required.
+   *       500:
+   *         description: Failed to fetch revenue data.
+   */
+
+  router.get("/revenue", requireAdmin, async (req, res) => {
+    try {
+      const timeZone = "Europe/Helsinki";
+
+      // --------------------------------------------------
+      // SUCCESSFUL PAYMENTS
+      // --------------------------------------------------
+
+      // IMPORTANT:
+      // This assumes payments.created_at stores UTC timestamps
+      // without timezone information.
+
+      // --------------------------------------------------
+      // REVENUE SUMMARY
+      // --------------------------------------------------
+
+      const summaryResult = await pool.query(
+        `
+        WITH local_now AS (
+          SELECT
+            NOW() AT TIME ZONE $1 AS local_now_ts
+        ),
+        payments_local AS (
+          SELECT
+            amount,
+            created_at AT TIME ZONE 'UTC'
+              AT TIME ZONE $1 AS local_created_at
+          FROM public.payments
+          WHERE LOWER(status) = 'succeeded'
+            AND LOWER(currency) = 'eur'
+        )
+        SELECT
+          COALESCE(
+            SUM(amount) FILTER (
+              WHERE local_created_at >=
+                date_trunc('day', local_now_ts)
+            ), 0
+          ) AS today,
+
+          COALESCE(
+            SUM(amount) FILTER (
+              WHERE local_created_at >=
+                date_trunc('week', local_now_ts)
+            ), 0
+          ) AS this_week,
+
+          COALESCE(
+            SUM(amount) FILTER (
+              WHERE local_created_at >=
+                date_trunc('month', local_now_ts)
+            ), 0
+          ) AS this_month,
+
+          COALESCE(
+            SUM(amount) FILTER (
+              WHERE local_created_at >=
+                date_trunc('year', local_now_ts)
+            ), 0
+          ) AS this_year
+
+        FROM payments_local
+        CROSS JOIN local_now
+        `,
+        [timeZone],
+      );
+
+      // --------------------------------------------------
+      // MONTHLY REVENUE - LAST 12 MONTHS
+      // --------------------------------------------------
+
+      const monthlyResult = await pool.query(
+        `
+        WITH local_now AS (
+          SELECT
+            NOW() AT TIME ZONE $1 AS local_now_ts
+        ),
+        payments_local AS (
+          SELECT
+            amount,
+            created_at AT TIME ZONE 'UTC'
+              AT TIME ZONE $1 AS local_created_at
+          FROM public.payments
+          WHERE LOWER(status) = 'succeeded'
+            AND LOWER(currency) = 'eur'
+        ),
+        months AS (
+          SELECT generate_series(
+            date_trunc('month', local_now_ts)
+              - INTERVAL '11 months',
+
+            date_trunc('month', local_now_ts),
+
+            INTERVAL '1 month'
+          ) AS month_start
+          FROM local_now
+        )
+        SELECT
+          TO_CHAR(months.month_start, 'YYYY-MM') AS label,
+
+          COALESCE(
+            SUM(payments_local.amount), 0
+          ) AS revenue
+
+        FROM months
+
+        LEFT JOIN payments_local
+          ON payments_local.local_created_at >=
+            months.month_start
+
+          AND payments_local.local_created_at <
+            months.month_start + INTERVAL '1 month'
+
+        GROUP BY months.month_start
+        ORDER BY months.month_start
+        `,
+        [timeZone],
+      );
+
+      // --------------------------------------------------
+      // DAILY REVENUE - CURRENT MONTH
+      // --------------------------------------------------
+
+      const dailyResult = await pool.query(
+        `
+        WITH local_now AS (
+          SELECT
+            NOW() AT TIME ZONE $1 AS local_now_ts
+        ),
+        payments_local AS (
+          SELECT
+            amount,
+            created_at AT TIME ZONE 'UTC'
+              AT TIME ZONE $1 AS local_created_at
+          FROM public.payments
+          WHERE LOWER(status) = 'succeeded'
+            AND LOWER(currency) = 'eur'
+        ),
+        days AS (
+          SELECT generate_series(
+            date_trunc('month', local_now_ts),
+
+            date_trunc('month', local_now_ts)
+              + INTERVAL '1 month'
+              - INTERVAL '1 day',
+
+            INTERVAL '1 day'
+          ) AS day_start
+          FROM local_now
+        )
+        SELECT
+          TO_CHAR(days.day_start, 'YYYY-MM-DD') AS label,
+
+          COALESCE(
+            SUM(payments_local.amount), 0
+          ) AS revenue
+
+        FROM days
+
+        LEFT JOIN payments_local
+          ON payments_local.local_created_at >=
+            days.day_start
+
+          AND payments_local.local_created_at <
+            days.day_start + INTERVAL '1 day'
+
+        GROUP BY days.day_start
+        ORDER BY days.day_start
+        `,
+        [timeZone],
+      );
+
+      // --------------------------------------------------
+      // RESPONSE
+      // --------------------------------------------------
+
+      res.json({
+        success: true,
+        currency: "EUR",
+        timeZone,
+
+        summary: {
+          today: Number(summaryResult.rows[0].today),
+          thisWeek: Number(summaryResult.rows[0].this_week),
+          thisMonth: Number(summaryResult.rows[0].this_month),
+          thisYear: Number(summaryResult.rows[0].this_year),
+        },
+
+        monthlyTrend: monthlyResult.rows.map((row) => ({
+          label: row.label,
+          revenue: Number(row.revenue),
+        })),
+
+        dailyTrend: dailyResult.rows.map((row) => ({
+          label: row.label,
+          revenue: Number(row.revenue),
+        })),
+      });
+    } catch (error) {
+      console.error("Revenue dashboard error:", error);
+
+      res.status(500).json({
+        success: false,
+        message: "Failed to fetch revenue data",
       });
     }
   });
@@ -227,6 +710,10 @@ function adminRouter(pool) {
    *               - screeningBufferMinutes
    *               - reservationClosureHours
    *               - orphanSeatBypassPercentage
+   *               - loyaltyReward
+   *               - loyaltyDiscountPercentage
+   *               - commercialBufferMinutes
+   *               - premiereSurcharge
    *               - businessTimeZone
    *             properties:
    *               maxSeatsPerBooking:
@@ -245,7 +732,7 @@ function adminRouter(pool) {
    *                 type: number
    *                 minimum: 0
    *                 maximum: 100
-   *                 example: 20
+   *                 example: 50
    *               standardTicketPrice:
    *                 type: number
    *                 minimum: 0
@@ -257,7 +744,7 @@ function adminRouter(pool) {
    *               schedulingWindowDays:
    *                 type: integer
    *                 minimum: 1
-   *                 example: 14
+   *                 example: 15
    *               screeningBufferMinutes:
    *                 type: integer
    *                 minimum: 0
@@ -271,6 +758,24 @@ function adminRouter(pool) {
    *                 minimum: 0
    *                 maximum: 100
    *                 example: 85
+   *               loyaltyReward:
+   *                 type: integer
+   *                 minimum: 1
+   *                 example: 10
+   *               loyaltyDiscountPercentage:
+   *                 type: number
+   *                 minimum: 0
+   *                 maximum: 100
+   *                 example: 50
+   *               commercialBufferMinutes:
+   *                 type: integer
+   *                 minimum: 0
+   *                 example: 5
+   *               premiereSurcharge:
+   *                 type: number
+   *                 minimum: 0
+   *                 maximum: 100
+   *                 example: 0
    *               businessTimeZone:
    *                 type: string
    *                 example: Europe/Helsinki
@@ -286,6 +791,7 @@ function adminRouter(pool) {
    *       500:
    *         description: Server error
    */
+
   router.put("/business-rules", requireAdmin, async (req, res) => {
     try {
       const {
@@ -299,9 +805,14 @@ function adminRouter(pool) {
         screeningBufferMinutes,
         reservationClosureHours,
         orphanSeatBypassPercentage,
+        loyaltyReward,
+        loyaltyDiscountPercentage,
+        commercialBufferMinutes,
+        premiereSurcharge,
         businessTimeZone,
       } = req.body;
 
+      // Validate integer fields
       const integerFields = [
         maxSeatsPerBooking,
         seatHoldDuration,
@@ -310,6 +821,8 @@ function adminRouter(pool) {
         schedulingWindowDays,
         screeningBufferMinutes,
         reservationClosureHours,
+        loyaltyReward,
+        commercialBufferMinutes,
       ];
 
       if (
@@ -321,6 +834,12 @@ function adminRouter(pool) {
         schedulingWindowDays < 1 ||
         screeningBufferMinutes < 0 ||
         reservationClosureHours < 0 ||
+        loyaltyReward < 1 ||
+        typeof loyaltyDiscountPercentage !== "number" ||
+        !Number.isFinite(loyaltyDiscountPercentage) ||
+        loyaltyDiscountPercentage < 0 ||
+        loyaltyDiscountPercentage > 100 ||
+        commercialBufferMinutes < 0 ||
         typeof childDiscount !== "number" ||
         !Number.isFinite(childDiscount) ||
         childDiscount < 0 ||
@@ -332,6 +851,10 @@ function adminRouter(pool) {
         !Number.isFinite(orphanSeatBypassPercentage) ||
         orphanSeatBypassPercentage < 0 ||
         orphanSeatBypassPercentage > 100 ||
+        typeof premiereSurcharge !== "number" ||
+        !Number.isFinite(premiereSurcharge) ||
+        premiereSurcharge < 0 ||
+        premiereSurcharge > 100 ||
         typeof businessTimeZone !== "string" ||
         !businessTimeZone.trim()
       ) {
@@ -351,6 +874,7 @@ function adminRouter(pool) {
         });
       }
 
+      // Update business rules in the database
       const result = await pool.query(
         `UPDATE public.business_rules
          SET
@@ -364,7 +888,11 @@ function adminRouter(pool) {
            screening_buffer_minutes = $8,
            reservation_closure_hours = $9,
            orphan_seat_bypass_percentage = $10,
-           business_time_zone = $11,
+           loyalty_reward_count = $11,
+           loyalty_discount_percentage = $12,
+           commercial_buffer_minutes = $13,
+           premiere_surcharge = $14,
+           business_time_zone = $15,
            updated_at = NOW()
          WHERE id = 1
          RETURNING *`,
@@ -379,6 +907,10 @@ function adminRouter(pool) {
           screeningBufferMinutes,
           reservationClosureHours,
           orphanSeatBypassPercentage,
+          loyaltyReward,
+          loyaltyDiscountPercentage,
+          commercialBufferMinutes,
+          premiereSurcharge,
           businessTimeZone.trim(),
         ],
       );
@@ -407,6 +939,10 @@ function adminRouter(pool) {
           orphanSeatBypassPercentage: Number(
             rules.orphan_seat_bypass_percentage,
           ),
+          loyaltyReward: rules.loyalty_reward_count,
+          loyaltyDiscountPercentage: Number(rules.loyalty_discount_percentage),
+          commercialBufferMinutes: rules.commercial_buffer_minutes,
+          premiereSurcharge: Number(rules.premiere_surcharge),
           businessTimeZone: rules.business_time_zone,
         },
       });
