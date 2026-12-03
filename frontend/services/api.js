@@ -668,7 +668,7 @@ export async function cancelIndividualBooking(bookingId) {
 
 // Subscribe the logged-in user to notifications for a movie
 export async function subscribeToMovieNotifications(movieId) {
-  const response = await fetch(`${API_BASE_URL}/api/notifications`, {
+   const response = await fetch(`${API_BASE_URL}/api/user/notifications`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -686,7 +686,7 @@ export async function subscribeToMovieNotifications(movieId) {
 // Check whether the logged-in user subscribed to a specific movie
 export async function checkMovieNotification(movieId) {
   const response = await fetch(
-    `${API_BASE_URL}/api/notifications/movie/${movieId}`,
+    `${API_BASE_URL}/api/user/notifications/movie/${movieId}`,
     {
       credentials: "include",
     },

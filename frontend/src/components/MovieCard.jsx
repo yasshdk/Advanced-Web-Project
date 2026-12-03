@@ -1,12 +1,47 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
 export default function MovieCard({ movie, category }) {
+  const [reminderSaved, setReminderSaved] = useState(false);
+  const [reminderMessage, setReminderMessage] = useState("");
+  const [savingReminder, setSavingReminder] = useState(false);
   const posterUrl = movie.poster_path
     ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
     : "https://via.placeholder.com/500x750?text=No+Image";
 
   const isUpcoming = category === "upcoming";
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+  async function saveReminder() {
+    setSavingReminder(true);
+    setReminderMessage("");
+
+    try {
+      const response = await fetch(`${apiUrl}/api/user/notifications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ movieId: movie.id }),
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.status === 401) {
+        setReminderMessage("Please register yourself to use this facility.");
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not save your reminder.");
+      }
+
+      setReminderSaved(true);
+      setReminderMessage("Reminder saved to your account.");
+    } catch (error) {
+      setReminderMessage(error.message || "Could not save your reminder.");
+    } finally {
+      setSavingReminder(false);
+    }
+  }
 
   const formatReleaseDate = (date) => {
     if (!date) return "Not available";
@@ -140,16 +175,33 @@ export default function MovieCard({ movie, category }) {
             : "No description available."}
         </p>
 
-        {/* Ticket button */}
-        <Link
-          to={isUpcoming ? "#" : `/movies/${movie.id}`}
-          onClick={(e) => {
-            if (isUpcoming) e.preventDefault();
-          }}
-          className="movie-grid-ticket-button"
-        >
-          {isUpcoming ? "REMIND ME" : "GET TICKET"}
-        </Link>
+        {isUpcoming ? (
+          <>
+            <button
+              type="button"
+              onClick={saveReminder}
+              className="movie-grid-ticket-button"
+              disabled={savingReminder || reminderSaved}
+              aria-label={`Set a reminder for ${movie.title}`}
+            >
+              {savingReminder
+                ? "SAVING..."
+                : reminderSaved
+                  ? "REMINDER SET"
+                  : "REMIND ME"}
+            </button>
+
+            {reminderMessage && (
+              <small role="status" aria-live="polite">
+                {reminderMessage}
+              </small>
+            )}
+          </>
+        ) : (
+          <Link to={`/movies/${movie.id}`} className="movie-grid-ticket-button">
+            GET TICKET
+          </Link>
+        )}
       </div>
     </div>
   );
