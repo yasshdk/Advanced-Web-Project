@@ -1,7 +1,7 @@
 const request = require("supertest");
 const express = require("express");
 
-jest.mock("../models/movieModel", () => ({
+jest.mock("../../models/movieModel", () => ({
   importApprovedMovie: jest.fn(),
   getApprovedMoviesByCategory: jest.fn(),
   getApprovedMovieByTmdbId: jest.fn(),
@@ -9,8 +9,8 @@ jest.mock("../models/movieModel", () => ({
   updateMovieStatus: jest.fn(),
 }));
 
-const movieModel = require("../models/movieModel");
-const createTmdbRouter = require("./tmdb");
+const movieModel = require("../../models/movieModel");
+const createTmdbRouter = require("../../routes/tmdb");
 
 describe("TMDB Movie Routes", () => {
   let app;
