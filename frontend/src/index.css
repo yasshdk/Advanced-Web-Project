@@ -4429,3 +4429,109 @@ body .cinema-curtain-banner {
   background-color: #4a3d18 !important;
   color: #ffe66d !important;
 }
+
+/* =================================
+   LANGUAGE SELECTOR
+================================= */
+
+.language-dropdown {
+  position: relative;
+  display: inline-block;
+  margin-right: 30px;
+}
+
+/* Main language button */
+header.cinema-header
+  .header-usermenu-wrapper
+  .language-dropdown
+  button.header-language-button {
+  all: unset !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  background: transparent !important;
+  color: #ffc700 !important;
+  font-family: inherit !important;
+  font-size: 15px !important;
+  line-height: 1 !important;
+  font-weight: 700 !important;
+  border: none !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+}
+
+/* Flag icon */
+header.cinema-header
+  .header-usermenu-wrapper
+  .language-dropdown
+  .language-flag {
+  font-size: 15px !important;
+  line-height: 1 !important;
+}
+
+/* Dropdown menu */
+.header-language-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  min-width: 85px;
+  padding: 4px 0;
+  background: #000 !important;
+  border: 1px solid #ffc700;
+  z-index: 9999;
+}
+
+/* Show menu on hover */
+.language-dropdown:hover .header-language-menu {
+  display: block;
+}
+
+/* Dropdown options */
+.header-language-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px !important;
+  background: #000 !important;
+  color: #ffc700 !important;
+  border: none;
+  text-align: left;
+  font-size: 12px !important;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Red hover effect */
+.header-language-menu button:hover,
+.header-language-menu button:focus {
+  background: red !important;
+  color: white !important;
+}
+
+.language-dropdown:hover .header-language-menu,
+.language-dropdown:focus-within .header-language-menu {
+  display: block;
+}
+
+.header-language-menu {
+  pointer-events: auto;
+}
+
+/* Opening hours */
+.opening-hours-row {
+  gap: 8px;
+}
+
+@media (max-width: 400px) {
+  .opening-hours-row {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 4px;
+  }
+}
