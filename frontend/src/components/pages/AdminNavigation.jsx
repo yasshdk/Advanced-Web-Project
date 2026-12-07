@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
+import { fetchAdminPrivateScreenings } from "../../../services/api";
+import "./AdminNavigation.css";
 
 const links = [
   { to: "/admin/dashboard", label: "Dashboard" },
@@ -14,6 +16,7 @@ const links = [
 export default function AdminNavigation() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
+  const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -34,6 +37,37 @@ export default function AdminNavigation() {
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  // load the numbers of pending requests
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadPendingCount() {
+      try {
+        const requests = await fetchAdminPrivateScreenings();
+
+        if (!cancelled) {
+          const pending = requests.filter(
+            (request) => request.status === "pending",
+          );
+
+          setPendingCount(pending.length);
+        }
+      } catch (error) {
+        console.error("Could not load pending screening count:", error);
+      }
+    }
+
+    loadPendingCount();
+
+    const interval = setInterval(loadPendingCount, 30000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
     };
   }, []);
 
@@ -76,6 +110,10 @@ export default function AdminNavigation() {
               }
             >
               {link.label}
+
+              {link.to === "/admin/private-screenings" && pendingCount > 0 && (
+                <span className="admin-pending-count">{pendingCount}</span>
+              )}
             </NavLink>
           ))}
         </nav>

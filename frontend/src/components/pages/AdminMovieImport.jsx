@@ -355,6 +355,9 @@ export default function AdminMovieImport() {
         >
           <button
             type="button"
+            className={`btn ${
+              category === "on-screen" ? "btn-primary" : "btn-outline-primary"
+            }`}
             onClick={() => setCategory("on-screen")}
             disabled={category === "on-screen"}
           >
@@ -363,6 +366,9 @@ export default function AdminMovieImport() {
 
           <button
             type="button"
+            className={`btn ${
+              category === "upcoming" ? "btn-primary" : "btn-outline-primary"
+            }`}
             onClick={() => setCategory("upcoming")}
             disabled={category === "upcoming"}
           >
@@ -426,6 +432,7 @@ export default function AdminMovieImport() {
 
               <button
                 type="button"
+                className="btn btn-success"
                 onClick={handleImportSelected}
                 disabled={importing || selectedCount === 0}
               >
@@ -652,8 +659,10 @@ export default function AdminMovieImport() {
 
                         <button
                           type="button"
+                          className="btn btn-dark btn-sm add-warning-btn"
                           onClick={() => addCustomWarning(movie.id)}
                         >
+                          <i className="bi bi-plus-circle me-2"></i>
                           Add warning
                         </button>
                         <label>
@@ -716,6 +725,7 @@ export default function AdminMovieImport() {
             <div style={{ marginTop: "24px" }}>
               <button
                 type="button"
+                className="btn btn-success"
                 onClick={handleImportSelected}
                 disabled={importing || selectedCount === 0}
               >

@@ -88,6 +88,17 @@ function getTimePart(value) {
   return String(value).slice(0, 5);
 }
 
+function getEndTimePart(value) {
+  if (!value) return "";
+
+  const timeMatch = String(value).match(/[T ](\d{2}:\d{2})/);
+
+  if (timeMatch) {
+    return timeMatch[1];
+  }
+
+  return getTimePart(value);
+}
 // Convert HH:MM into the number of minutes after midnight.
 function timeToMinutes(value) {
   // Format the supplied time first.
@@ -288,8 +299,8 @@ export default function AdminMasterScheduler({ embedded = false }) {
         // Store the starting time.
         startTime,
 
-        // Calculate the ending time.
-        endTime: calculateEndTime(startTime, duration),
+        // Use the actual end time calculated and stored by the database.
+        endTime: getEndTimePart(item.ends_at),
 
         // Store the auditorium name, if supplied.
         auditorium: item.auditorium_name || item.auditorium || "",
@@ -329,8 +340,8 @@ export default function AdminMasterScheduler({ embedded = false }) {
         // Store the starting time.
         startTime,
 
-        // Calculate the ending time.
-        endTime: calculateEndTime(startTime, duration),
+        // Use the actual end time calculated and stored by the database.
+        endTime: getEndTimePart(item.ends_at),
 
         // Store the auditorium name, if supplied.
         auditorium: item.auditorium_name || item.auditorium || "",
