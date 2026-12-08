@@ -36,6 +36,7 @@ describe("Admin API", () => {
     commercialBufferMinutes: 5,
     premiereSurcharge: 0,
     businessTimeZone: "Europe/Helsinki",
+    christmasMode: false,
   };
 
   const databaseRules = {
@@ -54,6 +55,7 @@ describe("Admin API", () => {
     commercial_buffer_minutes: 5,
     premiere_surcharge: "0",
     business_time_zone: "Europe/Helsinki",
+    christmas_mode: false,
   };
 
   beforeEach(() => {
@@ -106,8 +108,18 @@ describe("Admin API", () => {
   describe("GET /api/admin/email-events", () => {
     it("should return email monitoring data", async () => {
       const emailData = {
-        events: [{ eventId: "event-1", recipient: "test@example.com" }],
-        mailingList: [{ email: "test@example.com", emailCount: 1 }],
+        events: [
+          {
+            eventId: "event-1",
+            recipient: "test@example.com",
+          },
+        ],
+        mailingList: [
+          {
+            email: "test@example.com",
+            emailCount: 1,
+          },
+        ],
         pagination: {
           page: 1,
           limit: 10,

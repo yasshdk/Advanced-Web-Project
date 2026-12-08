@@ -22,6 +22,7 @@ export default function BusinessRules() {
     loyaltyReward: 10,
     loyaltyDiscountPercentage: 50,
     businessTimeZone: "Europe/Helsinki",
+    christmasMode: false,
   });
 
   const [isEditing, setIsEditing] = useState(false);
@@ -52,11 +53,18 @@ export default function BusinessRules() {
   }, []);
 
   const handleChange = (event) => {
-    const { name, value, type } = event.target;
+    const { name, value, type, checked } = event.target;
 
     setRules((previous) => ({
       ...previous,
-      [name]: type === "number" ? (value === "" ? "" : Number(value)) : value,
+      [name]:
+        type === "checkbox"
+          ? checked
+          : type === "number"
+            ? value === ""
+              ? ""
+              : Number(value)
+            : value,
     }));
 
     setMessage("");
@@ -341,6 +349,46 @@ export default function BusinessRules() {
                       <i className="bi bi-info-circle me-2"></i>
                       The screening buffer is added to the movie runtime when
                       calculating the auditorium reservation end time.
+                    </div>
+                  </>,
+                )}
+                {sectionCard(
+                  "Special Effects",
+                  "Control seasonal decorations and visual effects.",
+                  "bi-stars",
+                  <>
+                    <div className="d-flex justify-content-between align-items-center gap-3">
+                      <div>
+                        <label
+                          htmlFor="christmasMode"
+                          className="form-label fw-semibold mb-1"
+                        >
+                          Christmas Decorations
+                        </label>
+                        <p className="text-muted small mb-0">
+                          Enable or disable falling snow and Christmas lights.
+                        </p>
+                      </div>
+
+                      <div className="form-check form-switch">
+                        <input
+                          id="christmasMode"
+                          name="christmasMode"
+                          type="checkbox"
+                          className="form-check-input"
+                          role="switch"
+                          checked={Boolean(rules.christmasMode)}
+                          onChange={handleChange}
+                          disabled={!isEditing || isSaving || isLoading}
+                        />
+                      </div>
+                    </div>
+                    <div className="mt-3">
+                      <span
+                        className={`badge ${rules.christmasMode ? "bg-success" : "bg-secondary"}`}
+                      >
+                        {rules.christmasMode ? "Enabled" : "Disabled"}
+                      </span>
                     </div>
                   </>,
                 )}
