@@ -1,121 +1,138 @@
-# Advanced web project setup
+# Advanced Web Project Setup
 
-A full-stack, containerized web application featuring a React frontend, Node.js/Express backend, and PostgreSQL database, managed seamlessly with Docker Compose for team collaboration.
+A full-stack, containerized cinema booking application featuring a React frontend, Node.js/Express backend, and PostgreSQL database, managed with Docker Compose.
 
 ---
 
-## Part 1: Installing Docker Desktop on Windows 11 (From Scratch)
+## Part 1: Installing Docker Desktop on Windows 11
 
-Before running the project, your computer needs Docker and its Linux backend set up.
+Before running the project, your computer needs Docker and its Linux backend configured.
 
-### Step 1: Enable WSL 2 (Windows Subsystem for Linux)
+### Step 1: Enable WSL 2
 
-Docker Desktop on Windows requires WSL 2 to run containers smoothly.
+Docker Desktop on Windows uses WSL 2 to run Linux containers.
 
-- Right-click the Windows Start button and select **Terminal (Admin)** or **PowerShell (Admin)**.
-- Run the following command in your terminal:
+1. Right-click the Windows Start button and select **Terminal (Admin)** or **PowerShell (Admin)**.
+2. Run:
 
 ```bash
 wsl --install
 ```
 
-- **Restart your computer** if prompted so Windows can finish setting up WSL.
+3. Restart your computer if prompted.
 
 ### Step 2: Download and Install Docker Desktop
 
-- Go to the official download page: [Official Docker Desktop Download Page](https://docs.docker.com/desktop/setup/install/windows-install/)
-- Download the installer and run the `.exe` file.
-- Make sure **"Use WSL 2 instead of Hyper-V"** is checked during installation.
-- Finish the installation and launch **Docker Desktop** from your Start menu. Wait until the status icon in your taskbar turns **green**.
+1. Visit the [official Docker Desktop download page](https://docs.docker.com/desktop/setup/install/windows-install/).
+2. Download and run the installer.
+3. Make sure **Use WSL 2 instead of Hyper-V** is selected, if prompted.
+4. Finish the installation and launch Docker Desktop.
+5. Wait until Docker Desktop indicates that it is running.
 
-- **Helpful Video Walkthroughs:**
-  - [Docker Desktop for Windows 11: Complete Installation Guide](https://www.youtube.com/watch?v=F-GFS6yRysU)
-  - [How to Install Docker on Windows 11 for Beginners](https://www.youtube.com/watch?v=ctgqMd4MToQ)
+Helpful video walkthroughs:
+
+- [Docker Desktop for Windows 11: Complete Installation Guide](https://www.youtube.com/watch?v=F-GFS6yRysU)
+- [How to Install Docker on Windows 11 for Beginners](https://www.youtube.com/watch?v=ctgqMd4MToQ)
 
 ---
 
-## Part 2: Pulling and Running the Project from GitHub
+## Part 2: Cloning and Running the Project
 
-Once Docker Desktop is running, you can pull your project repository and spin up the full stack.
+Once Docker Desktop is running, clone the repository and start the application.
 
 ### Step 1: Clone the Repository
 
-Open your terminal (PowerShell or Git Bash) and run the following commands:
+Open PowerShell or Git Bash and run:
 
 ```bash
-# 1. Clone your repository (replace with your actual GitHub link)
-git clone https://github.com/yasshdk/Advanced-Web-Project
+git clone https://github.com/yasshdk/Advanced-Web-Project.git
+cd Advanced-Web-Project
+```
 
-# 2. Move into the project folder
-cd your-repo-name
+Switch to the initial setup branch if required:
 
-# 3. Switch to your team's initial branch
+```bash
 git checkout chore/initial-setup
 ```
 
-### Step 2: Start the Stack with Docker Compose
+Check the repository for the correct branch if the project has since moved to another branch.
 
-Because everything is containerized, you **do not** need to manually install Node.js, npm, or PostgreSQL on your host machine. Docker builds everything inside isolated environments.
+### Step 2: Configure Environment Variables
 
-Run this command in your project root folder:
+Create a `.env` file in the project root, next to `docker-compose.yml`.
+
+See [Environment Variables](#environment-variables) below for the required configuration.
+
+### Step 3: Start the Application
+
+Run this command from the project root:
 
 ```bash
 docker compose up --build
 ```
 
-_Note: The very first build might take a minute or two as it downloads the base Node and Postgres images._
+The first build may take a few minutes while Docker downloads the required images and builds the application containers.
+
+You do not need to install Node.js, npm or PostgreSQL directly on your computer for the Docker-based development setup.
 
 ---
 
 ## Part 3: Accessing the Application
 
-Once the terminal logs indicate that the services have booted up successfully, open these addresses in your browser:
+Once the containers have started successfully, access the services through your browser.
 
-| Service                             | URL                                                              | What it is for                                                                                              |
-| ----------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 🖥️ **Frontend (React/Vite)**        | [http://localhost:3000](http://localhost:3000)                   | The cinema web app for customers, cashiers and admins                                                       |
-| ⚙️ **Backend API (Node/Express)**   | [http://localhost:5000](http://localhost:5000)                   | The API. The root page shows a "Hello World" message and the database connection status                     |
-| 📖 **API documentation (Swagger)**  | [http://localhost:5000/api-docs](http://localhost:5000/api-docs) | Interactive documentation of every endpoint, where you can also try requests                                |
-| 🗄️ **Database interface (Adminer)** | [http://localhost:8080](http://localhost:8080)                   | Browse and edit the PostgreSQL tables in the browser                                                        |
-| ✉️ **Mailpit**                      | [http://localhost:8025](http://localhost:8025)                   | Catches all emails sent in development mode (for example booking confirmations), so no real emails are sent |
+| Service                    | URL                                                              | Purpose                                                       |
+| :------------------------- | :--------------------------------------------------------------- | :------------------------------------------------------------ |
+| Frontend (React/Vite)      | [http://localhost:3000](http://localhost:3000)                   | Cinema application for customers, cashiers and administrators |
+| Backend API (Node/Express) | [http://localhost:5000](http://localhost:5000)                   | Backend API and database connection status                    |
+| Swagger API documentation  | [http://localhost:5000/api-docs](http://localhost:5000/api-docs) | Interactive API documentation                                 |
+| Adminer                    | [http://localhost:8080](http://localhost:8080)                   | PostgreSQL database administration                            |
+| Mailpit                    | [http://localhost:8025](http://localhost:8025)                   | Development email inbox                                       |
 
-### Quick checks
+### Quick Checks
 
-- **Backend is running:** open `http://localhost:5000`. You should see a message saying the database connected successfully.
-- **Emails work:** make a booking in the frontend, then open Mailpit. The confirmation email should appear in the inbox there.
-- **Data is saved:** open the database interface and look at the `bookings` and `payments` tables after a test booking.
+- **Backend:** Open [http://localhost:5000](http://localhost:5000) and check the response and database connection status.
+- **Emails:** Complete a test booking and inspect the email in [Mailpit](http://localhost:8025).
+- **Database:** Open [Adminer](http://localhost:8080) and inspect the `bookings` and `payments` tables after a test booking.
 
-### If something does not open
+### If Something Does Not Open
 
-- Wait a few seconds and refresh. The database and backend can take longer to start than the frontend.
-- Check that nothing else on your computer is using ports 3000, 5000, 8080 or 8025.
-- Look at the terminal logs for error messages.
+- Wait a few seconds and refresh the page.
+- Check that ports 3000, 5000, 8080 and 8025 are not being used by other applications.
+- Inspect the Docker Compose terminal output for error messages.
+- Check that Docker Desktop is running.
 
 ---
 
-## Part 4: Stopping the Project
+## Part 4: Stopping the Application
 
-When you are done coding for the day, go to your active terminal window and press **`Ctrl + C`** to stop the logs.
+To stop the running application, press `Ctrl + C` in the terminal running Docker Compose.
 
-To completely turn off and clean up the containers, run:
-
-```bash
-docker-compose down
-```
-
-To completely turn off and clean up the containers and delete the volumes, run:
+To stop and remove the containers:
 
 ```bash
-docker-compose down -v
+docker compose down
 ```
 
-_(Your database data is safely persisted in a Docker volume, meaning your records won't be lost when shutting down.)_
+This normally preserves named Docker volumes, including persisted database data.
 
-Place .env file in the root of the project under docker-compose.yml
+To also remove the associated Compose volumes:
 
-## Environment variables
+```bash
+docker compose down -v
+```
 
-Create a file named `.env` in the project root (next to `docker-compose.yml`) and fill in these variables. Never commit this file to GitHub.
+**Warning:** Removing the volumes deletes the persisted database data.
+
+---
+
+## Environment Variables
+
+Create a `.env` file in the project root, alongside `docker-compose.yml`.
+
+Never commit your actual `.env` file or private credentials to GitHub.
+
+### Environment Configuration
 
 ```env
 # Movie data (TMDB)
@@ -144,78 +161,93 @@ BREVO_SENDER_EMAIL=
 TURNSTILE_SECRET_KEY=
 VITE_TURNSTILE_SITE_KEY=
 
-# Google Sheets (email monitoring)
+# Google Sheets
 GOOGLE_SHEET_ID=
 GOOGLE_APPLICATION_CREDENTIALS=/app/google-service-account.json
 ```
 
-### What each variable is for
+### Environment Variable Reference
 
-| Variable                         | Used for                                                                             | Where to get it                                                                                                                            |
-| -------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `TMDB_KEY`                       | Fetching movie data, posters and trailers                                            | API key from your account settings on [themoviedb.org](https://www.themoviedb.org)                                                         |
-| `VITE_API_URL`                   | Address the React app uses to call the backend                                       | Keep `http://localhost:5000` for local development                                                                                         |
-| `CLIENT_URL`                     | Address of the frontend, for example where Stripe sends customers back after payment | Keep `http://localhost:3000` for local development                                                                                         |
-| `STRIPE_KEY`                     | Creating Stripe Checkout sessions                                                    | Secret test key (starts with `sk_test_`) from the Stripe dashboard                                                                         |
-| `STRIPE_WEBHOOK_SECRET`          | Verifying that webhook calls really come from Stripe                                 | Starts with `whsec_`. Run `stripe listen --forward-to localhost:5000/api/stripe/webhook` with the Stripe CLI and copy the secret it prints |
-| `SESSION_SECRET`                 | Signing login session cookies. The backend refuses to start without it               | Any long random string, for example from `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`                        |
-| `NODE_ENV`                       | `development` locally, `production` when deployed                                    | Keep `development` here                                                                                                                    |
-| `BREVO_HOST`, `BREVO_PORT`       | Brevo SMTP server for sending emails                                                 | Keep the values shown                                                                                                                      |
-| `BREVO_USER`, `BREVO_PASS`       | SMTP login                                                                           | In your Brevo account, under SMTP & API                                                                                                    |
-| `BREVO_SENDER_EMAIL`             | The "from" address of emails                                                         | A sender address you have verified in Brevo                                                                                                |
-| `TURNSTILE_SECRET_KEY`           | Backend check of the CAPTCHA on registration                                         | Cloudflare Turnstile dashboard (secret key)                                                                                                |
-| `VITE_TURNSTILE_SITE_KEY`        | Shows the CAPTCHA widget in the frontend                                             | Cloudflare Turnstile dashboard (site key)                                                                                                  |
-| `GOOGLE_SHEET_ID`                | The Google Sheet used for email monitoring in the admin panel                        | The part of the sheet's URL between `/d/` and `/edit`                                                                                      |
-| `GOOGLE_APPLICATION_CREDENTIALS` | Path to the Google service account key file, inside the container                    | Keep the value shown, and put the key file in the backend folder as `google-service-account.json`                                          |
+| Variable                         | Purpose                                                         | Where to get it                                                                |
+| :------------------------------- | :-------------------------------------------------------------- | :----------------------------------------------------------------------------- |
+| `TMDB_KEY`                       | Fetches movie information, posters and trailers                 | API key from your [TMDB account](https://www.themoviedb.org/)                  |
+| `VITE_API_URL`                   | Backend URL used by the React frontend                          | Keep `http://localhost:5000` for local development                             |
+| `CLIENT_URL`                     | Frontend URL used by the backend                                | Keep `http://localhost:3000` for local development                             |
+| `STRIPE_KEY`                     | Creates Stripe Checkout sessions                                | Stripe test secret key, beginning with `sk_test_`                              |
+| `STRIPE_WEBHOOK_SECRET`          | Verifies Stripe webhook signatures                              | Generated by Stripe CLI or available through your Stripe webhook configuration |
+| `SESSION_SECRET`                 | Express session secret                                          | Generate a long random value                                                   |
+| `NODE_ENV`                       | Defines the application environment                             | Use `development` locally                                                      |
+| `BREVO_HOST`                     | Brevo SMTP server                                               | `smtp-relay.brevo.com`                                                         |
+| `BREVO_PORT`                     | SMTP port                                                       | `587`                                                                          |
+| `BREVO_USER` and `BREVO_PASS`    | SMTP authentication                                             | Brevo SMTP & API settings                                                      |
+| `BREVO_SENDER_EMAIL`             | Sender email address                                            | A verified sender address in Brevo                                             |
+| `TURNSTILE_SECRET_KEY`           | Backend CAPTCHA verification                                    | [Cloudflare Turnstile dashboard](https://dash.cloudflare.com/)                 |
+| `VITE_TURNSTILE_SITE_KEY`        | Displays the CAPTCHA widget in the frontend                     | [Cloudflare Turnstile dashboard](https://dash.cloudflare.com/)                 |
+| `GOOGLE_SHEET_ID`                | Identifies the Google Sheet                                     | The ID between `/d/` and `/edit` in the spreadsheet URL                        |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Path to Google service account credentials inside the container | Keep the configured path and provide the JSON key file                         |
 
-### Good to know
+### Generating a Session Secret
 
-- Variables starting with `VITE_` are built into the frontend and visible to anyone using the site, so never put secrets in them.
-- Share the Google Sheet with the service account's email address, otherwise the email monitoring page cannot read it.
+You can generate a random session secret using Node.js:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+### Stripe Webhook Configuration
+
+For local development, the Stripe CLI can forward webhook events to your backend:
+
+```bash
+stripe listen --forward-to localhost:5000/api/stripe/webhook
+```
+
+Copy the webhook signing secret printed by the CLI (beginning with `whsec_`) into `STRIPE_WEBHOOK_SECRET`.
+
+If you need to retrieve the Stripe CLI output again, run:
+
+```bash
+docker compose logs --tail 50 stripe-cli
+```
+
+This displays the latest 50 log lines from the Stripe CLI container, where the webhook signing secret may be printed.
+
+### Google Sheets Configuration
+
+Place your Google service account JSON key file in the backend folder as:
+
+`google-service-account.json`
+
+Make sure the Google Sheet is shared with the service account's email address so the application can access it.
+
+### Important Security Notes
+
+- Variables beginning with `VITE_` are included in the frontend bundle and are visible to users. Never store private keys or secrets in them.
 - Add `.env` and `google-service-account.json` to `.gitignore`.
-- Commit a `.env.example` file with the same names and empty values, so new developers know what to fill in.
+- Maintain a `.env.example` file with the same variable names and empty placeholder values.
+- Never commit actual API keys, passwords, session secrets or service account credentials.
 
-```
+---
 
+## Documentation
 
+The project includes additional technical documentation explaining the application's architecture, design decisions, database structure, integrations and development process.
 
-## API documentation
+---
 
-- [API reference](backend/docs/API.md)
-- [Interactive Swagger docs](http://localhost:5000/api-docs)
+---
 
+## Documentation
 
+Additional technical documentation is available in the `backend/docs/` folder.
 
-email mocking
-http://localhost:8025/
+- [Technical Architecture and Design](backend/docs/technical-architecture.md)
+- [API Documentation](backend/docs/API.md)
 
-TODO update the readme!!
+Interactive API documentation is also available through Swagger:
 
-get stripe webhook key : docker compose logs --tail 50 stripe-cli
+[Open Swagger API Documentation](http://localhost:5000/api-docs)
 
-https://dash.cloudflare.com/login?utm_source=chatgpt.com explaination https://dash.cloudflare.com/1de75ad39bc917fdefebd4c518c5f739/turnstile?utm_source=chatgpt.com
+System architecture, database and functional workflow diagrams are available in the project's Miro workspace.
 
-Todo postgres functions SELECT
-routine_schema,
-routine_name,
-routine_type
-FROM information_schema.routines
-WHERE routine_schema = 'public'
-ORDER BY routine_name;
-
-Trigger
-SELECT
-trigger_name,
-event_object_table,
-action_timing,
-event_manipulation
-FROM information_schema.triggers
-WHERE trigger_schema = 'public';
-
-Read a function definition
-SELECT pg_get_functiondef(
-'public.set_showtime_end_time()'::regprocedure
-);
-
-[API documentation](/backend/docs/API.md)
-```
+System architecture, database and functional workflow diagrams are available in the project's Miro workspace.
