@@ -418,7 +418,6 @@ The current database contains the following main tables:
 | `bookings`                   | Stores seat reservations and completed bookings                         |
 | `payments`                   | Stores payment records and payment information                          |
 | `business_rules`             | Stores configurable booking and cinema business rules                   |
-| `loyalty_accounts`           | Stores user loyalty account information                                 |
 | `notifications`              | Stores movie notification subscriptions and their status                |
 | `private_screening_requests` | Stores requests for private cinema screenings                           |
 | `private_screening_invoices` | Stores invoices associated with private screening requests              |
