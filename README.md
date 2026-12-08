@@ -251,3 +251,25 @@ Interactive API documentation is also available through Swagger:
 System architecture, database and functional workflow diagrams are available in the project's Miro workspace.
 
 System architecture, database and functional workflow diagrams are available in the project's Miro workspace.
+
+## Testing
+
+Rio Cinema uses a combination of automated and manual testing to ensure application functionality, reliability and quality.
+
+### Test Plan
+
+The test plan documents the requirements, priorities, test types, test descriptions and expected results across the five Rio Cinema user categories: Guest User, Registered User, Cashier, Admin and Private Screening Customer.
+
+[**View Comprehensive Test Plan →**](backend/docs/testing/TEST-PLAN.md)
+
+### Test Results
+
+The test results document records executed tests, actual results, pass/fail status, identified issues and supporting evidence.
+
+[**View Test Results and Evidence →**](backend/docs/testing/TEST-RESULTS.md)
+
+### Automated Testing and CI/CD
+
+Backend automated tests are implemented using **Jest** and **Supertest** and are executed through **GitHub Actions** as part of the CI/CD pipeline.
+
+The workflow automatically runs the configured test suite when code is pushed or a pull request is opened against the specified branches.
