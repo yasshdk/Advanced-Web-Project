@@ -148,6 +148,7 @@ export default function SeatSelection({
   const [validationError, setValidationError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [activePopupSeat, setActivePopupSeat] = useState(null);
+  const [seatHoldDuration, setSeatHoldDuration] = useState(3);
 
   const capacity = showtime.capacity || 100;
   const seatsPerRow = 10;
@@ -160,11 +161,19 @@ export default function SeatSelection({
     async function loadBookings() {
       try {
         const response = await fetchBookedSeats(showtime.id);
+
         console.log("Bookings fetched from API:", response);
 
-        const data = Array.isArray(response)
-          ? response
-          : response?.seats || response?.bookedSeats || response?.data || [];
+        // Read the new backend response format.
+        const data = response?.bookings || [];
+
+        // Read the configured duration from business_rules.
+        if (
+          Number.isInteger(Number(response?.seatHoldDuration)) &&
+          Number(response.seatHoldDuration) >= 1
+        ) {
+          setSeatHoldDuration(Number(response.seatHoldDuration));
+        }
 
         const confirmed = [];
         const reserved = [];
@@ -175,51 +184,51 @@ export default function SeatSelection({
           ? String(currentUserEmail).trim().toLowerCase()
           : "";
 
-        if (Array.isArray(data) && data.length > 0) {
-          data.forEach((item) => {
-            if (!item) return;
-            const seatNum = Number(item.seat_number || item.seatNumber || item);
-            if (isNaN(seatNum)) return;
+        data.forEach((item) => {
+          if (!item) return;
 
-            const status = String(item.status || "").toLowerCase();
-            const email = String(
-              item.customer_email || item.customerEmail || "",
-            )
-              .trim()
-              .toLowerCase();
+          const seatNum = Number(item.seat_number || item.seatNumber);
+          if (isNaN(seatNum)) return;
 
-            const isMine =
-              normalizedUserEmail && email && email === normalizedUserEmail;
+          const status = String(item.status || "").toLowerCase();
 
-            // If it belongs to you, track it as user owned
-            const isTemporaryHold =
-              isMine &&
-              status === "reserved" &&
-              item.reservation_group_id == null &&
-              !item.payment_id;
+          const email = String(item.customer_email || item.customerEmail || "")
+            .trim()
+            .toLowerCase();
 
-            // Track your temporary holds separately from Pay Later reservations
-            if (isTemporaryHold) {
-              temporaryHolds.push(seatNum);
-            } else if (isMine) {
-              mine.push(seatNum);
-            }
-            // Categorize confirmed vs reserved
-            if (
-              seatNum === 11 ||
-              status === "confirmed" ||
-              status === "booked" ||
-              status === "paid" ||
-              !item.status
-            ) {
-              confirmed.push(seatNum);
-            } else if (status === "reserved") {
-              reserved.push(seatNum);
-            } else {
-              reserved.push(seatNum);
-            }
-          });
-        }
+          // Prefer the backend's is_mine value because it also supports guest sessions.
+          const isMine =
+            item.is_mine === true ||
+            (item.is_mine == null &&
+              normalizedUserEmail &&
+              email === normalizedUserEmail);
+
+          const isTemporaryHold =
+            isMine &&
+            status === "reserved" &&
+            item.reservation_group_id == null &&
+            !item.payment_id;
+
+          if (isTemporaryHold) {
+            temporaryHolds.push(seatNum);
+          } else if (isMine) {
+            mine.push(seatNum);
+          }
+
+          if (
+            seatNum === 11 ||
+            status === "confirmed" ||
+            status === "booked" ||
+            status === "paid" ||
+            !item.status
+          ) {
+            confirmed.push(seatNum);
+          } else if (status === "reserved") {
+            reserved.push(seatNum);
+          } else {
+            reserved.push(seatNum);
+          }
+        });
 
         setConfirmedSeats(confirmed);
         setReservedSeats(reserved);
@@ -409,13 +418,7 @@ export default function SeatSelection({
 
     try {
       const latestResponse = await fetchBookedSeats(showtime.id);
-      const data = Array.isArray(latestResponse)
-        ? latestResponse
-        : latestResponse?.seats ||
-          latestResponse?.bookedSeats ||
-          latestResponse?.data ||
-          [];
-
+      const data = latestResponse?.bookings || [];
       const allTaken = Array.isArray(data)
         ? data
             .map((b) =>
@@ -608,8 +611,9 @@ export default function SeatSelection({
                             ✓ Seat {handicapSeatNum} selected!
                           </strong>
                           <div style={{ marginTop: "5px" }}>
-                            Temporarily reserved exclusively for you for 3
-                            minutes.
+                            Temporarily reserved exclusively for you for{" "}
+                            {seatHoldDuration}{" "}
+                            {seatHoldDuration === 1 ? "minute" : "minutes"}.
                           </div>
                         </div>
                       )}
@@ -741,7 +745,9 @@ export default function SeatSelection({
                               ✓ Seat {currentSeatNum} selected!
                             </strong>
                             <div style={{ marginTop: "5px" }}>
-                              Temporarily reserved exclusively for you for 3
+                              Temporarily reserved exclusively for you for{" "}
+                              {seatHoldDuration}{" "}
+                              {seatHoldDuration === 1 ? "minute" : "minutes"}.
                               minutes.
                             </div>
                           </div>

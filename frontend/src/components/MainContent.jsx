@@ -5,6 +5,7 @@ import MovieList from "../components/MovieList";
 import logo2 from "../assets/logo2.png";
 import atmosLogo from "../assets/atmos.png";
 import OpeningHours from "./OpeningHours";
+import CurtainBanner from "./CurtainBanner";
 
 export default function MainContent({ category }) {
   const [movies, setMovies] = useState([]);
@@ -59,32 +60,7 @@ export default function MainContent({ category }) {
   return (
     <main>
       {/* 1. Curtain banner - outside the shared container */}
-      <div className="cinema-curtain-banner">
-        <div className="banner-content-wrapper">
-          <div className="banner-text">
-            <h2>{titleText}</h2>
-            <p>
-              {category === "upcoming"
-                ? "Discover what is coming soon to our screens."
-                : "Explore the latest movies on screen today."}
-            </p>
-          </div>
-
-          <div className="banner-badges">
-            <img
-              src={atmosLogo}
-              alt="Dolby Atmos"
-              className="banner-atmos-logo"
-            />
-
-            <img
-              src={logo2}
-              alt="Family Owned & Operated"
-              className="banner-family-badge"
-            />
-          </div>
-        </div>
-      </div>
+      <CurtainBanner category={category} />
 
       {/* 2. Shared container for carousel and movie content */}
       <div className="home-page-container">

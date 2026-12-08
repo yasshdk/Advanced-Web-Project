@@ -1,9 +1,8 @@
 -- ============================================================
 -- RIO THEATERS - PostgreSQL database initialization
--- Based on the Adminer 6.2.0 dump supplied by the user.
--- PostgreSQL 15+
+-- Aligned with live PostgreSQL 15+ schema and verified dump.
 --
--- Creates the database objects from the supplied dump.
+-- Creates the database objects for the 10-table schema.
 -- Existing row data is included ONLY for:
 --   - public.auditoriums
 --   - public.business_rules
@@ -31,7 +30,6 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 DROP TABLE IF EXISTS
     public.bookings,
-    public.loyalty_accounts,
     public.notifications,
     public.private_screening_invoices,
     public.private_screening_requests,
@@ -191,7 +189,7 @@ INSERT INTO public.business_rules (
     loyalty_discount_percentage
 ) VALUES (
     1, 6, 3, 10, 50.00, 12.00, 6, 15, 15, 'Europe/Helsinki',
-    '2026-12-01 17:08:04.579061+00', 85.00, 4, 10, 5, 0.00, 50.00
+    '2026-12-07 15:12:37.427498+00', 85.00, 4, 10, 5, 0.00, 50.00
 );
 
 -- ============================================================
@@ -285,9 +283,7 @@ CREATE TABLE public.showtimes (
     CONSTRAINT showtimes_original_price_check CHECK (original_price > 0)
 );
 
--- This reproduces the GiST index from the supplied dump.
--- Note: it is an index, not an exclusion constraint; it does not itself
--- reject overlapping showtimes.
+-- Requires btree_gist extension for auditorium_id alongside tsrange.
 CREATE INDEX showtimes_no_auditorium_overlap
     ON public.showtimes USING gist (
         auditorium_id,
@@ -298,7 +294,7 @@ CREATE INDEX showtimes_no_auditorium_overlap
       AND ends_at IS NOT NULL;
 
 CREATE TRIGGER showtime_end_time_trigger
-BEFORE INSERT OR UPDATE OF movie_id, show_date, start_time, ends_at
+BEFORE INSERT OR UPDATE OF movie_id, show_date, start_time
 ON public.showtimes
 FOR EACH ROW
 EXECUTE FUNCTION public.set_showtime_end_time();
@@ -418,19 +414,7 @@ CREATE INDEX idx_bookings_checkout_expiration
     WHERE status = 'reserved' AND stripe_checkout_session_id IS NOT NULL;
 
 -- ============================================================
--- 13. LOYALTY ACCOUNTS
--- ============================================================
-
-CREATE TABLE public.loyalty_accounts (
-    user_id integer NOT NULL,
-    qualifying_tickets integer DEFAULT 0 NOT NULL,
-    updated_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT loyalty_accounts_pkey PRIMARY KEY (user_id),
-    CONSTRAINT loyalty_accounts_qualifying_tickets_check CHECK (qualifying_tickets >= 0)
-);
-
--- ============================================================
--- 14. NOTIFICATIONS
+-- 13. NOTIFICATIONS
 -- ============================================================
 
 CREATE TABLE public.notifications (
@@ -458,7 +442,7 @@ FOR EACH ROW
 EXECUTE FUNCTION public.update_notifications_updated_at();
 
 -- ============================================================
--- 15. FOREIGN KEYS
+-- 14. FOREIGN KEYS
 -- ============================================================
 
 ALTER TABLE ONLY public.bookings
@@ -474,10 +458,6 @@ ALTER TABLE ONLY public.bookings
 ALTER TABLE ONLY public.bookings
     ADD CONSTRAINT bookings_user_id_fkey
     FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE SET NULL;
-
-ALTER TABLE ONLY public.loyalty_accounts
-    ADD CONSTRAINT loyalty_accounts_user_id_fkey
-    FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.notifications
     ADD CONSTRAINT fk_notifications_movie
@@ -513,16 +493,16 @@ ALTER TABLE ONLY public.showtimes
     FOREIGN KEY (movie_id) REFERENCES public.movies(tmdb_id) ON DELETE RESTRICT;
 
 -- ============================================================
--- 16. SEQUENCE VALUES FROM THE SUPPLIED DUMP
+-- 15. SEQUENCE VALUES
 -- Preserve next-ID positions without restoring table rows.
 -- ============================================================
 
-SELECT setval('public.bookings_id_seq', 502, true);
-SELECT setval('public.notifications_id_seq', 3, true);
+SELECT setval('public.bookings_id_seq', 550, true);
+SELECT setval('public.notifications_id_seq', 6, true);
 SELECT setval('public.payments_id_seq', 54, true);
-SELECT setval('public.private_screening_invoices_id_seq', 4, true);
-SELECT setval('public.private_screening_requests_id_seq', 11, true);
-SELECT setval('public.showtimes_id_seq', 90, true);
+SELECT setval('public.private_screening_invoices_id_seq', 6, true);
+SELECT setval('public.private_screening_requests_id_seq', 13, true);
+SELECT setval('public.showtimes_id_seq', 94, true);
 SELECT setval('public.users_id_seq', 13, true);
 
 COMMIT;

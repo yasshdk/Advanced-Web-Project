@@ -898,23 +898,7 @@ export default function AdminPrivateScreenings() {
                             color: "#b45309",
                             marginBottom: "10px",
                           }}
-                        >
-                          <strong>Invoice form check:</strong>
-                          <pre>
-                            {JSON.stringify(
-                              {
-                                price: bill.price,
-                                vatRate: bill.vatRate,
-                                dueDate: bill.dueDate,
-                                screeningDate,
-                                screeningTime,
-                                canSave: canSaveInvoice(req.id),
-                              },
-                              null,
-                              2,
-                            )}
-                          </pre>
-                        </div>
+                        ></div>
 
                         {/* INVOICE SECTION */}
 

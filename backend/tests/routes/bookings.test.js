@@ -15,6 +15,8 @@ const mockHasOrphanSeatViolation = jest.fn();
 const mockGetSeatHoldExpiration = jest.fn();
 const mockGetCheckoutHoldExpiration = jest.fn();
 const mockGetMaxSeatsPerBooking = jest.fn();
+const mockGetSeatHoldDuration = jest.fn();
+const mockGetCheckoutHoldDuration = jest.fn();
 
 const mockStripeRetrieve = jest.fn();
 
@@ -37,6 +39,8 @@ jest.mock("../../services/BookingRules", () => ({
   CHECKOUT_HOLD_EXTENSION_MINUTES: 10,
   getCheckoutHoldExpiration: mockGetCheckoutHoldExpiration,
   getMaxSeatsPerBooking: mockGetMaxSeatsPerBooking,
+  getSeatHoldDuration: mockGetSeatHoldDuration,
+  getCheckoutHoldDuration: mockGetCheckoutHoldDuration,
 }));
 
 jest.mock("stripe", () =>
@@ -59,6 +63,17 @@ describe("Bookings API", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+
+    mockGetSeatHoldDuration.mockResolvedValue(3);
+    mockGetCheckoutHoldDuration.mockResolvedValue(10);
+
+    mockGetSeatHoldExpiration.mockReturnValue(
+      new Date("2026-12-03T12:03:00.000Z"),
+    );
+
+    mockGetCheckoutHoldExpiration.mockReturnValue(
+      new Date("2026-12-03T12:13:00.000Z"),
+    );
 
     session = {
       userId: 1,
@@ -88,14 +103,13 @@ describe("Bookings API", () => {
 
     mockGetMaxSeatsPerBooking.mockResolvedValue(6);
     mockGetShowtimeCapacity.mockResolvedValue(100);
-    mockGetSeatHoldExpiration.mockReturnValue(
-      new Date("2026-12-03T12:03:00.000Z"),
-    );
     mockHasOrphanSeatViolation.mockReturnValue(false);
     mockValidateReservationTiming.mockReturnValue(undefined);
+
     mockGetShowtimeDateTime.mockResolvedValue(
       new Date("2027-01-01T18:00:00.000Z"),
     );
+
     mockGetUnpaidReservationCount.mockResolvedValue(0);
   });
 
@@ -115,7 +129,8 @@ describe("Bookings API", () => {
       const response = await request(app).get("/api/bookings/showtime/5");
 
       expect(response.statusCode).toBe(200);
-      expect(response.body).toEqual(bookings);
+      expect(response.body.bookings).toEqual(bookings);
+      expect(response.body.seatHoldDuration).toBe(3);
 
       expect(mockGetDetailedBookingsByShowtimeId).toHaveBeenCalledWith(
         pool,

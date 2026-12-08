@@ -315,10 +315,20 @@ module.exports = function (pool) {
    * @openapi
    * /api/showtimes/admin:
    *   post:
-   *     summary: Create a public showtime (Admin)
-   *     description: Schedules and creates a new movie showtime in an auditorium with price calculation and overlap protection. Requires admin session.
+   *     summary: Create a public or private showtime (Admin)
+   *     description: >
+   *       Creates a new movie showtime in an auditorium.
+   *       Administrators can create either public showtimes or private
+   *       screenings. Private screening creation requires a valid
+   *       private screening request, a paid invoice, and matching
+   *       movie, auditorium, date and time information.
+   *       The backend validates scheduling rules, calculates ticket
+   *       prices and prevents overlapping showtimes in the same auditorium.
+   *       Requires administrator authentication.
    *     tags:
    *       - Showtimes (Admin)
+   *     security:
+   *       - cookieAuth: []
    *     requestBody:
    *       required: true
    *       content:
@@ -333,33 +343,58 @@ module.exports = function (pool) {
    *             properties:
    *               movieId:
    *                 type: integer
-   *                 description: TMDB movie ID
+   *                 description: TMDB ID of the selected active movie.
+   *                 example: 1400837
    *               auditoriumId:
    *                 type: string
-   *                 description: Auditorium identifier
+   *                 description: Unique identifier of the selected auditorium.
+   *                 example: oulu-1
    *               showDate:
    *                 type: string
    *                 format: date
-   *                 description: Date of the screening (YYYY-MM-DD)
+   *                 description: Screening date in YYYY-MM-DD format.
+   *                 example: "2027-01-15"
    *               startTime:
    *                 type: string
-   *                 description: Start time of the screening (HH:MM)
+   *                 description: Screening start time in HH:MM format.
+   *                 example: "18:00"
+   *               isPrivate:
+   *                 type: boolean
+   *                 default: false
+   *                 description: >
+   *                   Set to true to create a private screening.
+   *                   If omitted, the showtime is public.
+   *                 example: false
+   *               privateScreeningRequestId:
+   *                 type: integer
+   *                 nullable: true
+   *                 description: >
+   *                   ID of the associated private screening request.
+   *                   Required when creating a private screening.
+   *                   The invoice must be paid and the selected movie,
+   *                   auditorium, date and time must match the invoice.
+   *                 example: 12
    *     responses:
    *       201:
    *         description: Showtime created successfully.
    *       400:
-   *         description: Validation error, invalid inputs, or invalid auditorium.
+   *         description: >
+   *           Invalid input, invalid auditorium, or private screening
+   *           request validation failed.
    *       401:
-   *         description: Unauthorized (Not logged in).
+   *         description: User is not logged in.
    *       403:
-   *         description: Forbidden (Admin access required).
+   *         description: Administrator access required.
    *       404:
    *         description: Movie not found or is disabled.
    *       409:
-   *         description: Conflict - Showtime overlaps with another booking in the same auditorium.
+   *         description: >
+   *           Scheduling conflict, overlapping showtime, or invalid
+   *           private screening booking state.
    *       500:
    *         description: Server error while creating showtime.
    */
+
   router.post("/admin", requireAdmin, async (req, res) => {
     try {
       const {

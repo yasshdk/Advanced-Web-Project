@@ -22,7 +22,7 @@ export default function OpeningHours() {
             {hours.map((item) => (
               <li
                 key={item.day}
-                className="list-group-item bg-transparent text-light border-secondary d-flex justify-content-between py-2"
+                className="list-group-item bg-transparent text-light border-secondary d-flex justify-content-between opening-hours-row py-2"
               >
                 <span>{item.day}</span>
                 <span className="text-warning fw-semibold">{item.time}</span>

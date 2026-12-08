@@ -11,6 +11,7 @@ const mockCalculateTicketPricing = jest.fn();
 const mockGetCheckoutHoldExpiration = jest.fn();
 const mockGetLoyaltyDiscountPercentage = jest.fn();
 const mockCalculateLoyaltyDiscount = jest.fn();
+const mockGetCheckoutHoldDuration = jest.fn();
 
 jest.mock("stripe", () =>
   jest.fn(() => ({
@@ -34,6 +35,7 @@ jest.mock("../../services/BookingRules", () => ({
   calculateLoyaltyDiscount: mockCalculateLoyaltyDiscount,
   getCheckoutHoldExpiration: mockGetCheckoutHoldExpiration,
   getLoyaltyDiscountPercentage: mockGetLoyaltyDiscountPercentage,
+  getCheckoutHoldDuration: mockGetCheckoutHoldDuration,
 }));
 
 jest.mock("../../models/bookingModel", () => ({
@@ -92,10 +94,27 @@ function successfulDatabaseQueries() {
     .mockResolvedValueOnce({ rowCount: 0 }) // Delete expired holds
     .mockResolvedValueOnce({ rowCount: 2 }) // Find existing holds
     .mockResolvedValueOnce({ rowCount: 2 }) // Update reservations
-    .mockResolvedValueOnce({ rowCount: 0 }) // COMMIT
-    .mockResolvedValueOnce({ rowCount: 2 }); // Loyalty not used
+    .mockResolvedValueOnce({ rowCount: 0 }); // COMMIT
 }
 
+function successfulRegisteredDatabaseQueries() {
+  client.query
+    .mockResolvedValueOnce({ rows: [], rowCount: 0 }) // BEGIN
+    .mockResolvedValueOnce({
+      rows: [
+        {
+          screening_type: "public",
+          price_increase_enabled: false,
+        },
+      ],
+      rowCount: 1,
+    }) // Showtime
+    .mockResolvedValueOnce({ rowCount: 0 }) // Delete expired holds
+    .mockResolvedValueOnce({ rowCount: 2 }) // Find existing holds
+    .mockResolvedValueOnce({ rowCount: 2 }) // Update reservations
+    .mockResolvedValueOnce({ rows: [], rowCount: 0 }) // No loyalty reward
+    .mockResolvedValueOnce({ rowCount: 0 }); // COMMIT
+}
 beforeEach(() => {
   jest.clearAllMocks();
 
@@ -117,6 +136,7 @@ beforeEach(() => {
   mockGetCheckoutHoldExpiration.mockReturnValue(
     new Date(Date.now() + 10 * 60 * 1000),
   );
+  mockGetCheckoutHoldDuration.mockResolvedValue(10);
 
   mockGetLoyaltyDiscountPercentage.mockResolvedValue(50);
 
@@ -280,7 +300,7 @@ describe("Stripe Checkout Route", () => {
         userId: 42,
       });
 
-      successfulDatabaseQueries();
+      successfulRegisteredDatabaseQueries();
 
       const res = await request(app)
         .post("/api/stripe/create-checkout-session")
