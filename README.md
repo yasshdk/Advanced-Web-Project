@@ -104,7 +104,57 @@ Once the containers have started successfully, access the services through your 
 
 ---
 
-## Part 4: Stopping the Application
+## Part 4: User Role Management (Admin and Cashier)
+
+Users can register through the cinema application using the browser. By default, newly registered users receive the standard user role.
+
+To assign additional permissions, an existing user's role can be changed directly in the PostgreSQL database using Docker Compose and Windows PowerShell.
+
+### Step 1: Register a User
+
+1. Open the cinema application at [http://localhost:3000](http://localhost:3000).
+2. Register a new account using the desired email address.
+3. Make sure the registration is successful before proceeding.
+
+### Step 2: Assign an Admin or Cashier Role
+
+Open Windows PowerShell in the project root directory (where `docker-compose.yml` is located).
+
+**To make a user an Administrator**, run:
+
+```powershell
+docker compose exec postgres psql -U theater_user -d movie_theater_db -c "UPDATE users SET role = 'admin' WHERE email = 'user@example.com';"
+```
+
+**To make a user a Cashier**, run:
+
+```powershell
+docker compose exec postgres psql -U theater_user -d movie_theater_db -c "UPDATE users SET role = 'cashier' WHERE email = 'user@example.com';"
+```
+
+Replace `user@example.com` with the email address of the registered account.
+
+### Step 3: Verify the User's Role
+
+To check that the role was successfully updated, run:
+
+```powershell
+docker compose exec postgres psql -U theater_user -d movie_theater_db -c "SELECT email, role FROM users WHERE email = 'user@example.com';"
+```
+
+The result should display the user's email address and assigned role (`admin` or `cashier`).
+
+### Important Notes
+
+- The user must register through the application before their role can be changed.
+- Role changes are performed directly in PostgreSQL and do not require changes to the application source code.
+- The user may need to log out and log back in for the updated permissions to take effect, depending on how the application manages authentication sessions.
+- Only trusted administrators should be given Admin privileges.
+- These commands assume the database uses a `users` table with a `role` column and supports the values `admin` and `cashier`.
+
+---
+
+## Part 5: Stopping the Application
 
 To stop the running application, press `Ctrl + C` in the terminal running Docker Compose.
 
@@ -132,7 +182,7 @@ Create a `.env` file in the project root, alongside `docker-compose.yml`.
 
 Never commit your actual `.env` file or private credentials to GitHub.
 
-### Environment Configuration
+### Part 6 :Environment Configuration
 
 ```env
 # Movie data (TMDB)
@@ -229,7 +279,7 @@ Make sure the Google Sheet is shared with the service account's email address so
 
 ---
 
-## Documentation
+## Part 7 : Documentation
 
 The project includes additional technical documentation explaining the application's architecture, design decisions, database structure, integrations and development process.
 
@@ -252,7 +302,7 @@ System architecture, database and functional workflow diagrams are available in 
 
 System architecture, database and functional workflow diagrams are available in the project's Miro workspace.
 
-## Testing
+## Part 8: Testing
 
 Rio Cinema uses a combination of automated and manual testing to ensure application functionality, reliability and quality.
 
