@@ -13,6 +13,7 @@ const {
   calculateTicketPricing,
   calculateLoyaltyDiscount,
   getCheckoutHoldExpiration,
+  getCheckoutHoldDuration,
   getLoyaltyDiscountPercentage,
 } = require("../services/BookingRules");
 
@@ -204,13 +205,19 @@ module.exports = (pool) => {
       // 6. Create a unique reservation group.
       reservationGroupId = randomUUID();
 
-      const provisionalExpiresAt = getCheckoutHoldExpiration();
-
       // 7. Create temporary reservations in a transaction.
       const client = await pool.connect();
 
       try {
         await client.query("BEGIN");
+        // Read checkout hold duration from public.business_rules.
+        const checkoutHoldDurationMinutes =
+          await getCheckoutHoldDuration(client);
+
+        // Calculate checkout reservation expiry.
+        const provisionalExpiresAt = getCheckoutHoldExpiration(
+          checkoutHoldDurationMinutes,
+        );
 
         // Get the screening type and price increase setting.
         const showtimeResult = await client.query(

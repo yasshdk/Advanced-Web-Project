@@ -18,10 +18,10 @@ const {
 const {
   validateReservationTiming,
   hasOrphanSeatViolation,
-  SEAT_HOLD_DURATION_MINUTES,
   getSeatHoldExpiration,
-  CHECKOUT_HOLD_EXTENSION_MINUTES,
   getCheckoutHoldExpiration,
+  getSeatHoldDuration,
+  getCheckoutHoldDuration,
   getMaxSeatsPerBooking,
 } = require("../services/BookingRules");
 
@@ -121,15 +121,14 @@ module.exports = function (pool) {
    * @swagger
    * /api/bookings/hold:
    *   post:
-   *     summary: Temporarily hold seats for a showtime
+   *     summary: Temporarily hold seats
    *     description: >
-   *       Temporarily reserves selected seats for a registered user or guest.
-   *       Holds expire after 3 minutes. Adding more seats does not reset
-   *       the original expiration time.
-   *       Regular customers can hold a maximum of 6 seats per showtime.
-   *       Cashiers and admins are exempt from this limit and can hold
-   *       any number of available seats.
-   *       Seat 11 is reserved for staff and cannot be selected.
+   *       Temporarily holds one or more seats for a registered customer
+   *       or guest session. The duration is retrieved from
+   *       public.business_rules.seat_hold_duration.
+   *       When additional seats are added to an existing hold, the earliest
+   *       existing expiration time is preserved.
+   *       Seat 11 is reserved for staff.
    *     tags:
    *       - Bookings
    *     security:
@@ -142,11 +141,10 @@ module.exports = function (pool) {
    *             type: object
    *             required:
    *               - showtimeId
-   *               - seatNumbers
    *             properties:
    *               showtimeId:
    *                 type: integer
-   *                 example: 52
+   *                 example: 25
    *               seatNumbers:
    *                 type: array
    *                 minItems: 1
@@ -154,21 +152,62 @@ module.exports = function (pool) {
    *                 items:
    *                   type: integer
    *                 example: [12, 13]
+   *               seatNumber:
+   *                 type: integer
+   *                 description: Legacy single-seat input.
+   *                 example: 12
    *               email:
    *                 type: string
    *                 format: email
-   *                 description: Optional guest customer email.
+   *                 example: customer@example.com
+   *               customerEmail:
+   *                 type: string
+   *                 format: email
+   *                 example: customer@example.com
    *     responses:
    *       201:
-   *         description: Seats successfully held for 3 minutes.
+   *         description: Seats held successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 message:
+   *                   type: string
+   *                   example: Seats held successfully for 3 minutes.
+   *                 showtimeId:
+   *                   type: integer
+   *                   example: 25
+   *                 seatNumbers:
+   *                   type: array
+   *                   items:
+   *                     type: integer
+   *                   example: [12, 13]
+   *                 createdSeats:
+   *                   type: array
+   *                   items:
+   *                     type: integer
+   *                   example: [12, 13]
+   *                 existingSeats:
+   *                   type: array
+   *                   items:
+   *                     type: integer
+   *                   example: []
+   *                 expiresAt:
+   *                   type: string
+   *                   format: date-time
+   *                 holdDurationMinutes:
+   *                   type: integer
+   *                   description: Duration configured in business_rules.
+   *                   example: 3
    *       400:
-   *         description: Invalid seat selection or booking rules violated.
+   *         description: Invalid seat selection, seat limit exceeded, or isolated seat violation.
    *       404:
    *         description: Showtime not found.
    *       409:
    *         description: One or more seats are unavailable.
    *       500:
-   *         description: Internal server error.
+   *         description: Session or server error.
    */
 
   router.post("/hold", requireBookingIdentity, async (req, res) => {
@@ -349,6 +388,11 @@ module.exports = function (pool) {
 
       // Reuse the earliest expiration across all existing holds.
       // Adding seats never restarts the 3-minute timer.
+      // Read the configured seat-hold duration from business_rules.
+      const holdDurationMinutes = await getSeatHoldDuration(client);
+
+      // Reuse the earliest expiration across all existing holds.
+      // Adding seats never restarts the original timer.
       const expiresAt =
         existingHolds.rows.length > 0
           ? new Date(
@@ -358,7 +402,7 @@ module.exports = function (pool) {
                 ),
               ),
             )
-          : getSeatHoldExpiration();
+          : getSeatHoldExpiration(holdDurationMinutes);
 
       const createdSeats = [];
 
@@ -383,7 +427,7 @@ module.exports = function (pool) {
       await client.query("COMMIT");
 
       return res.status(201).json({
-        message: `Seats held successfully for ${SEAT_HOLD_DURATION_MINUTES} minutes.`,
+        message: `Seats held successfully for ${holdDurationMinutes} minutes.`,
         showtimeId: Number(showtimeId),
         seatNumbers,
         createdSeats,
@@ -391,7 +435,7 @@ module.exports = function (pool) {
           existingSeatNumbers.has(seat),
         ),
         expiresAt,
-        holdDurationMinutes: SEAT_HOLD_DURATION_MINUTES,
+        holdDurationMinutes,
       });
     } catch (error) {
       if (client) {
@@ -529,7 +573,7 @@ module.exports = function (pool) {
    * /api/bookings/showtime/{showtimeId}:
    *   get:
    *     summary: Fetch booked and reserved seats for a showtime
-   *     description: Returns active reservations and confirmed bookings for the selected showtime, identifying the current user's or guest's own temporary holds.
+   *     description: Returns active reservations, confirmed bookings, the current user's or guest's own temporary holds, and the configured seat hold duration from business rules.
    *     tags:
    *       - Bookings
    *     parameters:
@@ -538,11 +582,50 @@ module.exports = function (pool) {
    *         required: true
    *         schema:
    *           type: integer
+   *         description: ID of the showtime.
    *     responses:
    *       200:
-   *         description: Booked and reserved seats returned successfully.
+   *         description: Bookings and seat hold duration returned successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 bookings:
+   *                   type: array
+   *                   description: Booked and reserved seat information.
+   *                   items:
+   *                     type: object
+   *                     properties:
+   *                       id:
+   *                         type: integer
+   *                         nullable: true
+   *                       seat_number:
+   *                         type: integer
+   *                       status:
+   *                         type: string
+   *                         example: reserved
+   *                       customer_email:
+   *                         type: string
+   *                         nullable: true
+   *                       reservation_group_id:
+   *                         type: integer
+   *                         nullable: true
+   *                       payment_id:
+   *                         type: integer
+   *                         nullable: true
+   *                       expires_at:
+   *                         type: string
+   *                         format: date-time
+   *                         nullable: true
+   *                       is_mine:
+   *                         type: boolean
+   *                 seatHoldDuration:
+   *                   type: integer
+   *                   description: Temporary seat hold duration in minutes, read from business_rules.
+   *                   example: 3
    *       500:
-   *         description: Failed to retrieve bookings.
+   *         description: Failed to retrieve bookings or booking rules.
    */
   router.get("/showtime/:showtimeId", ensureGuestSession, async (req, res) => {
     try {
@@ -555,7 +638,14 @@ module.exports = function (pool) {
         req.session?.userId ? null : req.session?.guestSessionId || null,
       );
 
-      return res.json(detailedBookings);
+      // Retrieve the configured seat hold duration from business_rules.
+      const seatHoldDuration = await getSeatHoldDuration(pool);
+
+      // Return both the existing booking data and the configured duration.
+      return res.json({
+        bookings: detailedBookings,
+        seatHoldDuration,
+      });
     } catch (err) {
       console.error("Error fetching detailed booked seats:", err);
 

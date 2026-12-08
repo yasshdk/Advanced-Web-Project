@@ -386,40 +386,68 @@ function validateBookingRequest({
 // TEMPORARY SEAT HOLD RULES
 // --------------------------------------------------
 
-/**
- * Default temporary seat hold duration.
- */
-const SEAT_HOLD_DURATION_MINUTES = 3;
+function getSeatHoldExpiration(durationMinutes) {
+  const duration = Number(durationMinutes);
 
-/**
- * Default checkout reservation hold duration.
- */
-const CHECKOUT_HOLD_EXTENSION_MINUTES = 10;
+  if (!Number.isInteger(duration) || duration < 1) {
+    throw new Error("Invalid seat hold duration setting.");
+  }
 
-/**
- * Calculates expiration time for a temporary seat hold.
- *
- * @param {number} [durationMinutes=SEAT_HOLD_DURATION_MINUTES]
- * @returns {Date}
- */
-function getSeatHoldExpiration(durationMinutes = SEAT_HOLD_DURATION_MINUTES) {
-  return new Date(Date.now() + durationMinutes * 60 * 1000);
+  return new Date(Date.now() + duration * 60 * 1000);
+}
+
+function getCheckoutHoldExpiration(durationMinutes) {
+  const duration = Number(durationMinutes);
+
+  if (!Number.isInteger(duration) || duration < 1) {
+    throw new Error("Invalid checkout hold duration setting.");
+  }
+
+  return new Date(Date.now() + duration * 60 * 1000);
+}
+
+async function getSeatHoldDuration(client) {
+  const result = await client.query(
+    `SELECT seat_hold_duration
+     FROM public.business_rules
+     WHERE id = 1`,
+  );
+
+  if (result.rowCount !== 1) {
+    throw new Error("Booking rules not found.");
+  }
+
+  const duration = Number(result.rows[0].seat_hold_duration);
+
+  if (!Number.isInteger(duration) || duration < 1) {
+    throw new Error("Invalid seat hold duration setting.");
+  }
+
+  return duration;
+}
+
+async function getCheckoutHoldDuration(client) {
+  const result = await client.query(
+    `SELECT checkout_hold_duration
+     FROM public.business_rules
+     WHERE id = 1`,
+  );
+
+  if (result.rowCount !== 1) {
+    throw new Error("Booking rules not found.");
+  }
+
+  const duration = Number(result.rows[0].checkout_hold_duration);
+
+  if (!Number.isInteger(duration) || duration < 1) {
+    throw new Error("Invalid checkout hold duration setting.");
+  }
+
+  return duration;
 }
 
 /**
- * Calculates expiration time for a checkout reservation.
- *
- * @param {number} [durationMinutes=CHECKOUT_HOLD_EXTENSION_MINUTES]
- * @returns {Date}
- */
-function getCheckoutHoldExpiration(
-  durationMinutes = CHECKOUT_HOLD_EXTENSION_MINUTES,
-) {
-  return new Date(Date.now() + durationMinutes * 60 * 1000);
-}
-
-/**
- * Gets the maximum seats allowed per booking from the database.
+ * Gets the maximum seats allowed per booking from business rules.
  *
  * @param {Object} client - PostgreSQL pool or transaction client.
  * @returns {Promise<number>}
@@ -456,10 +484,8 @@ module.exports = {
   hasOrphanSeatViolation,
   getMaxSeatsPerBooking,
   validateBookingRequest,
-
-  // Temporary seat hold rules
-  SEAT_HOLD_DURATION_MINUTES,
   getSeatHoldExpiration,
-  CHECKOUT_HOLD_EXTENSION_MINUTES,
   getCheckoutHoldExpiration,
+  getSeatHoldDuration,
+  getCheckoutHoldDuration,
 };
