@@ -45,6 +45,7 @@ async function getEnabledMoviesForScheduling(pool) {
       tmdb_id,
       title,
       runtime_minutes,
+      poster_path,
       original_price,
       price_increase_enabled
     FROM movies
@@ -72,6 +73,8 @@ async function getAuditoriums(pool) {
 }
 
 // Fetch showtimes within a calendar date range.
+
+// Fetch showtimes within a calendar date range.
 async function getAdminShowtimesByDateRange(pool, fromDate, toDate) {
   const query = `
     SELECT
@@ -79,6 +82,7 @@ async function getAdminShowtimesByDateRange(pool, fromDate, toDate) {
       s.movie_id,
       m.title AS movie_title,
       m.runtime_minutes,
+      m.poster_path,
       s.show_date,
       s.start_time,
       s.ends_at,
@@ -99,7 +103,13 @@ async function getAdminShowtimesByDateRange(pool, fromDate, toDate) {
   `;
 
   const result = await pool.query(query, [fromDate, toDate]);
-  return result.rows;
+
+  return result.rows.map((showtime) => ({
+    ...showtime,
+    poster_url: showtime.poster_path
+      ? `https://image.tmdb.org/t/p/w500${showtime.poster_path}`
+      : null,
+  }));
 }
 
 // Create a public showtime.

@@ -264,11 +264,86 @@ This displays the latest 50 log lines from the Stripe CLI container, where the w
 
 ### Google Sheets Configuration
 
-Place your Google service account JSON key file in the backend folder as:
+### 1. Enable the Google Sheets API and Create a Service Account JSON Key
 
-`google-service-account.json`
+Follow Google's official guides to set up your project and credentials:
 
-Make sure the Google Sheet is shared with the service account's email address so the application can access it.
+1. **Enable the API:** [Google Workspace — Enable Google Workspace APIs](https://developers.google.com/workspace/guides/enable-apis) (select or create a project in Google Cloud Console, go to **APIs & Services > Library**, search for **Google Sheets API**, and click **Enable**).
+2. **Create the Service Account & JSON Key:** [Google Workspace — Create Access Credentials](https://developers.google.com/workspace/guides/create-credentials) (go to **IAM & Admin > Service Accounts**, create a service account, open the account's **Keys** tab, click **Add key > Create new key**, choose **JSON**, and download the key file).
+
+### 2. Save the JSON Key File Locally
+
+Place your downloaded service account JSON key file in the `backend` folder as:
+
+```text
+backend/google-service-account.json
+```
+
+Make sure .env and google-service-account.json are listed in .gitignore so secrets are never committed to GitHub.
+
+### 3. Share the Google Sheet with the Service Account Email
+
+Open google-service-account.json and copy the client_email address (it looks like your-service-account@your-project.iam.gserviceaccount.com).
+
+Open your target Google Sheet (using the spreadsheet ID from its URL for GOOGLE_SHEET_ID), click Share, paste the service account's client_email address, set the permission to Editor, and share it so the backend can read and append rows.
+
+### 4. Configure Worksheet Tab Names (Sheet1 and Payments) and Required Fields
+
+Inside that Google Sheet, set up the worksheet tabs and column order (A onward) expected by the backend code:
+
+Sheet1 — Used for email event logging (A:K, 11 columns; or set GOOGLE_SHEET_TAB in .env if you use a different tab name for email events):
+
+A: eventId (generated via crypto.randomUUID())
+
+B: timestamp (ISO string)
+
+C: environment (NODE_ENV, defaults to development)
+
+D: provider
+
+E: event / eventType
+
+F: recipient / to (used to build the mailing list)
+
+G: subject
+
+H: messageId
+
+I: status (e.g., accepted or failed)
+
+J: bookingId / bookingIds (comma-separated)
+
+K: details
+
+Payments — Used for Stripe payment event logging (A:M, 13 columns; hardcoded as Payments in the payment logger):
+
+A: stripeEventId (or generated UUID if missing; checked on Payments!A2:A to prevent duplicates)
+
+B: timestamp (ISO string)
+
+C: bookingId
+
+D: customerEmail
+
+E: amount
+
+F: currency (defaults to eur)
+
+G: paymentStatus
+
+H: provider (hardcoded as Stripe)
+
+I: transactionId
+
+J: refundAmount
+
+K: failureReason
+
+L: environment (NODE_ENV, defaults to development)
+
+M: details
+
+Ensure both tabs exist with matching names and column headers in row 1 (A1:K1 for Sheet1 and A1:M1 for Payments) so row 2 reads and row appends line up properly.
 
 ### Important Security Notes
 
@@ -323,3 +398,14 @@ The test results document records executed tests, actual results, pass/fail stat
 Backend automated tests are implemented using **Jest** and **Supertest** and are executed through **GitHub Actions** as part of the CI/CD pipeline.
 
 The workflow automatically runs the configured test suite when code is pushed or a pull request is opened against the specified branches.
+
+## Documentation, Testing & Risk Assessment
+
+All supporting project artifacts are hosted on our Miro board and have been shared directly with the project evaluators:
+
+- **Project Diagrams:** System workflows, UI/UX wireframes, and ER diagrams
+- **Software Architecture Diagram:** High-level frontend, backend, and database architecture
+- **Test Cases & Results:** Functional test scenarios, execution logs, and verification outcomes
+- **Risk Assessment:** Identified project risks, impact analysis, and mitigation strategies
+
+> **Access:** The Miro board has already been shared with the evaluators. You can access it directly via the [Project Miro Board]([Insert Miro Board Link Here]).
