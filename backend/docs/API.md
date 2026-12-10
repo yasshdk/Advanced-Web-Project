@@ -2,10 +2,10 @@
 
 API documentation for cinema showtimes, bookings, and authentication
 
-| | |
-|---|---|
-| **Version** | 1.0.0 |
-| **Base URL** | `http://localhost:5000` |
+|                    |                                                             |
+| ------------------ | ----------------------------------------------------------- |
+| **Version**        | 1.0.0                                                       |
+| **Base URL**       | `http://localhost:5000`                                     |
 | **Authentication** | Session cookie `connect.sid`, created when the user logs in |
 
 > Access labels are taken from each endpoint's 401 and 403 responses. 🌐 means no login is required.
@@ -26,6 +26,7 @@ API documentation for cinema showtimes, bookings, and authentication
 - [Bookings](#bookings) (6)
 - [Cashier Bookings](#cashier-bookings) (2)
 - [Auditoriums](#auditoriums) (1)
+- [Public Settings](#public-settings) (1)
 - [Authentication](#authentication) (4)
 - [Admin](#admin) (5)
 - [Cashier](#cashier) (1)
@@ -35,11 +36,11 @@ API documentation for cinema showtimes, bookings, and authentication
 
 ## Movies
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🔵 **GET** | `/api/movies/now-playing` | Get currently showing movies | 🌐 Public |
-| 🔵 **GET** | `/api/movies/upcoming` | Get upcoming movies | 🌐 Public |
-| 🔵 **GET** | `/api/movies/movie/{id}` | Get movie details | 🌐 Public |
+| Method     | Endpoint                  | Summary                                | Access    |
+| ---------- | ------------------------- | -------------------------------------- | --------- |
+| 🔵 **GET** | `/api/movies/now-playing` | Get currently showing movies           | 🌐 Public |
+| 🔵 **GET** | `/api/movies/upcoming`    | Get upcoming movies                    | 🌐 Public |
+| 🔵 **GET** | `/api/movies/movie/{id}`  | Get movie details                      | 🌐 Public |
 | 🔵 **GET** | `/api/movies/{id}/images` | Get movie posters, backdrops and logos | 🌐 Public |
 
 <details>
@@ -51,10 +52,10 @@ Returns approved movies currently showing in the cinema. Uses stored Finnish age
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                      |
+| ------ | ------------------------------------------------ |
 | ✅ 200 | Currently showing movies retrieved successfully. |
-| ❌ 500 | Failed to fetch movies. |
+| ❌ 500 | Failed to fetch movies.                          |
 
 </details>
 
@@ -67,10 +68,10 @@ Returns approved upcoming movies. Uses stored Finnish age classification when av
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                             |
+| ------ | --------------------------------------- |
 | ✅ 200 | Upcoming movies retrieved successfully. |
-| ❌ 500 | Failed to fetch upcoming movies. |
+| ❌ 500 | Failed to fetch upcoming movies.        |
 
 </details>
 
@@ -83,18 +84,18 @@ Retrieves details, cast and trailer for an approved cinema movie. Uses local dat
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `id` | path | yes | integer | TMDB movie ID. |
+| Name | In   | Required | Type    | Description    |
+| ---- | ---- | -------- | ------- | -------------- |
+| `id` | path | yes      | integer | TMDB movie ID. |
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Movie details retrieved successfully. |
-| ⚠️ 400 | Invalid movie ID. |
+| Code   | Description                                |
+| ------ | ------------------------------------------ |
+| ✅ 200 | Movie details retrieved successfully.      |
+| ⚠️ 400 | Invalid movie ID.                          |
 | ⚠️ 404 | Movie has not been approved by the cinema. |
-| ❌ 500 | Failed to fetch movie details. |
+| ❌ 500 | Failed to fetch movie details.             |
 
 </details>
 
@@ -107,17 +108,17 @@ Retrieves available movie artwork from TMDB for an approved cinema movie.
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `id` | path | yes | integer |  |
+| Name | In   | Required | Type    | Description |
+| ---- | ---- | -------- | ------- | ----------- |
+| `id` | path | yes      | integer |             |
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                           |
+| ------ | ------------------------------------- |
 | ✅ 200 | Movie artwork retrieved successfully. |
-| ⚠️ 404 | Movie not found. |
-| ❌ 502 | TMDB artwork service unavailable. |
+| ⚠️ 404 | Movie not found.                      |
+| ❌ 502 | TMDB artwork service unavailable.     |
 
 </details>
 
@@ -127,14 +128,14 @@ Retrieves available movie artwork from TMDB for an approved cinema movie.
 
 ## Movie Administration
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🔵 **GET** | `/api/movies/admin/candidates/now-playing` | Get TMDB now-playing candidates | 🔒 Admin |
-| 🔵 **GET** | `/api/movies/admin/candidates/upcoming` | Get TMDB upcoming candidates | 🔒 Admin |
-| 🔵 **GET** | `/api/movies/admin/imported` | Get all imported movies | 🔒 Admin |
-| 🟡 **PATCH** | `/api/movies/admin/{id}/status` | Enable or disable an imported movie | 🔒 Admin |
-| 🟢 **POST** | `/api/movies/admin/import` | Import a movie from TMDB | 🔒 Admin |
-| 🔴 **DELETE** | `/api/movies/admin/{tmdbId}` | Delete an imported movie | 🔒 Admin |
+| Method        | Endpoint                                   | Summary                             | Access   |
+| ------------- | ------------------------------------------ | ----------------------------------- | -------- |
+| 🔵 **GET**    | `/api/movies/admin/candidates/now-playing` | Get TMDB now-playing candidates     | 🔒 Admin |
+| 🔵 **GET**    | `/api/movies/admin/candidates/upcoming`    | Get TMDB upcoming candidates        | 🔒 Admin |
+| 🔵 **GET**    | `/api/movies/admin/imported`               | Get all imported movies             | 🔒 Admin |
+| 🟡 **PATCH**  | `/api/movies/admin/{id}/status`            | Enable or disable an imported movie | 🔒 Admin |
+| 🟢 **POST**   | `/api/movies/admin/import`                 | Import a movie from TMDB            | 🔒 Admin |
+| 🔴 **DELETE** | `/api/movies/admin/{tmdbId}`               | Delete an imported movie            | 🔒 Admin |
 
 <details>
 <summary>🔵 <strong>GET</strong> <code>/api/movies/admin/candidates/now-playing</code> - Get TMDB now-playing candidates</summary>
@@ -145,11 +146,11 @@ Retrieves current now-playing movie candidates directly from TMDB. Admin access 
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                   |
+| ------ | --------------------------------------------- |
 | ✅ 200 | TMDB movie candidates retrieved successfully. |
-| ⚠️ 403 | Admin access required. |
-| ❌ 502 | TMDB service unavailable. |
+| ⚠️ 403 | Admin access required.                        |
+| ❌ 502 | TMDB service unavailable.                     |
 
 </details>
 
@@ -162,11 +163,11 @@ Retrieves upcoming movie candidates directly from TMDB. Admin access required.
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                      |
+| ------ | ------------------------------------------------ |
 | ✅ 200 | Upcoming TMDB candidates retrieved successfully. |
-| ⚠️ 403 | Admin access required. |
-| ❌ 502 | TMDB service unavailable. |
+| ⚠️ 403 | Admin access required.                           |
+| ❌ 502 | TMDB service unavailable.                        |
 
 </details>
 
@@ -179,11 +180,11 @@ Returns all movies imported into the cinema database, including inactive movies.
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                             |
+| ------ | --------------------------------------- |
 | ✅ 200 | Imported movies retrieved successfully. |
-| ⚠️ 403 | Admin access required. |
-| ❌ 500 | Failed to fetch imported movies. |
+| ⚠️ 403 | Admin access required.                  |
+| ❌ 500 | Failed to fetch imported movies.        |
 
 </details>
 
@@ -196,15 +197,15 @@ Updates the active status of an imported movie. A movie can only be disabled if 
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `id` | path | yes | integer | TMDB ID of the imported movie. |
+| Name | In   | Required | Type    | Description                    |
+| ---- | ---- | -------- | ------- | ------------------------------ |
+| `id` | path | yes      | integer | TMDB ID of the imported movie. |
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `isActive` | boolean | yes | Set true to enable the movie or false to disable it. |
+| Field      | Type    | Required | Description                                          |
+| ---------- | ------- | -------- | ---------------------------------------------------- |
+| `isActive` | boolean | yes      | Set true to enable the movie or false to disable it. |
 
 **Example request**
 
@@ -216,14 +217,14 @@ Updates the active status of an imported movie. A movie can only be disabled if 
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Movie status updated successfully. |
-| ⚠️ 400 | Invalid TMDB movie ID or invalid isActive value. |
-| ⚠️ 403 | Admin access required. |
-| ⚠️ 404 | Movie not found. |
+| Code   | Description                                                   |
+| ------ | ------------------------------------------------------------- |
+| ✅ 200 | Movie status updated successfully.                            |
+| ⚠️ 400 | Invalid TMDB movie ID or invalid isActive value.              |
+| ⚠️ 403 | Admin access required.                                        |
+| ⚠️ 404 | Movie not found.                                              |
 | ⚠️ 409 | Movie cannot be disabled because it has associated showtimes. |
-| ❌ 500 | Server error while updating movie status. |
+| ❌ 500 | Server error while updating movie status.                     |
 
 </details>
 
@@ -236,12 +237,12 @@ Imports a movie into the cinema database, retrieves Finnish age classification f
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `tmdbId` | integer | yes | TMDB movie ID. |
-| `category` | string | yes | Allowed: on-screen, upcoming. |
-| `originalPrice` | number | no |  |
-| `increaseEnabled` | boolean | yes | Whether the configured price increase should be applied. |
+| Field             | Type    | Required | Description                                              |
+| ----------------- | ------- | -------- | -------------------------------------------------------- |
+| `tmdbId`          | integer | yes      | TMDB movie ID.                                           |
+| `category`        | string  | yes      | Allowed: on-screen, upcoming.                            |
+| `originalPrice`   | number  | no       |                                                          |
+| `increaseEnabled` | boolean | yes      | Whether the configured price increase should be applied. |
 
 **Example request**
 
@@ -256,11 +257,11 @@ Imports a movie into the cinema database, retrieves Finnish age classification f
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 201 | Movie imported successfully. |
+| Code   | Description                           |
+| ------ | ------------------------------------- |
+| ✅ 201 | Movie imported successfully.          |
 | ⚠️ 400 | Invalid input or movie import failed. |
-| ⚠️ 403 | Admin access required. |
+| ⚠️ 403 | Admin access required.                |
 
 </details>
 
@@ -273,20 +274,20 @@ Permanently deletes an imported movie only if it has no associated showtimes, in
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `tmdbId` | path | yes | integer | TMDB ID of the movie to delete. |
+| Name     | In   | Required | Type    | Description                     |
+| -------- | ---- | -------- | ------- | ------------------------------- |
+| `tmdbId` | path | yes      | integer | TMDB ID of the movie to delete. |
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Movie deleted successfully. |
-| ⚠️ 400 | Invalid TMDB ID. |
-| ⚠️ 403 | Admin access required. |
-| ⚠️ 404 | Movie not found. |
+| Code   | Description                                                  |
+| ------ | ------------------------------------------------------------ |
+| ✅ 200 | Movie deleted successfully.                                  |
+| ⚠️ 400 | Invalid TMDB ID.                                             |
+| ⚠️ 403 | Admin access required.                                       |
+| ⚠️ 404 | Movie not found.                                             |
 | ⚠️ 409 | Movie cannot be deleted because it has associated showtimes. |
-| ❌ 500 | Internal server error. |
+| ❌ 500 | Internal server error.                                       |
 
 </details>
 
@@ -296,9 +297,9 @@ Permanently deletes an imported movie only if it has no associated showtimes, in
 
 ## Stripe
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🟢 **POST** | `/api/stripe/webhook` | Handle Stripe webhook events | 🌐 Public |
+| Method      | Endpoint                              | Summary                                                        | Access    |
+| ----------- | ------------------------------------- | -------------------------------------------------------------- | --------- |
+| 🟢 **POST** | `/api/stripe/webhook`                 | Handle Stripe webhook events                                   | 🌐 Public |
 | 🟢 **POST** | `/api/stripe/create-checkout-session` | Create a Stripe Checkout session and temporarily reserve seats | 🌐 Public |
 
 <details>
@@ -310,17 +311,17 @@ Verifies Stripe webhook signatures, confirms existing temporary reservations aft
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `stripe-signature` | header | yes | string | Stripe webhook signature used for verification. |
+| Name               | In     | Required | Type   | Description                                     |
+| ------------------ | ------ | -------- | ------ | ----------------------------------------------- |
+| `stripe-signature` | header | yes      | string | Stripe webhook signature used for verification. |
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                        |
+| ------ | -------------------------------------------------- |
 | ✅ 200 | Webhook event received and processed successfully. |
-| ⚠️ 400 | Invalid request body or Stripe signature. |
-| ❌ 500 | Webhook configuration or processing error. |
+| ⚠️ 400 | Invalid request body or Stripe signature.          |
+| ❌ 500 | Webhook configuration or processing error.         |
 
 </details>
 
@@ -333,32 +334,25 @@ Validates selected seats and transfers existing temporary seat holds belonging t
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `showtimeId` | integer | yes | ID of the selected showtime. |
-| `seatNumbers` | array | no | Selected seat numbers. |
-| `seatNumber` | integer | no | Single-seat alternative to seatNumbers. |
-| `seats` | array | no | Alternative array format for selected seats. |
-| `basePrice` | number | no | Base adult ticket price in EUR. |
-| `childCount` | integer | no | Number of child tickets. Children receive the existing 50 percent discount. |
-| `email` | string | no | Customer email if not available from the session. |
-| `customerEmail` | string | no | Alternative customer email field. |
+| Field           | Type    | Required | Description                                                                 |
+| --------------- | ------- | -------- | --------------------------------------------------------------------------- |
+| `showtimeId`    | integer | yes      | ID of the selected showtime.                                                |
+| `seatNumbers`   | array   | no       | Selected seat numbers.                                                      |
+| `seatNumber`    | integer | no       | Single-seat alternative to seatNumbers.                                     |
+| `seats`         | array   | no       | Alternative array format for selected seats.                                |
+| `basePrice`     | number  | no       | Base adult ticket price in EUR.                                             |
+| `childCount`    | integer | no       | Number of child tickets. Children receive the existing 50 percent discount. |
+| `email`         | string  | no       | Customer email if not available from the session.                           |
+| `customerEmail` | string  | no       | Alternative customer email field.                                           |
 
 **Example request**
 
 ```json
 {
   "showtimeId": 12,
-  "seatNumbers": [
-    1,
-    2,
-    3
-  ],
+  "seatNumbers": [1, 2, 3],
   "seatNumber": 1,
-  "seats": [
-    1,
-    2
-  ],
+  "seats": [1, 2],
   "basePrice": 12,
   "childCount": 1,
   "email": "customer@example.com",
@@ -368,12 +362,12 @@ Validates selected seats and transfers existing temporary seat holds belonging t
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Stripe Checkout Session created successfully. |
-| ⚠️ 400 | Invalid booking request, ticket price, child count, or missing customer email. |
+| Code   | Description                                                                             |
+| ------ | --------------------------------------------------------------------------------------- |
+| ✅ 200 | Stripe Checkout Session created successfully.                                           |
+| ⚠️ 400 | Invalid booking request, ticket price, child count, or missing customer email.          |
 | ⚠️ 409 | One or more selected seats are unavailable, or the user's temporary holds have expired. |
-| ❌ 500 | Failed to create the Stripe Checkout Session or associate it with the reservations. |
+| ❌ 500 | Failed to create the Stripe Checkout Session or associate it with the reservations.     |
 
 </details>
 
@@ -383,8 +377,8 @@ Validates selected seats and transfers existing temporary seat holds belonging t
 
 ## Showtimes (Public)
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
+| Method     | Endpoint                         | Summary                                     | Access    |
+| ---------- | -------------------------------- | ------------------------------------------- | --------- |
 | 🔵 **GET** | `/api/showtimes/movie/{movieId}` | Get showtimes for a specific movie (Public) | 🌐 Public |
 
 <details>
@@ -396,18 +390,18 @@ Retrieves active showtimes for a given movie ID. If the auditorium query paramet
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `movieId` | path | yes | integer | The unique TMDB movie ID |
-| `auditorium` | query | no | string | Auditorium identifier filter (e.g., oulu-pohjola). Omit or leave empty to fetch all theaters. |
+| Name         | In    | Required | Type    | Description                                                                                   |
+| ------------ | ----- | -------- | ------- | --------------------------------------------------------------------------------------------- |
+| `movieId`    | path  | yes      | integer | The unique TMDB movie ID                                                                      |
+| `auditorium` | query | no       | string  | Auditorium identifier filter (e.g., oulu-pohjola). Omit or leave empty to fetch all theaters. |
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                               |
+| ------ | ----------------------------------------- |
 | ✅ 200 | List of showtimes retrieved successfully. |
-| ⚠️ 400 | Invalid movie ID format. |
-| ❌ 500 | Server error while fetching showtimes. |
+| ⚠️ 400 | Invalid movie ID format.                  |
+| ❌ 500 | Server error while fetching showtimes.    |
 
 </details>
 
@@ -417,13 +411,13 @@ Retrieves active showtimes for a given movie ID. If the auditorium query paramet
 
 ## Showtimes (Admin)
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🔵 **GET** | `/api/showtimes/admin/movies` | Get enabled movies for scheduling (Admin) | 🔒 Admin |
-| 🔴 **DELETE** | `/api/showtimes/admin/{showtimeId}` | Delete a showtime (Admin) | 🔒 Admin |
-| 🔵 **GET** | `/api/showtimes/admin/auditoriums` | Get auditoriums (Admin) | 🔒 Admin |
-| 🔵 **GET** | `/api/showtimes/admin/calendar` | Get scheduling calendar and date range (Admin) | 🔒 Admin |
-| 🟢 **POST** | `/api/showtimes/admin` | Create a public or private showtime (Admin) | 🔒 Admin |
+| Method        | Endpoint                            | Summary                                        | Access   |
+| ------------- | ----------------------------------- | ---------------------------------------------- | -------- |
+| 🔵 **GET**    | `/api/showtimes/admin/movies`       | Get enabled movies for scheduling (Admin)      | 🔒 Admin |
+| 🔴 **DELETE** | `/api/showtimes/admin/{showtimeId}` | Delete a showtime (Admin)                      | 🔒 Admin |
+| 🔵 **GET**    | `/api/showtimes/admin/auditoriums`  | Get auditoriums (Admin)                        | 🔒 Admin |
+| 🔵 **GET**    | `/api/showtimes/admin/calendar`     | Get scheduling calendar and date range (Admin) | 🔒 Admin |
+| 🟢 **POST**   | `/api/showtimes/admin`              | Create a public or private showtime (Admin)    | 🔒 Admin |
 
 <details>
 <summary>🔵 <strong>GET</strong> <code>/api/showtimes/admin/movies</code> - Get enabled movies for scheduling (Admin)</summary>
@@ -434,11 +428,11 @@ Retrieves a list of active movies available for scheduling showtimes. Requires a
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                    |
+| ------ | ---------------------------------------------- |
 | ✅ 200 | List of enabled movies retrieved successfully. |
-| ⚠️ 401 | Unauthorized (Not logged in). |
-| ⚠️ 403 | Forbidden (Admin access required). |
+| ⚠️ 401 | Unauthorized (Not logged in).                  |
+| ⚠️ 403 | Forbidden (Admin access required).             |
 | ❌ 500 | Server error while fetching scheduling movies. |
 
 </details>
@@ -452,21 +446,21 @@ Deletes a showtime if it has no existing bookings. Showtimes with bookings canno
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `showtimeId` | path | yes | integer | The ID of the showtime to delete. |
+| Name         | In   | Required | Type    | Description                       |
+| ------------ | ---- | -------- | ------- | --------------------------------- |
+| `showtimeId` | path | yes      | integer | The ID of the showtime to delete. |
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Showtime deleted successfully. |
-| ⚠️ 400 | Invalid showtime ID. |
-| ⚠️ 401 | Unauthorized (Not logged in). |
-| ⚠️ 403 | Forbidden (Admin access required). |
-| ⚠️ 404 | Showtime not found. |
+| Code   | Description                                                  |
+| ------ | ------------------------------------------------------------ |
+| ✅ 200 | Showtime deleted successfully.                               |
+| ⚠️ 400 | Invalid showtime ID.                                         |
+| ⚠️ 401 | Unauthorized (Not logged in).                                |
+| ⚠️ 403 | Forbidden (Admin access required).                           |
+| ⚠️ 404 | Showtime not found.                                          |
 | ⚠️ 409 | Showtime cannot be deleted because it has existing bookings. |
-| ❌ 500 | Server error while deleting showtime. |
+| ❌ 500 | Server error while deleting showtime.                        |
 
 </details>
 
@@ -479,12 +473,12 @@ Retrieves all available auditoriums for screening scheduling. Requires admin ses
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                 |
+| ------ | ------------------------------------------- |
 | ✅ 200 | List of auditoriums retrieved successfully. |
-| ⚠️ 401 | Unauthorized (Not logged in). |
-| ⚠️ 403 | Forbidden (Admin access required). |
-| ❌ 500 | Server error while fetching auditoriums. |
+| ⚠️ 401 | Unauthorized (Not logged in).               |
+| ⚠️ 403 | Forbidden (Admin access required).          |
+| ❌ 500 | Server error while fetching auditoriums.    |
 
 </details>
 
@@ -497,12 +491,12 @@ Retrieves the permitted scheduling date boundaries and existing showtimes within
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                              |
+| ------ | ---------------------------------------- |
 | ✅ 200 | Calendar details retrieved successfully. |
-| ⚠️ 401 | Unauthorized (Not logged in). |
-| ⚠️ 403 | Forbidden (Admin access required). |
-| ❌ 500 | Server error while fetching calendar. |
+| ⚠️ 401 | Unauthorized (Not logged in).            |
+| ⚠️ 403 | Forbidden (Admin access required).       |
+| ❌ 500 | Server error while fetching calendar.    |
 
 </details>
 
@@ -515,14 +509,14 @@ Creates a new movie showtime in an auditorium. Administrators can create either 
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `movieId` | integer | yes | TMDB ID of the selected active movie. |
-| `auditoriumId` | string | yes | Unique identifier of the selected auditorium. |
-| `showDate` | string | yes | Screening date in YYYY-MM-DD format. |
-| `startTime` | string | yes | Screening start time in HH:MM format. |
-| `isPrivate` | boolean | no | Set to true to create a private screening. If omitted, the showtime is public. |
-| `privateScreeningRequestId` | integer | no | ID of the associated private screening request. Required when creating a private screening. The invoice must be paid and the selected movie, auditorium, date and time must match the invoice. |
+| Field                       | Type    | Required | Description                                                                                                                                                                                    |
+| --------------------------- | ------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `movieId`                   | integer | yes      | TMDB ID of the selected active movie.                                                                                                                                                          |
+| `auditoriumId`              | string  | yes      | Unique identifier of the selected auditorium.                                                                                                                                                  |
+| `showDate`                  | string  | yes      | Screening date in YYYY-MM-DD format.                                                                                                                                                           |
+| `startTime`                 | string  | yes      | Screening start time in HH:MM format.                                                                                                                                                          |
+| `isPrivate`                 | boolean | no       | Set to true to create a private screening. If omitted, the showtime is public.                                                                                                                 |
+| `privateScreeningRequestId` | integer | no       | ID of the associated private screening request. Required when creating a private screening. The invoice must be paid and the selected movie, auditorium, date and time must match the invoice. |
 
 **Example request**
 
@@ -539,15 +533,15 @@ Creates a new movie showtime in an auditorium. Administrators can create either 
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 201 | Showtime created successfully. |
-| ⚠️ 400 | Invalid input, invalid auditorium, or private screening request validation failed. |
-| ⚠️ 401 | User is not logged in. |
-| ⚠️ 403 | Administrator access required. |
-| ⚠️ 404 | Movie not found or is disabled. |
+| Code   | Description                                                                            |
+| ------ | -------------------------------------------------------------------------------------- |
+| ✅ 201 | Showtime created successfully.                                                         |
+| ⚠️ 400 | Invalid input, invalid auditorium, or private screening request validation failed.     |
+| ⚠️ 401 | User is not logged in.                                                                 |
+| ⚠️ 403 | Administrator access required.                                                         |
+| ⚠️ 404 | Movie not found or is disabled.                                                        |
 | ⚠️ 409 | Scheduling conflict, overlapping showtime, or invalid private screening booking state. |
-| ❌ 500 | Server error while creating showtime. |
+| ❌ 500 | Server error while creating showtime.                                                  |
 
 </details>
 
@@ -557,12 +551,12 @@ Creates a new movie showtime in an auditorium. Administrators can create either 
 
 ## Private Screenings
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🟢 **POST** | `/api/private-screenings/requests` | Submit a private screening request | 🌐 Public |
-| 🔵 **GET** | `/api/private-screenings/admin/requests` | Get all private screening requests (Admin) | 🔒 Admin |
-| 🔵 **GET** | `/api/private-screenings/admin/eligible-early-requests` | Get eligible early-date private screening requests | 🔒 Admin |
-| 🟡 **PATCH** | `/api/private-screenings/admin/requests/{id}/status` | Update a private screening request status | 🔒 Admin |
+| Method       | Endpoint                                                | Summary                                            | Access    |
+| ------------ | ------------------------------------------------------- | -------------------------------------------------- | --------- |
+| 🟢 **POST**  | `/api/private-screenings/requests`                      | Submit a private screening request                 | 🌐 Public |
+| 🔵 **GET**   | `/api/private-screenings/admin/requests`                | Get all private screening requests (Admin)         | 🔒 Admin  |
+| 🔵 **GET**   | `/api/private-screenings/admin/eligible-early-requests` | Get eligible early-date private screening requests | 🔒 Admin  |
+| 🟡 **PATCH** | `/api/private-screenings/admin/requests/{id}/status`    | Update a private screening request status          | 🔒 Admin  |
 
 <details>
 <summary>🟢 <strong>POST</strong> <code>/api/private-screenings/requests</code> - Submit a private screening request</summary>
@@ -573,23 +567,23 @@ Submits a private or corporate screening request. Normal requests must be at lea
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `auditoriumId` | string | yes | Selected auditorium identifier. |
-| `movieId` | integer | yes | TMDB ID of the selected active movie. |
-| `requestedMovieTitle` | string | yes |  |
-| `preferredDate` | string | no | Preferred date in YYYY-MM-DD format. Required unless earlyDateRequested is true. |
-| `preferredStartTime` | string | yes | Preferred start time, HH:MM. |
-| `guestCount` | integer | yes | Number of guests. Must not exceed auditorium capacity. |
-| `companyName` | string | yes |  |
-| `contactPerson` | string | yes |  |
-| `email` | string | yes |  |
-| `phone` | string | yes |  |
-| `location` | string | yes | Allowed: Oulu, Tampere. |
-| `yTunnus` | string | yes | Finnish Business ID. |
-| `cateringType` | string | yes | none = no catering, refreshments = popcorn, sweets and soft drinks, buffet = savoury and sweet food, custom = customer describes requirements in additionalNotes. Allowed: none, refreshments, buffet, custom. |
-| `earlyDateRequested` | boolean | no | Set true if the customer wants to request a date earlier than 14 days from today. |
-| `additionalNotes` | string | no | Catering preferences, allergies, dietary requirements and other requests. |
+| Field                 | Type    | Required | Description                                                                                                                                                                                                    |
+| --------------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auditoriumId`        | string  | yes      | Selected auditorium identifier.                                                                                                                                                                                |
+| `movieId`             | integer | yes      | TMDB ID of the selected active movie.                                                                                                                                                                          |
+| `requestedMovieTitle` | string  | yes      |                                                                                                                                                                                                                |
+| `preferredDate`       | string  | no       | Preferred date in YYYY-MM-DD format. Required unless earlyDateRequested is true.                                                                                                                               |
+| `preferredStartTime`  | string  | yes      | Preferred start time, HH:MM.                                                                                                                                                                                   |
+| `guestCount`          | integer | yes      | Number of guests. Must not exceed auditorium capacity.                                                                                                                                                         |
+| `companyName`         | string  | yes      |                                                                                                                                                                                                                |
+| `contactPerson`       | string  | yes      |                                                                                                                                                                                                                |
+| `email`               | string  | yes      |                                                                                                                                                                                                                |
+| `phone`               | string  | yes      |                                                                                                                                                                                                                |
+| `location`            | string  | yes      | Allowed: Oulu, Tampere.                                                                                                                                                                                        |
+| `yTunnus`             | string  | yes      | Finnish Business ID.                                                                                                                                                                                           |
+| `cateringType`        | string  | yes      | none = no catering, refreshments = popcorn, sweets and soft drinks, buffet = savoury and sweet food, custom = customer describes requirements in additionalNotes. Allowed: none, refreshments, buffet, custom. |
+| `earlyDateRequested`  | boolean | no       | Set true if the customer wants to request a date earlier than 14 days from today.                                                                                                                              |
+| `additionalNotes`     | string  | no       | Catering preferences, allergies, dietary requirements and other requests.                                                                                                                                      |
 
 **Example request**
 
@@ -615,11 +609,11 @@ Submits a private or corporate screening request. Normal requests must be at lea
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                       |
+| ------ | ------------------------------------------------- |
 | ✅ 201 | Private screening request submitted successfully. |
-| ⚠️ 400 | Invalid or missing request information. |
-| ❌ 500 | Server error while submitting the request. |
+| ⚠️ 400 | Invalid or missing request information.           |
+| ❌ 500 | Server error while submitting the request.        |
 
 </details>
 
@@ -632,12 +626,12 @@ Retrieves all submitted private screening requests. Requires administrator authe
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                                |
+| ------ | ---------------------------------------------------------- |
 | ✅ 200 | Successfully retrieved list of private screening requests. |
-| ⚠️ 401 | Unauthorized - User is not logged in. |
-| ⚠️ 403 | Forbidden - User does not have administrator privileges. |
-| ❌ 500 | Server error while fetching private screening requests. |
+| ⚠️ 401 | Unauthorized - User is not logged in.                      |
+| ⚠️ 403 | Forbidden - User does not have administrator privileges.   |
+| ❌ 500 | Server error while fetching private screening requests.    |
 
 </details>
 
@@ -650,12 +644,12 @@ Retrieves early-date private screening requests that are still pending, have a p
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                          |
+| ------ | ---------------------------------------------------- |
 | ✅ 200 | Eligible early-date requests retrieved successfully. |
-| ⚠️ 401 | Authentication required. |
-| ⚠️ 403 | Forbidden - administrator access required. |
-| ❌ 500 | Failed to retrieve eligible requests. |
+| ⚠️ 401 | Authentication required.                             |
+| ⚠️ 403 | Forbidden - administrator access required.           |
+| ❌ 500 | Failed to retrieve eligible requests.                |
 
 </details>
 
@@ -668,20 +662,20 @@ Approves, rejects, or cancels a private screening request. Approval is only poss
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `id` | path | yes | integer | Private screening request ID |
+| Name | In   | Required | Type    | Description                  |
+| ---- | ---- | -------- | ------- | ---------------------------- |
+| `id` | path | yes      | integer | Private screening request ID |
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `status` | string | yes | Allowed: approved, rejected, cancelled. |
-| `adminNotes` | string | no |  |
-| `movieId` | integer | no | Optional movie ID. The request's saved movie is used if omitted. |
-| `privatePrice` | number | no | Optional per-ticket showtime price. This is separate from the total private screening invoice amount. |
-| `adminSelectedDate` | string | no | Optional administrator-selected screening date. |
-| `adminSelectedStartTime` | string | no | Optional administrator-selected start time in HH:MM format. |
+| Field                    | Type    | Required | Description                                                                                           |
+| ------------------------ | ------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `status`                 | string  | yes      | Allowed: approved, rejected, cancelled.                                                               |
+| `adminNotes`             | string  | no       |                                                                                                       |
+| `movieId`                | integer | no       | Optional movie ID. The request's saved movie is used if omitted.                                      |
+| `privatePrice`           | number  | no       | Optional per-ticket showtime price. This is separate from the total private screening invoice amount. |
+| `adminSelectedDate`      | string  | no       | Optional administrator-selected screening date.                                                       |
+| `adminSelectedStartTime` | string  | no       | Optional administrator-selected start time in HH:MM format.                                           |
 
 **Example request**
 
@@ -698,14 +692,14 @@ Approves, rejects, or cancels a private screening request. Approval is only poss
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Request status updated successfully. |
-| ⚠️ 400 | Invalid request ID or status. |
-| ⚠️ 403 | Administrator access required. |
-| ⚠️ 404 | Private screening request not found. |
+| Code   | Description                                                                             |
+| ------ | --------------------------------------------------------------------------------------- |
+| ✅ 200 | Request status updated successfully.                                                    |
+| ⚠️ 400 | Invalid request ID or status.                                                           |
+| ⚠️ 403 | Administrator access required.                                                          |
+| ⚠️ 404 | Private screening request not found.                                                    |
 | ⚠️ 409 | Invoice is unpaid or the auditorium already has a screening scheduled during that time. |
-| ❌ 500 | Server error while updating the request. |
+| ❌ 500 | Server error while updating the request.                                                |
 
 </details>
 
@@ -715,12 +709,12 @@ Approves, rejects, or cancels a private screening request. Approval is only poss
 
 ## Private Screening Invoices
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🟢 **POST** | `/api/private-screenings/admin/requests/{id}/invoice` | Create an invoice for an approved private screening | 🔒 Admin |
-| 🔵 **GET** | `/api/private-screenings/admin/requests/{id}/invoice` | Get the invoice for a private screening request | 🔒 Admin |
-| 🟢 **POST** | `/api/private-screenings/admin/invoices/{invoiceId}/send` | Email an invoice PDF to the customer | 🔒 Admin |
-| 🟢 **POST** | `/api/private-screenings/admin/invoices/{invoiceId}/paid` | Mark a private screening invoice as paid | 🔒 Admin |
+| Method      | Endpoint                                                  | Summary                                             | Access   |
+| ----------- | --------------------------------------------------------- | --------------------------------------------------- | -------- |
+| 🟢 **POST** | `/api/private-screenings/admin/requests/{id}/invoice`     | Create an invoice for an approved private screening | 🔒 Admin |
+| 🔵 **GET**  | `/api/private-screenings/admin/requests/{id}/invoice`     | Get the invoice for a private screening request     | 🔒 Admin |
+| 🟢 **POST** | `/api/private-screenings/admin/invoices/{invoiceId}/send` | Email an invoice PDF to the customer                | 🔒 Admin |
+| 🟢 **POST** | `/api/private-screenings/admin/invoices/{invoiceId}/paid` | Mark a private screening invoice as paid            | 🔒 Admin |
 
 <details>
 <summary>🟢 <strong>POST</strong> <code>/api/private-screenings/admin/requests/{id}/invoice</code> - Create an invoice for an approved private screening</summary>
@@ -729,17 +723,17 @@ Approves, rejects, or cancels a private screening request. Approval is only poss
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `id` | path | yes | integer |  |
+| Name | In   | Required | Type    | Description |
+| ---- | ---- | -------- | ------- | ----------- |
+| `id` | path | yes      | integer |             |
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `price` | number | yes |  |
-| `vatRate` | number | yes |  |
-| `dueDate` | string | yes |  |
+| Field     | Type   | Required | Description |
+| --------- | ------ | -------- | ----------- |
+| `price`   | number | yes      |             |
+| `vatRate` | number | yes      |             |
+| `dueDate` | string | yes      |             |
 
 **Example request**
 
@@ -753,13 +747,13 @@ Approves, rejects, or cancels a private screening request. Approval is only poss
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 201 | Invoice created successfully |
+| Code   | Description                                              |
+| ------ | -------------------------------------------------------- |
+| ✅ 201 | Invoice created successfully                             |
 | ⚠️ 400 | Invalid invoice information or screening is not approved |
-| ⚠️ 403 | Admin access required |
-| ⚠️ 404 | Screening request not found |
-| ⚠️ 409 | An invoice already exists |
+| ⚠️ 403 | Admin access required                                    |
+| ⚠️ 404 | Screening request not found                              |
+| ⚠️ 409 | An invoice already exists                                |
 
 </details>
 
@@ -770,17 +764,17 @@ Approves, rejects, or cancels a private screening request. Approval is only poss
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `id` | path | yes | integer |  |
+| Name | In   | Required | Type    | Description |
+| ---- | ---- | -------- | ------- | ----------- |
+| `id` | path | yes      | integer |             |
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                    |
+| ------ | ------------------------------ |
 | ✅ 200 | Invoice retrieved successfully |
-| ⚠️ 403 | Admin access required |
-| ⚠️ 404 | Invoice not found |
+| ⚠️ 403 | Admin access required          |
+| ⚠️ 404 | Invoice not found              |
 
 </details>
 
@@ -793,19 +787,19 @@ Sends the invoice PDF attachment. The invoice is marked as sent only after the e
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `invoiceId` | path | yes | integer |  |
+| Name        | In   | Required | Type    | Description |
+| ----------- | ---- | -------- | ------- | ----------- |
+| `invoiceId` | path | yes      | integer |             |
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                                     |
+| ------ | --------------------------------------------------------------- |
 | ✅ 200 | Email accepted by the email provider and invoice marked as sent |
-| ⚠️ 403 | Admin access required |
-| ⚠️ 404 | Invoice not found |
-| ⚠️ 409 | Invoice has already been sent or paid |
-| ❌ 502 | Email provider failed to accept the message |
+| ⚠️ 403 | Admin access required                                           |
+| ⚠️ 404 | Invoice not found                                               |
+| ⚠️ 409 | Invoice has already been sent or paid                           |
+| ❌ 502 | Email provider failed to accept the message                     |
 
 </details>
 
@@ -818,18 +812,18 @@ Records payment for a previously sent private screening invoice. Only invoices w
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `invoiceId` | path | yes | integer | ID of the private screening invoice |
+| Name        | In   | Required | Type    | Description                         |
+| ----------- | ---- | -------- | ------- | ----------------------------------- |
+| `invoiceId` | path | yes      | integer | ID of the private screening invoice |
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Invoice successfully marked as paid |
+| Code   | Description                                     |
+| ------ | ----------------------------------------------- |
+| ✅ 200 | Invoice successfully marked as paid             |
 | ⚠️ 400 | Invalid invoice ID or invoice has not been sent |
-| ⚠️ 403 | Admin access required |
-| ❌ 500 | Server error |
+| ⚠️ 403 | Admin access required                           |
+| ❌ 500 | Server error                                    |
 
 </details>
 
@@ -839,8 +833,8 @@ Records payment for a previously sent private screening invoice. Only invoices w
 
 ## Mock Age Verification
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
+| Method      | Endpoint                     | Summary                                | Access    |
+| ----------- | ---------------------------- | -------------------------------------- | --------- |
 | 🟢 **POST** | `/api/mock/age-verification` | Submit customer's mock age declaration | 🌐 Public |
 
 <details>
@@ -852,10 +846,10 @@ The customer declares whether they meet the movie's Finnish age requirement. The
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `movieId` | integer | yes | TMDB ID of the movie. |
-| `meetsAgeRequirement` | boolean | yes | Whether the customer declares they meet the required age. |
+| Field                 | Type    | Required | Description                                               |
+| --------------------- | ------- | -------- | --------------------------------------------------------- |
+| `movieId`             | integer | yes      | TMDB ID of the movie.                                     |
+| `meetsAgeRequirement` | boolean | yes      | Whether the customer declares they meet the required age. |
 
 **Example request**
 
@@ -868,13 +862,13 @@ The customer declares whether they meet the movie's Finnish age requirement. The
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Customer's declaration accepted. |
-| ⚠️ 400 | Invalid request data or movie classification. |
+| Code   | Description                                             |
+| ------ | ------------------------------------------------------- |
+| ✅ 200 | Customer's declaration accepted.                        |
+| ⚠️ 400 | Invalid request data or movie classification.           |
 | ⚠️ 403 | Customer declares they do not meet the age requirement. |
-| ⚠️ 404 | Movie not found. |
-| ❌ 500 | Server error. |
+| ⚠️ 404 | Movie not found.                                        |
+| ❌ 500 | Server error.                                           |
 
 </details>
 
@@ -884,8 +878,8 @@ The customer declares whether they meet the movie's Finnish age requirement. The
 
 ## Master Schedule (Admin)
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
+| Method     | Endpoint                                    | Summary                                                   | Access   |
+| ---------- | ------------------------------------------- | --------------------------------------------------------- | -------- |
 | 🔵 **GET** | `/api/masterSchedule/admin/master-schedule` | Get master cinema schedule timeline for the month (Admin) | 🔒 Admin |
 
 <details>
@@ -897,12 +891,12 @@ Retrieves a unified feed combining public showtimes and approved corporate priva
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                                         |
+| ------ | ------------------------------------------------------------------- |
 | ✅ 200 | Master schedule data retrieved successfully for the monthly window. |
-| ⚠️ 401 | Unauthorized (User is not logged in). |
-| ⚠️ 403 | Forbidden (Administrator access required). |
-| ❌ 500 | Server error while fetching master schedule data. |
+| ⚠️ 401 | Unauthorized (User is not logged in).                               |
+| ⚠️ 403 | Forbidden (Administrator access required).                          |
+| ❌ 500 | Server error while fetching master schedule data.                   |
 
 </details>
 
@@ -912,14 +906,14 @@ Retrieves a unified feed combining public showtimes and approved corporate priva
 
 ## Bookings
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🟢 **POST** | `/api/bookings/hold` | Temporarily hold seats for a showtime | 🔒 Logged in |
-| 🔴 **DELETE** | `/api/bookings/hold` | Release multiple temporary seat holds | 🔒 Logged in |
-| 🔵 **GET** | `/api/bookings/showtime/{showtimeId}` | Fetch booked and reserved seats for a showtime | 🌐 Public |
-| 🟢 **POST** | `/api/bookings/reservations` | Create a Pay Later seat reservation | 🔒 Logged in |
-| 🟢 **POST** | `/api/bookings/confirm` | Verify an existing Stripe booking | 🌐 Public |
-| 🟢 **POST** | `/api/bookings` | Create cashier bookings with cash or card payment | 🔒 Cashier / admin |
+| Method        | Endpoint                              | Summary                                           | Access             |
+| ------------- | ------------------------------------- | ------------------------------------------------- | ------------------ |
+| 🟢 **POST**   | `/api/bookings/hold`                  | Temporarily hold seats for a showtime             | 🔒 Logged in       |
+| 🔴 **DELETE** | `/api/bookings/hold`                  | Release multiple temporary seat holds             | 🔒 Logged in       |
+| 🔵 **GET**    | `/api/bookings/showtime/{showtimeId}` | Fetch booked and reserved seats for a showtime    | 🌐 Public          |
+| 🟢 **POST**   | `/api/bookings/reservations`          | Create a Pay Later seat reservation               | 🔒 Logged in       |
+| 🟢 **POST**   | `/api/bookings/confirm`               | Verify an existing Stripe booking                 | 🌐 Public          |
+| 🟢 **POST**   | `/api/bookings`                       | Create cashier bookings with cash or card payment | 🔒 Cashier / admin |
 
 <details>
 <summary>🟢 <strong>POST</strong> <code>/api/bookings/hold</code> - Temporarily hold seats for a showtime</summary>
@@ -930,34 +924,31 @@ Temporarily reserves selected seats for a registered user or guest. Holds expire
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `showtimeId` | integer | yes |  |
-| `seatNumbers` | array | yes |  |
-| `email` | string | no | Optional guest customer email. |
+| Field         | Type    | Required | Description                    |
+| ------------- | ------- | -------- | ------------------------------ |
+| `showtimeId`  | integer | yes      |                                |
+| `seatNumbers` | array   | yes      |                                |
+| `email`       | string  | no       | Optional guest customer email. |
 
 **Example request**
 
 ```json
 {
   "showtimeId": 52,
-  "seatNumbers": [
-    12,
-    13
-  ],
+  "seatNumbers": [12, 13],
   "email": "string"
 }
 ```
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 201 | Seats successfully held for 3 minutes. |
+| Code   | Description                                       |
+| ------ | ------------------------------------------------- |
+| ✅ 201 | Seats successfully held for 3 minutes.            |
 | ⚠️ 400 | Invalid seat selection or booking rules violated. |
-| ⚠️ 404 | Showtime not found. |
-| ⚠️ 409 | One or more seats are unavailable. |
-| ❌ 500 | Internal server error. |
+| ⚠️ 404 | Showtime not found.                               |
+| ⚠️ 409 | One or more seats are unavailable.                |
+| ❌ 500 | Internal server error.                            |
 
 </details>
 
@@ -970,31 +961,27 @@ Releases one or more temporary seat holds belonging to the current registered us
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `showtimeId` | integer | yes |  |
-| `seatNumbers` | array | yes |  |
+| Field         | Type    | Required | Description |
+| ------------- | ------- | -------- | ----------- |
+| `showtimeId`  | integer | yes      |             |
+| `seatNumbers` | array   | yes      |             |
 
 **Example request**
 
 ```json
 {
   "showtimeId": 1,
-  "seatNumbers": [
-    12,
-    13,
-    14
-  ]
+  "seatNumbers": [12, 13, 14]
 }
 ```
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                  |
+| ------ | -------------------------------------------- |
 | ✅ 200 | Temporary seat holds processed successfully. |
-| ⚠️ 400 | Invalid showtime or seat numbers. |
-| ❌ 500 | Server error. |
+| ⚠️ 400 | Invalid showtime or seat numbers.            |
+| ❌ 500 | Server error.                                |
 
 </details>
 
@@ -1007,16 +994,16 @@ Returns active reservations and confirmed bookings for the selected showtime, id
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `showtimeId` | path | yes | integer |  |
+| Name         | In   | Required | Type    | Description |
+| ------------ | ---- | -------- | ------- | ----------- |
+| `showtimeId` | path | yes      | integer |             |
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                      |
+| ------ | ------------------------------------------------ |
 | ✅ 200 | Booked and reserved seats returned successfully. |
-| ❌ 500 | Failed to retrieve bookings. |
+| ❌ 500 | Failed to retrieve bookings.                     |
 
 </details>
 
@@ -1029,22 +1016,20 @@ Converts the authenticated customer's active 5-minute seat holds into normal Pay
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `showtimeId` | integer | yes |  |
-| `seatNumbers` | array | yes |  |
-| `adultCount` | integer | no |  |
-| `childCount` | integer | no |  |
-| `totalPrice` | number | no |  |
+| Field         | Type    | Required | Description |
+| ------------- | ------- | -------- | ----------- |
+| `showtimeId`  | integer | yes      |             |
+| `seatNumbers` | array   | yes      |             |
+| `adultCount`  | integer | no       |             |
+| `childCount`  | integer | no       |             |
+| `totalPrice`  | number  | no       |             |
 
 **Example request**
 
 ```json
 {
   "showtimeId": 1,
-  "seatNumbers": [
-    1
-  ],
+  "seatNumbers": [1],
   "adultCount": 1,
   "childCount": 1,
   "totalPrice": 1.5
@@ -1053,11 +1038,11 @@ Converts the authenticated customer's active 5-minute seat holds into normal Pay
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 201 | Reservations created successfully. |
-| ⚠️ 400 | Invalid seat data or reservation conflict. |
-| ⚠️ 401 | Authentication required. |
+| Code   | Description                                                              |
+| ------ | ------------------------------------------------------------------------ |
+| ✅ 201 | Reservations created successfully.                                       |
+| ⚠️ 400 | Invalid seat data or reservation conflict.                               |
+| ⚠️ 401 | Authentication required.                                                 |
 | ⚠️ 409 | One or more seats are unavailable or their temporary holds have expired. |
 
 </details>
@@ -1071,9 +1056,9 @@ Verifies Stripe payment and checks the existing reservation group. This endpoint
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `sessionId` | string | yes | Stripe Checkout Session ID. |
+| Field       | Type   | Required | Description                 |
+| ----------- | ------ | -------- | --------------------------- |
+| `sessionId` | string | yes      | Stripe Checkout Session ID. |
 
 **Example request**
 
@@ -1085,14 +1070,14 @@ Verifies Stripe payment and checks the existing reservation group. This endpoint
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | All reservations have been confirmed by the webhook. |
+| Code   | Description                                                               |
+| ------ | ------------------------------------------------------------------------- |
+| ✅ 200 | All reservations have been confirmed by the webhook.                      |
 | ✅ 202 | Payment succeeded but the webhook has not confirmed the reservations yet. |
-| ⚠️ 400 | Invalid session or payment not completed. |
-| ⚠️ 404 | Reservation group not found. |
-| ⚠️ 409 | Reservation data does not match Stripe metadata. |
-| ❌ 500 | Verification failed. |
+| ⚠️ 400 | Invalid session or payment not completed.                                 |
+| ⚠️ 404 | Reservation group not found.                                              |
+| ⚠️ 409 | Reservation data does not match Stripe metadata.                          |
+| ❌ 500 | Verification failed.                                                      |
 
 </details>
 
@@ -1105,22 +1090,20 @@ Creates confirmed bookings and records manual cash or physical card payment.
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `showtimeId` | integer | yes |  |
-| `seatNumbers` | array | yes |  |
-| `paymentMethod` | string | yes | Allowed: cash, card. |
-| `customeremail` | string | no |  |
-| `externalReference` | string | no | Optional receipt or card terminal reference. |
+| Field               | Type    | Required | Description                                  |
+| ------------------- | ------- | -------- | -------------------------------------------- |
+| `showtimeId`        | integer | yes      |                                              |
+| `seatNumbers`       | array   | yes      |                                              |
+| `paymentMethod`     | string  | yes      | Allowed: cash, card.                         |
+| `customeremail`     | string  | no       |                                              |
+| `externalReference` | string  | no       | Optional receipt or card terminal reference. |
 
 **Example request**
 
 ```json
 {
   "showtimeId": 1,
-  "seatNumbers": [
-    1
-  ],
+  "seatNumbers": [1],
   "paymentMethod": "cash",
   "customeremail": "string",
   "externalReference": "string"
@@ -1129,13 +1112,13 @@ Creates confirmed bookings and records manual cash or physical card payment.
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                |
+| ------ | ------------------------------------------ |
 | ✅ 201 | Payment and bookings created successfully. |
-| ⚠️ 400 | Invalid booking or payment data. |
-| ⚠️ 403 | Cashier or admin access required. |
-| ⚠️ 409 | One or more seats are unavailable. |
-| ❌ 500 | Failed to create cashier booking. |
+| ⚠️ 400 | Invalid booking or payment data.           |
+| ⚠️ 403 | Cashier or admin access required.          |
+| ⚠️ 409 | One or more seats are unavailable.         |
+| ❌ 500 | Failed to create cashier booking.          |
 
 </details>
 
@@ -1145,10 +1128,10 @@ Creates confirmed bookings and records manual cash or physical card payment.
 
 ## Cashier Bookings
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🔴 **DELETE** | `/api/bookings/{reservationGroupId}/cancel` | Cancel an unpaid customer reservation | 🔒 Cashier / admin |
-| 🟢 **POST** | `/api/bookings/{reservationGroupId}/cashier-payment` | Complete an existing reservation with manual cashier payment | 🔒 Cashier / admin |
+| Method        | Endpoint                                             | Summary                                                      | Access             |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------------------ | ------------------ |
+| 🔴 **DELETE** | `/api/bookings/{reservationGroupId}/cancel`          | Cancel an unpaid customer reservation                        | 🔒 Cashier / admin |
+| 🟢 **POST**   | `/api/bookings/{reservationGroupId}/cashier-payment` | Complete an existing reservation with manual cashier payment | 🔒 Cashier / admin |
 
 <details>
 <summary>🔴 <strong>DELETE</strong> <code>/api/bookings/{reservationGroupId}/cancel</code> - Cancel an unpaid customer reservation</summary>
@@ -1159,17 +1142,17 @@ Allows an authenticated cashier or administrator to cancel an entire customer re
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `reservationGroupId` | path | yes | string | Reservation group ID to cancel. |
+| Name                 | In   | Required | Type   | Description                     |
+| -------------------- | ---- | -------- | ------ | ------------------------------- |
+| `reservationGroupId` | path | yes      | string | Reservation group ID to cancel. |
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `reason` | string | yes | Reason for cancelling the reservation. Allowed: CUSTOMER_REQUEST, NO_SHOW. |
-| `cancelAll` | boolean | no | Set true to cancel the entire reservation group. |
-| `seatNumbers` | array | no | Seat numbers to cancel when cancelAll is false. Required when cancelling selected seats. |
+| Field         | Type    | Required | Description                                                                              |
+| ------------- | ------- | -------- | ---------------------------------------------------------------------------------------- |
+| `reason`      | string  | yes      | Reason for cancelling the reservation. Allowed: CUSTOMER_REQUEST, NO_SHOW.               |
+| `cancelAll`   | boolean | no       | Set true to cancel the entire reservation group.                                         |
+| `seatNumbers` | array   | no       | Seat numbers to cancel when cancelAll is false. Required when cancelling selected seats. |
 
 **Example request**
 
@@ -1177,22 +1160,19 @@ Allows an authenticated cashier or administrator to cancel an entire customer re
 {
   "reason": "CUSTOMER_REQUEST",
   "cancelAll": false,
-  "seatNumbers": [
-    12,
-    13
-  ]
+  "seatNumbers": [12, 13]
 }
 ```
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Reservation seats cancelled successfully. |
-| ⚠️ 400 | Invalid cancellation reason, invalid seats, or reservation cannot be cancelled. |
+| Code   | Description                                                                        |
+| ------ | ---------------------------------------------------------------------------------- |
+| ✅ 200 | Reservation seats cancelled successfully.                                          |
+| ⚠️ 400 | Invalid cancellation reason, invalid seats, or reservation cannot be cancelled.    |
 | ⚠️ 403 | Cashier or administrator access required, or attempting to cancel own reservation. |
-| ⚠️ 404 | Reservation group not found. |
-| ❌ 500 | Internal server error. |
+| ⚠️ 404 | Reservation group not found.                                                       |
+| ❌ 500 | Internal server error.                                                             |
 
 </details>
 
@@ -1205,29 +1185,26 @@ Allows an authenticated cashier or administrator to change the seats of an exist
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `reservationGroupId` | path | yes | string | Reservation group ID. |
+| Name                 | In   | Required | Type   | Description           |
+| -------------------- | ---- | -------- | ------ | --------------------- |
+| `reservationGroupId` | path | yes      | string | Reservation group ID. |
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `showtimeId` | integer | yes |  |
-| `seatNumbers` | array | yes |  |
-| `paymentMethod` | string | yes | Allowed: cash, card. |
-| `customerEmail` | string | no |  |
-| `externalReference` | string | no |  |
+| Field               | Type    | Required | Description          |
+| ------------------- | ------- | -------- | -------------------- |
+| `showtimeId`        | integer | yes      |                      |
+| `seatNumbers`       | array   | yes      |                      |
+| `paymentMethod`     | string  | yes      | Allowed: cash, card. |
+| `customerEmail`     | string  | no       |                      |
+| `externalReference` | string  | no       |                      |
 
 **Example request**
 
 ```json
 {
   "showtimeId": 25,
-  "seatNumbers": [
-    52,
-    53
-  ],
+  "seatNumbers": [52, 53],
   "paymentMethod": "cash",
   "customerEmail": "customer@example.com",
   "externalReference": "RECEIPT-12345"
@@ -1236,14 +1213,14 @@ Allows an authenticated cashier or administrator to change the seats of an exist
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Reservation payment completed successfully. |
+| Code   | Description                                                 |
+| ------ | ----------------------------------------------------------- |
+| ✅ 200 | Reservation payment completed successfully.                 |
 | ⚠️ 400 | Invalid request, unavailable seats, or expired reservation. |
-| ⚠️ 403 | Cashier or administrator access required. |
-| ⚠️ 404 | Reservation or showtime not found. |
-| ⚠️ 409 | Reservation has already been processed. |
-| ❌ 500 | Internal server error. |
+| ⚠️ 403 | Cashier or administrator access required.                   |
+| ⚠️ 404 | Reservation or showtime not found.                          |
+| ⚠️ 409 | Reservation has already been processed.                     |
+| ❌ 500 | Internal server error.                                      |
 
 </details>
 
@@ -1253,8 +1230,8 @@ Allows an authenticated cashier or administrator to change the seats of an exist
 
 ## Auditoriums
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
+| Method     | Endpoint           | Summary             | Access    |
+| ---------- | ------------------ | ------------------- | --------- |
 | 🔵 **GET** | `/api/auditoriums` | Get all auditoriums | 🌐 Public |
 
 <details>
@@ -1266,10 +1243,46 @@ Retrieves a list of all theaters and auditoriums ordered alphabetically by name 
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                 |
+| ------ | ------------------------------------------- |
 | ✅ 200 | List of auditoriums retrieved successfully. |
-| ❌ 500 | Server error while fetching auditoriums. |
+| ❌ 500 | Server error while fetching auditoriums.    |
+
+</details>
+
+[Back to top](#movie-theater-booking-api)
+
+---
+
+## Public Settings
+
+| Method     | Endpoint               | Summary                    | Access    |
+| ---------- | ---------------------- | -------------------------- | --------- |
+| 🔵 **GET** | `/api/public-settings` | Get public cinema settings | 🌐 Public |
+
+<details>
+<summary>🔵 <strong>GET</strong> <code>/api/public-settings</code> - Get public cinema settings</summary>
+
+**Access:** 🌐 Public
+
+Returns public cinema configuration used by the customer-facing website, including whether Christmas decorations are enabled.
+
+**Responses**
+
+| Code   | Description                         |
+| ------ | ----------------------------------- |
+| ✅ 200 | Settings retrieved successfully.    |
+| ⚠️ 404 | Business settings not found.        |
+| ❌ 500 | Failed to retrieve public settings. |
+
+**Example successful response**
+
+```json
+{
+  "success": true,
+  "christmasMode": true
+}
+```
 
 </details>
 
@@ -1279,12 +1292,12 @@ Retrieves a list of all theaters and auditoriums ordered alphabetically by name 
 
 ## Authentication
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🟢 **POST** | `/register` | Register a new user | 🌐 Public |
-| 🟢 **POST** | `/login` | Login user | 🔒 Logged in |
-| 🔵 **GET** | `/me` | Check authentication status | 🔒 Logged in |
-| 🟢 **POST** | `/logout` | Logout user | 🌐 Public |
+| Method      | Endpoint    | Summary                     | Access       |
+| ----------- | ----------- | --------------------------- | ------------ |
+| 🟢 **POST** | `/register` | Register a new user         | 🌐 Public    |
+| 🟢 **POST** | `/login`    | Login user                  | 🔒 Logged in |
+| 🔵 **GET**  | `/me`       | Check authentication status | 🔒 Logged in |
+| 🟢 **POST** | `/logout`   | Logout user                 | 🌐 Public    |
 
 <details>
 <summary>🟢 <strong>POST</strong> <code>/register</code> - Register a new user</summary>
@@ -1295,12 +1308,12 @@ Creates a new user account after verifying the Cloudflare Turnstile CAPTCHA.
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `email` | string | yes |  |
-| `phone` | string | no |  |
-| `password` | string | yes |  |
-| `captchaToken` | string | yes | Cloudflare Turnstile verification token. |
+| Field          | Type   | Required | Description                              |
+| -------------- | ------ | -------- | ---------------------------------------- |
+| `email`        | string | yes      |                                          |
+| `phone`        | string | no       |                                          |
+| `password`     | string | yes      |                                          |
+| `captchaToken` | string | yes      | Cloudflare Turnstile verification token. |
 
 **Example request**
 
@@ -1315,13 +1328,13 @@ Creates a new user account after verifying the Cloudflare Turnstile CAPTCHA.
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 201 | Registration successful |
+| Code   | Description                                  |
+| ------ | -------------------------------------------- |
+| ✅ 201 | Registration successful                      |
 | ⚠️ 400 | Invalid input or CAPTCHA verification failed |
-| ⚠️ 409 | Email is already registered |
-| ❌ 500 | Registration failed |
-| ❌ 503 | CAPTCHA verification service unavailable |
+| ⚠️ 409 | Email is already registered                  |
+| ❌ 500 | Registration failed                          |
+| ❌ 503 | CAPTCHA verification service unavailable     |
 
 </details>
 
@@ -1334,10 +1347,10 @@ Authenticates a user and creates an Express session.
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `email` | string | yes |  |
-| `password` | string | yes |  |
+| Field      | Type   | Required | Description |
+| ---------- | ------ | -------- | ----------- |
+| `email`    | string | yes      |             |
+| `password` | string | yes      |             |
 
 **Example request**
 
@@ -1350,12 +1363,12 @@ Authenticates a user and creates an Express session.
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Login successful. A session cookie is created. |
-| ⚠️ 401 | Invalid email or password |
+| Code   | Description                                        |
+| ------ | -------------------------------------------------- |
+| ✅ 200 | Login successful. A session cookie is created.     |
+| ⚠️ 401 | Invalid email or password                          |
 | ⚠️ 429 | Too many login attempts (maximum 5 per 15 minutes) |
-| ❌ 500 | Server error during login |
+| ❌ 500 | Server error during login                          |
 
 </details>
 
@@ -1368,9 +1381,9 @@ Returns the currently authenticated user's session details.
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | User is authenticated |
+| Code   | Description               |
+| ------ | ------------------------- |
+| ✅ 200 | User is authenticated     |
 | ⚠️ 401 | User is not authenticated |
 
 </details>
@@ -1384,8 +1397,8 @@ Destroys the current Express session and clears the session cookie.
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description       |
+| ------ | ----------------- |
 | ✅ 200 | Logout successful |
 | ❌ 500 | Could not log out |
 
@@ -1397,13 +1410,13 @@ Destroys the current Express session and clears the session cookie.
 
 ## Admin
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🔵 **GET** | `/api/admin/email-events` | Get email monitoring data | 🔒 Admin |
-| 🔵 **GET** | `/api/admin/dashboard` | Get admin dashboard statistics | 🔒 Admin |
-| 🔵 **GET** | `/api/admin/business-rules` | Get business rules | 🔒 Admin |
-| 🟠 **PUT** | `/api/admin/business-rules` | Update business rules | 🔒 Admin |
-| 🔵 **GET** | `/api/admin/revenue` | Get revenue dashboard data | 🔒 Admin |
+| Method     | Endpoint                    | Summary                        | Access   |
+| ---------- | --------------------------- | ------------------------------ | -------- |
+| 🔵 **GET** | `/api/admin/email-events`   | Get email monitoring data      | 🔒 Admin |
+| 🔵 **GET** | `/api/admin/dashboard`      | Get admin dashboard statistics | 🔒 Admin |
+| 🔵 **GET** | `/api/admin/business-rules` | Get business rules             | 🔒 Admin |
+| 🟠 **PUT** | `/api/admin/business-rules` | Update business rules          | 🔒 Admin |
+| 🔵 **GET** | `/api/admin/revenue`        | Get revenue dashboard data     | 🔒 Admin |
 
 <details>
 <summary>🔵 <strong>GET</strong> <code>/api/admin/email-events</code> - Get email monitoring data</summary>
@@ -1414,18 +1427,18 @@ Retrieves email event records from Google Sheets, including summary statistics, 
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `page` | query | no | integer | Page number for email history. |
-| `limit` | query | no | integer | Number of email records per page. |
+| Name    | In    | Required | Type    | Description                       |
+| ------- | ----- | -------- | ------- | --------------------------------- |
+| `page`  | query | no       | integer | Page number for email history.    |
+| `limit` | query | no       | integer | Number of email records per page. |
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                   |
+| ------ | --------------------------------------------- |
 | ✅ 200 | Email monitoring data retrieved successfully. |
-| ⚠️ 403 | Admin access required. |
-| ❌ 500 | Failed to fetch email monitoring data. |
+| ⚠️ 403 | Admin access required.                        |
+| ❌ 500 | Failed to fetch email monitoring data.        |
 
 </details>
 
@@ -1438,11 +1451,11 @@ Retrieves dashboard statistics for authenticated administrators.
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                                       |
+| ------ | ------------------------------------------------- |
 | ✅ 200 | Admin dashboard statistics retrieved successfully |
-| ⚠️ 403 | Forbidden - Admin access required |
-| ❌ 500 | Server error fetching admin data |
+| ⚠️ 403 | Forbidden - Admin access required                 |
+| ❌ 500 | Server error fetching admin data                  |
 
 </details>
 
@@ -1455,12 +1468,12 @@ Retrieves the cinema's current business rules. Admin access required.
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                           |
+| ------ | ------------------------------------- |
 | ✅ 200 | Business rules retrieved successfully |
-| ⚠️ 403 | Admin access required |
-| ⚠️ 404 | Business rules not found |
-| ❌ 500 | Server error |
+| ⚠️ 403 | Admin access required                 |
+| ⚠️ 404 | Business rules not found              |
+| ❌ 500 | Server error                          |
 
 </details>
 
@@ -1473,23 +1486,23 @@ Updates the cinema's business rules. Admin access required.
 
 **Request body**
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `maxSeatsPerBooking` | integer | yes |  |
-| `seatHoldDuration` | integer | yes |  |
-| `checkoutHoldDuration` | integer | yes |  |
-| `childDiscount` | number | yes |  |
-| `standardTicketPrice` | number | yes |  |
-| `maxUnpaidReservations` | integer | yes |  |
-| `schedulingWindowDays` | integer | yes |  |
-| `screeningBufferMinutes` | integer | yes |  |
-| `reservationClosureHours` | integer | yes |  |
-| `orphanSeatBypassPercentage` | number | yes |  |
-| `loyaltyReward` | integer | yes |  |
-| `loyaltyDiscountPercentage` | number | yes |  |
-| `commercialBufferMinutes` | integer | yes |  |
-| `premiereSurcharge` | number | yes |  |
-| `businessTimeZone` | string | yes |  |
+| Field                        | Type    | Required | Description |
+| ---------------------------- | ------- | -------- | ----------- |
+| `maxSeatsPerBooking`         | integer | yes      |             |
+| `seatHoldDuration`           | integer | yes      |             |
+| `checkoutHoldDuration`       | integer | yes      |             |
+| `childDiscount`              | number  | yes      |             |
+| `standardTicketPrice`        | number  | yes      |             |
+| `maxUnpaidReservations`      | integer | yes      |             |
+| `schedulingWindowDays`       | integer | yes      |             |
+| `screeningBufferMinutes`     | integer | yes      |             |
+| `reservationClosureHours`    | integer | yes      |             |
+| `orphanSeatBypassPercentage` | number  | yes      |             |
+| `loyaltyReward`              | integer | yes      |             |
+| `loyaltyDiscountPercentage`  | number  | yes      |             |
+| `commercialBufferMinutes`    | integer | yes      |             |
+| `premiereSurcharge`          | number  | yes      |             |
+| `businessTimeZone`           | string  | yes      |             |
 
 **Example request**
 
@@ -1515,13 +1528,13 @@ Updates the cinema's business rules. Admin access required.
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                         |
+| ------ | ----------------------------------- |
 | ✅ 200 | Business rules updated successfully |
-| ⚠️ 400 | Invalid business rules |
-| ⚠️ 403 | Admin access required |
-| ⚠️ 404 | Business rules not found |
-| ❌ 500 | Server error |
+| ⚠️ 400 | Invalid business rules              |
+| ⚠️ 403 | Admin access required               |
+| ⚠️ 404 | Business rules not found            |
+| ❌ 500 | Server error                        |
 
 </details>
 
@@ -1534,11 +1547,11 @@ Returns revenue summaries for today, this week, this month, and this year, along
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                          |
+| ------ | ------------------------------------ |
 | ✅ 200 | Revenue data retrieved successfully. |
-| ⚠️ 403 | Admin access required. |
-| ❌ 500 | Failed to fetch revenue data. |
+| ⚠️ 403 | Admin access required.               |
+| ❌ 500 | Failed to fetch revenue data.        |
 
 </details>
 
@@ -1548,8 +1561,8 @@ Returns revenue summaries for today, this week, this month, and this year, along
 
 ## Cashier
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
+| Method     | Endpoint                 | Summary               | Access             |
+| ---------- | ------------------------ | --------------------- | ------------------ |
 | 🔵 **GET** | `/api/cashier/dashboard` | Get cashier dashboard | 🔒 Cashier / admin |
 
 <details>
@@ -1561,12 +1574,12 @@ Retrieves cashier dashboard information. Access is restricted to authenticated c
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                               |
+| ------ | ----------------------------------------- |
 | ✅ 200 | Cashier dashboard retrieved successfully. |
-| ⚠️ 401 | Authentication required. |
-| ⚠️ 403 | Cashier or admin role required. |
-| ❌ 500 | Server error fetching cashier data. |
+| ⚠️ 401 | Authentication required.                  |
+| ⚠️ 403 | Cashier or admin role required.           |
+| ❌ 500 | Server error fetching cashier data.       |
 
 </details>
 
@@ -1576,12 +1589,12 @@ Retrieves cashier dashboard information. Access is restricted to authenticated c
 
 ## User
 
-| Method | Endpoint | Summary | Access |
-|---|---|---|---|
-| 🔵 **GET** | `/api/user/bookings` | Get all bookings for the logged-in user | 🔒 Logged in |
-| 🔴 **DELETE** | `/api/user/reservations/{groupId}` | Cancel an entire reservation group | 🔒 Logged in |
-| 🔴 **DELETE** | `/api/user/bookings/{bookingId}` | Cancel an individual booking | 🔒 Logged in |
-| 🟢 **POST** | `/api/user/reservations/{groupId}/stripe-checkout` | Create Stripe Checkout for an existing reservation | 🔒 Logged in |
+| Method        | Endpoint                                           | Summary                                            | Access       |
+| ------------- | -------------------------------------------------- | -------------------------------------------------- | ------------ |
+| 🔵 **GET**    | `/api/user/bookings`                               | Get all bookings for the logged-in user            | 🔒 Logged in |
+| 🔴 **DELETE** | `/api/user/reservations/{groupId}`                 | Cancel an entire reservation group                 | 🔒 Logged in |
+| 🔴 **DELETE** | `/api/user/bookings/{bookingId}`                   | Cancel an individual booking                       | 🔒 Logged in |
+| 🟢 **POST**   | `/api/user/reservations/{groupId}/stripe-checkout` | Create Stripe Checkout for an existing reservation | 🔒 Logged in |
 
 <details>
 <summary>🔵 <strong>GET</strong> <code>/api/user/bookings</code> - Get all bookings for the logged-in user</summary>
@@ -1592,11 +1605,11 @@ Retrieves all reserved and confirmed bookings belonging to the authenticated use
 
 **Responses**
 
-| Code | Description |
-|---|---|
+| Code   | Description                          |
+| ------ | ------------------------------------ |
 | ✅ 200 | User bookings retrieved successfully |
-| ⚠️ 401 | Unauthorized - Please log in |
-| ❌ 500 | Server error fetching user bookings |
+| ⚠️ 401 | Unauthorized - Please log in         |
+| ❌ 500 | Server error fetching user bookings  |
 
 </details>
 
@@ -1609,18 +1622,18 @@ Cancels all reserved seats belonging to a reservation group for the authenticate
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `groupId` | path | yes | string | Reservation group ID |
+| Name      | In   | Required | Type   | Description          |
+| --------- | ---- | -------- | ------ | -------------------- |
+| `groupId` | path | yes      | string | Reservation group ID |
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Reservation group successfully cancelled |
-| ⚠️ 401 | Unauthorized |
+| Code   | Description                                                |
+| ------ | ---------------------------------------------------------- |
+| ✅ 200 | Reservation group successfully cancelled                   |
+| ⚠️ 401 | Unauthorized                                               |
 | ⚠️ 404 | Reservation group not found, already paid, or unauthorized |
-| ❌ 500 | Server error cancelling reservation group |
+| ❌ 500 | Server error cancelling reservation group                  |
 
 </details>
 
@@ -1633,18 +1646,18 @@ Cancels an individual reserved seat belonging to the authenticated user.
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `bookingId` | path | yes | integer | Booking ID |
+| Name        | In   | Required | Type    | Description |
+| ----------- | ---- | -------- | ------- | ----------- |
+| `bookingId` | path | yes      | integer | Booking ID  |
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Individual booking successfully cancelled |
-| ⚠️ 401 | Unauthorized |
+| Code   | Description                                      |
+| ------ | ------------------------------------------------ |
+| ✅ 200 | Individual booking successfully cancelled        |
+| ⚠️ 401 | Unauthorized                                     |
 | ⚠️ 404 | Booking not found, already paid, or unauthorized |
-| ❌ 500 | Server error cancelling individual booking |
+| ❌ 500 | Server error cancelling individual booking       |
 
 </details>
 
@@ -1657,23 +1670,22 @@ Creates a Stripe Checkout Session for an unpaid reservation group belonging to t
 
 **Parameters**
 
-| Name | In | Required | Type | Description |
-|---|---|---|---|---|
-| `groupId` | path | yes | string | Existing reservation group ID. |
+| Name      | In   | Required | Type   | Description                    |
+| --------- | ---- | -------- | ------ | ------------------------------ |
+| `groupId` | path | yes      | string | Existing reservation group ID. |
 
 **Responses**
 
-| Code | Description |
-|---|---|
-| ✅ 200 | Stripe Checkout Session created successfully. |
-| ⚠️ 401 | User is not authenticated. |
-| ⚠️ 404 | Reservation group not found. |
+| Code   | Description                                                         |
+| ------ | ------------------------------------------------------------------- |
+| ✅ 200 | Stripe Checkout Session created successfully.                       |
+| ⚠️ 401 | User is not authenticated.                                          |
+| ⚠️ 404 | Reservation group not found.                                        |
 | ⚠️ 409 | Reservation is expired, already paid, or not eligible for checkout. |
-| ❌ 500 | Failed to create Stripe Checkout Session. |
+| ❌ 500 | Failed to create Stripe Checkout Session.                           |
 
 </details>
 
 [Back to top](#movie-theater-booking-api)
 
 ---
-

@@ -668,7 +668,7 @@ export async function cancelIndividualBooking(bookingId) {
 
 // Subscribe the logged-in user to notifications for a movie
 export async function subscribeToMovieNotifications(movieId) {
-   const response = await fetch(`${API_BASE_URL}/api/user/notifications`, {
+  const response = await fetch(`${API_BASE_URL}/api/user/notifications`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -733,6 +733,16 @@ export async function releaseSeats(showtimeId, seatNumbers) {
   });
 
   return readApiResponse(response, "Failed to release seats");
+}
+
+// --------------------------------------------------
+// PUBLIC CINEMA SETTINGS
+// --------------------------------------------------
+
+export async function fetchPublicSettings() {
+  const response = await fetch(`${API_BASE_URL}/api/public-settings`);
+
+  return readApiResponse(response, "Failed to fetch public settings");
 }
 
 // --------------------------------------------------

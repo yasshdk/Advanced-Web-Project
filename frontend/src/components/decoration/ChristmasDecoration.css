@@ -1,0 +1,180 @@
+.christmas-decoration {
+  position: static;
+  pointer-events: none;
+}
+
+/* SNOW */
+
+.christmas-snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 9998;
+}
+
+.snowflake {
+  position: absolute;
+  top: -15px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.8);
+  animation: christmas-fall linear infinite;
+}
+
+@keyframes christmas-fall {
+  0% {
+    transform: translate3d(0, -20px, 0);
+  }
+  50% {
+    transform: translate3d(35px, 50vh, 0);
+  }
+  100% {
+    transform: translate3d(-25px, 105vh, 0);
+  }
+}
+
+/* LIGHT STRING */
+
+.christmas-lights {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 100px;
+  overflow-x: clip;
+  z-index: 100;
+  pointer-events: none;
+}
+
+/* GOLD CABLE */
+
+.christmas-cable {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 45px;
+  overflow: visible;
+  z-index: 1;
+}
+
+/* INDIVIDUAL LIGHT */
+
+.christmas-light-unit {
+  position: absolute;
+  width: 14px;
+  height: 45px;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+/* CONNECTOR WIRE */
+
+.light-wire {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1px;
+  height: 9px;
+  transform: translateX(-50%);
+  background: #d9b64c;
+}
+
+/* METAL SOCKET */
+
+.light-socket {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 8px;
+  height: 6px;
+  transform: translateX(-50%);
+  background: linear-gradient(to right, #a77c20, #fff0ae, #c69b35);
+  border: 1px solid #a77c20;
+  border-radius: 2px;
+  z-index: 3;
+}
+
+/* POINTED BULB */
+
+.christmas-bulb {
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  width: 12px;
+  height: 20px;
+  transform: translateX(-50%);
+  clip-path: polygon(
+    50% 0%,
+    85% 12%,
+    100% 35%,
+    95% 58%,
+    50% 100%,
+    5% 58%,
+    0% 35%,
+    15% 12%
+  );
+  animation: christmas-glow 1.5s infinite alternate;
+  z-index: 2;
+}
+
+.bulb-0 {
+  background: #ff3333;
+  filter: drop-shadow(0 0 5px #ff3333);
+}
+
+.bulb-1 {
+  background: #35df65;
+  filter: drop-shadow(0 0 5px #35df65);
+  animation-delay: 0.4s;
+}
+
+.bulb-2 {
+  background: #ffd700;
+  filter: drop-shadow(0 0 5px #ffd700);
+  animation-delay: 0.8s;
+}
+
+.bulb-3 {
+  background: #3399ff;
+  filter: drop-shadow(0 0 5px #3399ff);
+  animation-delay: 1.2s;
+}
+
+@keyframes christmas-glow {
+  from {
+    opacity: 0.7;
+    transform: translateX(-50%) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.12);
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 768px) {
+  .christmas-lights {
+    height: 75px;
+  }
+
+  .christmas-light-unit {
+    transform: translateX(-50%) scale(0.8);
+    transform-origin: top center;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake,
+  .christmas-bulb {
+    animation: none !important;
+  }
+
+  .snowflake {
+    display: none;
+  }
+}

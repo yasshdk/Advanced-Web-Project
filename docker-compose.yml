@@ -83,6 +83,8 @@ services:
       - checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed
     environment:
       STRIPE_API_KEY: ${STRIPE_KEY}
+    volumes:
+      - stripe-cli-config:/root/.config/stripe
     depends_on:
       - backend
 

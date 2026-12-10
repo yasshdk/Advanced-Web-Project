@@ -52,6 +52,7 @@ export default function AdminShowtimeScheduler() {
   // Store the selected movie in the create-showtime form.
   const [movieId, setMovieId] = useState("");
 
+  const [isMovieDropdownOpen, setIsMovieDropdownOpen] = useState(false);
   // Store the selected auditorium in the create-showtime form.
   const [auditoriumId, setAuditoriumId] = useState("");
 
@@ -98,6 +99,8 @@ export default function AdminShowtimeScheduler() {
     setSelectedPrivateScreeningRequestId,
   ] = useState("");
 
+  const [timelineRefreshKey, setTimelineRefreshKey] = useState(0);
+
   const [showSmartScheduleMessage, setShowSmartScheduleMessage] =
     useState(false);
 
@@ -119,6 +122,7 @@ export default function AdminShowtimeScheduler() {
       // Use empty arrays if the API does not return these properties.
       const loadedMovies = movieData.movies || [];
       const loadedAuditoriums = auditoriumData.auditoriums || [];
+      console.log("Loaded movies:", loadedMovies);
 
       // Update the component state with the data from the backend.
       setMovies(loadedMovies);
@@ -263,6 +267,8 @@ export default function AdminShowtimeScheduler() {
 
   // Handle the creation of a new showtime.
   async function handleSubmit(event) {
+    // Refresh only the Master Timeline.
+
     // Prevent the browser from refreshing the page when the form is submitted.
     event.preventDefault();
 
@@ -310,6 +316,12 @@ export default function AdminShowtimeScheduler() {
       });
       // Display the success message returned by the backend.
       setSuccess(result.message || "Showtime created successfully.");
+
+      // Refresh only the Master Timeline.
+      setTimelineRefreshKey((prev) => prev + 1);
+
+      setCalendarDate("all");
+      setCurrentPage(1);
 
       // Reload the scheduler so the new showtime appears.
       await loadSchedulerData();
@@ -408,7 +420,7 @@ export default function AdminShowtimeScheduler() {
           className="master-timeline-content"
           hidden={!showMasterTimeline}
         >
-          <AdminMasterScheduler embedded />
+          <AdminMasterScheduler embedded refreshKey={timelineRefreshKey} />
         </div>
       )}
     </section>
@@ -497,23 +509,68 @@ export default function AdminShowtimeScheduler() {
                 )}
 
                 <form onSubmit={handleSubmit}>
-                  {/* Movie selection field. */}
+                  {/* Movie selection field with posters inside dropdown. */}
                   <div className="scheduler-field">
-                    <label htmlFor="scheduler-movie">Movie</label>
+                    <label>Movie</label>
 
-                    <select
-                      id="scheduler-movie"
-                      className="scheduler-control"
-                      value={movieId}
-                      onChange={(event) => setMovieId(event.target.value)}
-                      required
-                    >
-                      {movies.map((movie) => (
-                        <option key={movie.tmdb_id} value={movie.tmdb_id}>
-                          {movie.title}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="movie-dropdown">
+                      <button
+                        type="button"
+                        className="movie-dropdown-toggle"
+                        onClick={() => setIsMovieDropdownOpen((open) => !open)}
+                      >
+                        {selectedMovie?.poster_path && (
+                          <img
+                            src={`https://image.tmdb.org/t/p/w185${selectedMovie.poster_path}`}
+                            alt=""
+                            className="movie-dropdown-poster"
+                          />
+                        )}
+
+                        <span>
+                          {selectedMovie
+                            ? `${selectedMovie.title} (${selectedMovie.runtime_minutes} min)`
+                            : "Select a movie"}
+                        </span>
+
+                        <span className="movie-dropdown-arrow">
+                          {isMovieDropdownOpen ? "▲" : "▼"}
+                        </span>
+                      </button>
+
+                      {isMovieDropdownOpen && (
+                        <div className="movie-dropdown-options">
+                          {movies.map((movie) => (
+                            <button
+                              type="button"
+                              key={movie.tmdb_id}
+                              className={`movie-dropdown-option ${
+                                String(movie.tmdb_id) === movieId
+                                  ? "selected"
+                                  : ""
+                              }`}
+                              onClick={() => {
+                                setMovieId(String(movie.tmdb_id));
+                                setIsMovieDropdownOpen(false);
+                              }}
+                            >
+                              {movie.poster_path && (
+                                <img
+                                  src={`https://image.tmdb.org/t/p/w185${movie.poster_path}`}
+                                  alt=""
+                                  className="movie-dropdown-poster"
+                                />
+                              )}
+
+                              <span>
+                                <strong>{movie.title}</strong>
+                                <small>{movie.runtime_minutes} minutes</small>
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Screening date field. */}
@@ -742,6 +799,15 @@ export default function AdminShowtimeScheduler() {
                               <div
                                 className="scheduler-showtime-card"
                                 key={showtime.id}
+                                style={{
+                                  backgroundColor: "#e5e7eb",
+                                  backgroundImage: showtime.poster_url
+                                    ? `url("${showtime.poster_url}")`
+                                    : "none",
+                                  backgroundSize: "auto 85%",
+                                  backgroundPosition: "center",
+                                  backgroundRepeat: "no-repeat",
+                                }}
                               >
                                 {/* Movie title and ticket price. */}
                                 <div className="showtime-card-topline">
@@ -760,12 +826,19 @@ export default function AdminShowtimeScheduler() {
                                 </div>
 
                                 {/* Screening start and end times. */}
+
                                 <div className="showtime-time">
                                   {getTimePart(showtime.start_time)}
-
                                   {showtime.ends_at && (
                                     <> – {formatEndTime(showtime.ends_at)}</>
                                   )}
+                                </div>
+
+                                <div className="showtime-runtime">
+                                  Runtime:{" "}
+                                  {showtime.runtime_minutes
+                                    ? `${showtime.runtime_minutes} minutes`
+                                    : "Not available"}
                                 </div>
 
                                 {/* Delete button for this showtime. */}

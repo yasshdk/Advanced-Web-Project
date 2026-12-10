@@ -160,6 +160,7 @@ CREATE TABLE public.business_rules (
     commercial_buffer_minutes integer DEFAULT 12 NOT NULL,
     premiere_surcharge numeric(5,2) DEFAULT 0 NOT NULL,
     loyalty_discount_percentage numeric(5,2) DEFAULT 50.00 NOT NULL,
+    christmas_mode boolean DEFAULT false NOT NULL,
     CONSTRAINT business_rules_pkey PRIMARY KEY (id),
     CONSTRAINT business_rules_id_check CHECK (id = 1),
     CONSTRAINT business_rules_max_seats_per_booking_check CHECK (max_seats_per_booking >= 1),
@@ -186,10 +187,11 @@ INSERT INTO public.business_rules (
     scheduling_window_days, screening_buffer_minutes, business_time_zone,
     updated_at, orphan_seat_bypass_percentage, reservation_closure_hours,
     loyalty_reward_count, commercial_buffer_minutes, premiere_surcharge,
-    loyalty_discount_percentage
+    loyalty_discount_percentage, christmas_mode
 ) VALUES (
     1, 6, 3, 10, 50.00, 12.00, 6, 15, 15, 'Europe/Helsinki',
-    '2026-12-07 15:12:37.427498+00', 85.00, 4, 10, 5, 0.00, 50.00
+    '2026-12-07 15:12:37.427498+00', 85.00, 4, 10, 5, 0.00,
+    50.00, false
 );
 
 -- ============================================================

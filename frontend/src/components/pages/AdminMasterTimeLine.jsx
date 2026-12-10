@@ -15,7 +15,7 @@
  */
 
 // Import React and the hooks used for state, loading and calculations.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 // Import the existing admin navigation component.
 import AdminNavigation from "./AdminNavigation";
@@ -172,7 +172,10 @@ function generateFourteenDays(startingDate) {
 // MAIN ADMIN MASTER SCHEDULE COMPONENT
 // --------------------------------------------------
 
-export default function AdminMasterScheduler({ embedded = false }) {
+export default function AdminMasterScheduler({
+  embedded = false,
+  refreshKey = 0,
+}) {
   // ------------------------------------------------
   // STATE VARIABLES
   // ------------------------------------------------
@@ -200,72 +203,60 @@ export default function AdminMasterScheduler({ embedded = false }) {
 
   // Control whether the additional daily timetables are displayed.
   const [showAllDates, setShowAllDates] = useState(false);
+  // Remember whether the initial backend date has been applied.
+  const hasInitializedDate = useRef(false);
 
   // ------------------------------------------------
   // LOAD DATA FROM THE BACKEND
   // ------------------------------------------------
 
   // Run this effect once when the page is opened.
+
   useEffect(() => {
-    // Create an asynchronous function to load the information.
     async function loadMasterData() {
       try {
-        // Show the loading message.
         setLoading(true);
-
-        // Clear any previous error.
         setError("");
 
-        // Request the schedule and auditorium data.
-        // Both requests run at the same time.
         const [scheduleData, auditoriumData] = await Promise.all([
           fetchAdminMasterSchedule(),
           fetchSchedulingAuditoriums(),
         ]);
 
-        // Save the backend date range.
         setDateRange(scheduleData.dateRange || null);
 
-        // Save public showtimes.
         setPublicShowtimes(scheduleData.publicShowtimes || []);
 
-        // Save private screenings.
         setPrivateScreenings(scheduleData.privateScreenings || []);
 
-        // Extract the auditorium array from the API response.
         const auditoriumList =
           auditoriumData.auditoriums || auditoriumData || [];
 
-        // Save the auditorium list only if it is an array.
         setSystemAuditoriums(
           Array.isArray(auditoriumList) ? auditoriumList : [],
         );
 
-        // If the backend provides a first date, use it
-        // as the beginning of the 14-day timetable.
-        if (scheduleData.dateRange?.firstDate) {
+        // Apply the backend's starting date only on the initial load.
+        // Subsequent refreshes preserve the administrator's selection.
+        if (!hasInitializedDate.current && scheduleData.dateRange?.firstDate) {
           const firstDate = getDatePart(scheduleData.dateRange.firstDate);
 
-          // Update the selected date if it is valid.
           if (firstDate) {
             setSelectedDate(firstDate);
+            hasInitializedDate.current = true;
           }
         }
       } catch (err) {
-        // Print the original error in the browser console.
         console.error("Could not load master schedule:", err);
 
-        // Display a readable error on the page.
         setError(err.message || "Could not load the master schedule.");
       } finally {
-        // Hide the loading message when the requests finish.
         setLoading(false);
       }
     }
 
-    // Start loading the schedule.
     loadMasterData();
-  }, []);
+  }, [refreshKey]);
 
   // ------------------------------------------------
   // COMBINE PUBLIC AND PRIVATE BOOKINGS

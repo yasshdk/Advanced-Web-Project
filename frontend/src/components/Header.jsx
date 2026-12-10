@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import logo from "../assets/logo.png";
 import UserMenu from "./auth/UserMenu";
+import ChristmasDecoration from "./decoration/ChristmasDecoration";
 
-export default function Header() {
+export default function Header({ christmasMode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [moviesOpen, setMoviesOpen] = useState(false);
   const headerRef = useRef(null);
@@ -63,6 +64,7 @@ export default function Header() {
 
   return (
     <header className="cinema-header" ref={headerRef}>
+      {christmasMode && <ChristmasDecoration />}
       <style>{`
   @media (max-width: 900px) {
     header.cinema-header {
@@ -97,6 +99,38 @@ export default function Header() {
       justify-content: center !important;
       margin: 12px auto 0 !important;
       gap: 18px !important;
+    }
+  }
+
+  @media (max-width: 520px) {
+    header.cinema-header {
+      width: 100% !important;
+      max-width: 100% !important;
+      margin-left: 0 !important;
+      margin-right: 0 !important;
+      padding: 12px 14px !important;
+      box-sizing: border-box !important;
+    }
+
+    header.cinema-header .header-brand {
+      min-width: 0 !important;
+      max-width: calc(100% - 52px) !important;
+    }
+
+    header.cinema-header .cinema-logo {
+      font-size: 0.95rem !important;
+      white-space: normal !important;
+      line-height: 1.15 !important;
+    }
+
+    header.cinema-header .mobile-menu-toggle {
+      flex-shrink: 0 !important;
+    }
+
+    header.cinema-header .header-usermenu-wrapper {
+      flex-wrap: wrap !important;
+      gap: 10px !important;
+      margin: 10px auto 0 !important;
     }
   }
 `}</style>

@@ -268,14 +268,19 @@ function adminRouter(pool) {
    * /api/admin/business-rules:
    *   get:
    *     summary: Get business rules
-   *     description: Retrieves the cinema's current business rules. Admin access required.
+   *     description: >
+   *       Retrieves the cinema's current business rules,
+   *       including booking limits, pricing, reservation settings,
+   *       scheduling settings, loyalty settings, business timezone,
+   *       and seasonal visual effects.
+   *       Admin access is required.
    *     tags:
    *       - Admin
    *     security:
    *       - cookieAuth: []
    *     responses:
    *       200:
-   *         description: Business rules retrieved successfully
+   *         description: Business rules retrieved successfully.
    *         content:
    *           application/json:
    *             schema:
@@ -289,27 +294,36 @@ function adminRouter(pool) {
    *                   properties:
    *                     maxSeatsPerBooking:
    *                       type: integer
+   *                       minimum: 1
    *                       example: 6
    *                     seatHoldDuration:
    *                       type: integer
+   *                       minimum: 1
    *                       example: 3
    *                     checkoutHoldDuration:
    *                       type: integer
+   *                       minimum: 1
    *                       example: 10
    *                     childDiscount:
    *                       type: number
-   *                       example: 50
+   *                       minimum: 0
+   *                       maximum: 100
+   *                       example: 20
    *                     standardTicketPrice:
    *                       type: number
+   *                       minimum: 0
    *                       example: 12
    *                     maxUnpaidReservations:
    *                       type: integer
+   *                       minimum: 0
    *                       example: 6
    *                     schedulingWindowDays:
    *                       type: integer
-   *                       example: 15
+   *                       minimum: 1
+   *                       example: 14
    *                     screeningBufferMinutes:
    *                       type: integer
+   *                       minimum: 0
    *                       example: 15
    *                     reservationClosureHours:
    *                       type: integer
@@ -332,21 +346,25 @@ function adminRouter(pool) {
    *                     commercialBufferMinutes:
    *                       type: integer
    *                       minimum: 0
-   *                       example: 5
+   *                       example: 12
    *                     premiereSurcharge:
    *                       type: number
    *                       minimum: 0
    *                       maximum: 100
-   *                       example: 0
+   *                       example: 15
    *                     businessTimeZone:
    *                       type: string
    *                       example: Europe/Helsinki
+   *                     christmasMode:
+   *                       type: boolean
+   *                       example: false
+   *                       description: Enables or disables Christmas decorations.
    *       403:
-   *         description: Admin access required
+   *         description: Admin access required.
    *       404:
-   *         description: Business rules not found
+   *         description: Business rules not found.
    *       500:
-   *         description: Server error
+   *         description: Server error fetching business rules.
    */
 
   router.get("/business-rules", requireAdmin, async (req, res) => {
@@ -383,6 +401,7 @@ function adminRouter(pool) {
           commercialBufferMinutes: rules.commercial_buffer_minutes,
           premiereSurcharge: Number(rules.premiere_surcharge),
           businessTimeZone: rules.business_time_zone,
+          christmasMode: rules.christmas_mode,
         },
       });
     } catch (err) {
@@ -688,7 +707,11 @@ function adminRouter(pool) {
    * /api/admin/business-rules:
    *   put:
    *     summary: Update business rules
-   *     description: Updates the cinema's business rules. Admin access required.
+   *     description: >
+   *       Updates the cinema's business rules, including booking limits,
+   *       pricing, reservation settings, scheduling settings, loyalty
+   *       settings, business timezone, and seasonal visual effects.
+   *       Admin access is required.
    *     tags:
    *       - Admin
    *     security:
@@ -715,6 +738,7 @@ function adminRouter(pool) {
    *               - commercialBufferMinutes
    *               - premiereSurcharge
    *               - businessTimeZone
+   *               - christmasMode
    *             properties:
    *               maxSeatsPerBooking:
    *                 type: integer
@@ -732,7 +756,7 @@ function adminRouter(pool) {
    *                 type: number
    *                 minimum: 0
    *                 maximum: 100
-   *                 example: 50
+   *                 example: 20
    *               standardTicketPrice:
    *                 type: number
    *                 minimum: 0
@@ -744,7 +768,7 @@ function adminRouter(pool) {
    *               schedulingWindowDays:
    *                 type: integer
    *                 minimum: 1
-   *                 example: 15
+   *                 example: 14
    *               screeningBufferMinutes:
    *                 type: integer
    *                 minimum: 0
@@ -770,26 +794,93 @@ function adminRouter(pool) {
    *               commercialBufferMinutes:
    *                 type: integer
    *                 minimum: 0
-   *                 example: 5
+   *                 example: 12
    *               premiereSurcharge:
    *                 type: number
    *                 minimum: 0
    *                 maximum: 100
-   *                 example: 0
+   *                 example: 15
    *               businessTimeZone:
    *                 type: string
    *                 example: Europe/Helsinki
+   *               christmasMode:
+   *                 type: boolean
+   *                 example: false
+   *                 description: Enables or disables Christmas decorations.
    *     responses:
    *       200:
-   *         description: Business rules updated successfully
+   *         description: Business rules updated successfully.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 message:
+   *                   type: string
+   *                   example: Business rules updated successfully
+   *                 rules:
+   *                   type: object
+   *                   description: The updated business rules.
+   *                   properties:
+   *                     maxSeatsPerBooking:
+   *                       type: integer
+   *                       example: 6
+   *                     seatHoldDuration:
+   *                       type: integer
+   *                       example: 3
+   *                     checkoutHoldDuration:
+   *                       type: integer
+   *                       example: 10
+   *                     childDiscount:
+   *                       type: number
+   *                       example: 20
+   *                     standardTicketPrice:
+   *                       type: number
+   *                       example: 12
+   *                     maxUnpaidReservations:
+   *                       type: integer
+   *                       example: 6
+   *                     schedulingWindowDays:
+   *                       type: integer
+   *                       example: 14
+   *                     screeningBufferMinutes:
+   *                       type: integer
+   *                       example: 15
+   *                     reservationClosureHours:
+   *                       type: integer
+   *                       example: 4
+   *                     orphanSeatBypassPercentage:
+   *                       type: number
+   *                       example: 85
+   *                     loyaltyReward:
+   *                       type: integer
+   *                       example: 10
+   *                     loyaltyDiscountPercentage:
+   *                       type: number
+   *                       example: 50
+   *                     commercialBufferMinutes:
+   *                       type: integer
+   *                       example: 12
+   *                     premiereSurcharge:
+   *                       type: number
+   *                       example: 15
+   *                     businessTimeZone:
+   *                       type: string
+   *                       example: Europe/Helsinki
+   *                     christmasMode:
+   *                       type: boolean
+   *                       example: false
    *       400:
-   *         description: Invalid business rules
+   *         description: Invalid business rules.
    *       403:
-   *         description: Admin access required
+   *         description: Admin access required.
    *       404:
-   *         description: Business rules not found
+   *         description: Business rules not found.
    *       500:
-   *         description: Server error
+   *         description: Server error updating business rules.
    */
 
   router.put("/business-rules", requireAdmin, async (req, res) => {
@@ -810,6 +901,7 @@ function adminRouter(pool) {
         commercialBufferMinutes,
         premiereSurcharge,
         businessTimeZone,
+        christmasMode,
       } = req.body;
 
       // Validate integer fields
@@ -855,6 +947,7 @@ function adminRouter(pool) {
         !Number.isFinite(premiereSurcharge) ||
         premiereSurcharge < 0 ||
         premiereSurcharge > 100 ||
+        typeof christmasMode !== "boolean" ||
         typeof businessTimeZone !== "string" ||
         !businessTimeZone.trim()
       ) {
@@ -893,6 +986,7 @@ function adminRouter(pool) {
            commercial_buffer_minutes = $13,
            premiere_surcharge = $14,
            business_time_zone = $15,
+           christmas_mode = $16,
            updated_at = NOW()
          WHERE id = 1
          RETURNING *`,
@@ -912,6 +1006,7 @@ function adminRouter(pool) {
           commercialBufferMinutes,
           premiereSurcharge,
           businessTimeZone.trim(),
+          christmasMode,
         ],
       );
 
@@ -944,6 +1039,7 @@ function adminRouter(pool) {
           commercialBufferMinutes: rules.commercial_buffer_minutes,
           premiereSurcharge: Number(rules.premiere_surcharge),
           businessTimeZone: rules.business_time_zone,
+          christmasMode: rules.christmas_mode,
         },
       });
     } catch (err) {

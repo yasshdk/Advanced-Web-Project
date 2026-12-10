@@ -205,12 +205,24 @@
   gap: 8px;
 }
 
-/* Individual showtime card. */
+/* Individual showtime card with movie poster background. */
 .scheduler-showtime-card {
   padding: 12px;
   border: 1px solid #dee2e6;
   border-radius: 6px;
-  background: #fff;
+
+  /* Movie poster background settings. */
+  background-color: #fff;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  /* Keep the poster contained inside the rounded card. */
+  position: relative;
+  overflow: hidden;
+
+  /* Preserve readable text. */
+  color: #222;
 }
 
 /* Arrange the movie title and price inside a card. */
@@ -271,7 +283,6 @@
 /* Pagination styles                                  */
 /* -------------------------------------------------- */
 
-/* Container holding Previous, page numbers and Next. */
 .pagination {
   display: flex;
   justify-content: center;
@@ -318,23 +329,19 @@
 
 /* Responsive layout for smaller screens. */
 @media (max-width: 600px) {
-  /* Make both scheduler columns use the full available width. */
   .scheduler-create-column,
   .scheduler-list-column {
     min-width: 100%;
   }
 
-  /* Keep the date filter controls aligned on smaller screens. */
   .date-filter-row {
     align-items: stretch;
   }
 
-  /* Reduce pagination spacing on smaller screens. */
   .pagination {
     gap: 5px;
   }
 
-  /* Make pagination buttons slightly smaller on mobile. */
   .pagination button {
     min-width: 32px;
     padding: 7px 9px;
@@ -487,4 +494,112 @@
   color: #7c3aed;
   font-size: 13px;
   font-weight: 700;
+}
+
+.movie-select-with-poster {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.movie-select-poster {
+  width: 65px;
+  height: 95px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.movie-select-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.movie-select-details select {
+  width: 100%;
+}
+
+.movie-select-runtime {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #666;
+}
+
+.movie-dropdown {
+  position: relative;
+  width: 100%;
+}
+
+.movie-dropdown-toggle {
+  width: 100%;
+  min-height: 65px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  color: #222;
+}
+
+.movie-dropdown-toggle > span:first-of-type {
+  flex: 1;
+}
+
+.movie-dropdown-options {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 350px;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  z-index: 1000;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
+.movie-dropdown-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: white;
+  text-align: left;
+  cursor: pointer;
+  color: #222;
+}
+
+.movie-dropdown-option:hover,
+.movie-dropdown-option.selected {
+  background: #e5e7eb;
+}
+
+.movie-dropdown-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.movie-dropdown-option small {
+  color: #666;
+}
+
+.movie-dropdown-poster {
+  width: 45px;
+  height: 65px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.movie-dropdown-arrow {
+  margin-left: auto;
 }

@@ -131,7 +131,12 @@ describe("Showtime Model", () => {
         "2099-12-31",
       );
 
-      expect(result).toEqual(showtimes);
+      expect(result).toEqual([
+        {
+          ...showtimes[0],
+          poster_url: null,
+        },
+      ]);
       expect(pool.query).toHaveBeenCalledWith(
         expect.stringContaining("s.show_date BETWEEN $1::date AND $2::date"),
         ["2099-12-01", "2099-12-31"],

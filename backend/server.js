@@ -24,6 +24,7 @@ const userRouter = require("./user/user");
 const privateScreeningsRouter = require("./routes/privateScreening");
 const masterScheduleRoutes = require("./routes/masterSchedule");
 const mockRouter = require("./routes/mock");
+const publicSettingsRouter = require("./routes/publicSettings");
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -165,6 +166,9 @@ app.use("/api/user", userRouter(pool));
 app.use("/api/private-screenings", privateScreeningsRouter(pool));
 app.use("/api/masterSchedule", masterScheduleRoutes(pool));
 app.use("/api/mock", mockRouter(pool));
+
+// Public cinema settings (no authentication required)
+app.use("/api/public-settings", publicSettingsRouter(pool));
 
 // Only listen if run directly (node server.js), not when imported by Jest
 if (require.main === module) {
